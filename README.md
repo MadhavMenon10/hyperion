@@ -205,6 +205,7 @@ What the testbed must provide:
 | `scripts/testbed/validate_cgroups.sh` | Checks that cgroup `cpu.weight` and `cpu.max` divide one busy CPU between two VMs as documented, before any scenario or knob depends on them |
 | `scripts/testbed/measure_overhead.sh` | Measures nested-virtualization overhead for CPU, disk and network by running the same benchmark on L1 and in t1 |
 | `scripts/testbed/unattended.sh` | Runs a long command in the background and shuts the instance down when it ends, or after at most the given hours |
+| `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
