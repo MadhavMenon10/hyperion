@@ -1,0 +1,126 @@
+from hyperion.audit import AuditLog
+from hyperion.backend import Backend
+from hyperion.catalog import Catalog
+from hyperion.guard import Watch, baseline_means, check_window
+from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
+from hyperion.state import EpisodeState, Experiment
+from hyperion.stats import judge, loss_pct
+
+INTERLEAVED = ("old", "new", "new", "old")
+
+
+class ExperimentRunner:
+    def __init__(
+        self,
+        backend: Backend,
+        catalog: Catalog,
+        state: EpisodeState,
+        audit: AuditLog,
+        history: list[WindowMetrics],
+        watches: list[Watch],
+        block_windows: int = 3,
+    ):
+        self.backend = backend
+        self.catalog = catalog
+        self.state = state
+        self.audit = audit
+        self.history = history
+        self.watches = watches
+        self.block_windows = block_windows
+
+    def current_value(self, knob: str, target: str) -> KnobValue:
+        key = (knob, target)
+        if key not in self.state.current:
+            value = self.backend.read_knob(self.catalog.get(knob), target)
+            self.state.record_baseline(knob, target, value)
+        return self.state.current[key]
+
+    def _apply(self, values: dict[tuple[str, str], KnobValue]) -> None:
+        for (knob, target), value in values.items():
+            self.backend.write_knob(self.catalog.get(knob), target, value)
+
+    def _measure(self) -> WindowMetrics:
+        w = self.backend.measure_window()
+        self.history.append(w)
+        return w
+
+    def restart_targets(self, exp: Experiment) -> None:
+        kinds = {}
+        for ch in exp.change_set.changes:
+            spec = self.catalog.get(ch.knob)
+            if spec.restart != "none":
+                kinds[ch.target] = spec.restart
+        for target, kind in sorted(kinds.items()):
+            self.backend.restart(target, kind)
+
+    def run(self, exp: Experiment, restart: bool = False) -> Verdict:
+        old = {(c.knob, c.target): self.current_value(c.knob, c.target) for c in exp.change_set.changes}
+        new = {(c.knob, c.target): c.value for c in exp.change_set.changes}
+        for (knob, target), value in new.items():
+            exp.change_ids.append(self.state.record_change(knob, target, old[(knob, target)], value))
+            self.state.current[(knob, target)] = old[(knob, target)]
+        arms = ("old", "new") if restart else INTERLEAVED
+        windows = self.block_windows * (2 if restart else 1)
+        goal = self.state.task.goal
+        samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
+        means = None
+        applied = "old"
+        for arm in arms:
+            if arm != applied:
+                self._apply(new if arm == "new" else old)
+                if restart:
+                    self.restart_targets(exp)
+                applied = arm
+            for _ in range(windows):
+                w = self._measure()
+                samples[arm].append(w)
+                if arm == "old" or means is None:
+                    continue
+                harmed = check_window(w, means, self.state.task.guard_max_harm_pct)
+                if harmed:
+                    self._apply(old)
+                    if restart:
+                        self.restart_targets(exp)
+                    self.audit.write("guard_revert", experiment=exp.id, harmed=harmed, window=w.window)
+                    return self._guard_verdict(samples, goal, harmed)
+            if arm == "old" and means is None:
+                means = baseline_means(samples["old"], self.watches)
+        if applied != "old":
+            self._apply(old)
+            if restart:
+                self.restart_targets(exp)
+        return self._verdict(samples, goal, restart)
+
+    def _series(self, windows: list[WindowMetrics], tenant: str, metric: str) -> list[float]:
+        values = [metric_value(w, tenant, metric) for w in windows]
+        return [v for v in values if v is not None]
+
+    def _fairness(self, samples: dict[str, list[WindowMetrics]]) -> tuple[bool, list[str]]:
+        goal = self.state.task.goal
+        losers = []
+        for w in self.watches:
+            if (w.tenant, w.metric) == (goal.tenant, goal.metric):
+                continue
+            before = self._series(samples["old"], w.tenant, w.metric)
+            after = self._series(samples["new"], w.tenant, w.metric)
+            if before and after and loss_pct(before, after) > self.state.task.fairness_max_loss_pct:
+                losers.append(f"{w.tenant}.{w.metric}")
+        return not losers, losers
+
+    def _verdict(self, samples, goal, restart: bool) -> Verdict:
+        control = self._series(samples["old"], goal.tenant, goal.metric)
+        treatment = self._series(samples["new"], goal.tenant, goal.metric)
+        fair, losers = self._fairness(samples)
+        verdict = judge(control, treatment, goal.direction, self.state.task.noise_floor_pct, fair, losers)
+        verdict.design = "before_after" if restart else "interleaved"
+        return verdict
+
+    def _guard_verdict(self, samples, goal, harmed: list[str]) -> Verdict:
+        control = self._series(samples["old"], goal.tenant, goal.metric)
+        treatment = self._series(samples["new"], goal.tenant, goal.metric) or control
+        if len(treatment) < 2:
+            treatment = treatment * 2
+        verdict = judge(control, treatment, goal.direction, self.state.task.noise_floor_pct, False, harmed)
+        verdict.outcome = "worse"
+        verdict.design = "guard_stopped"
+        return verdict

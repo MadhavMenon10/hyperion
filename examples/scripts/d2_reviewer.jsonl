@@ -1,0 +1,1 @@
+{"content": [{"type": "tool_use", "id": "toolu_r1", "name": "submit_review", "input": {"decision": "approve", "reasons": "Thread placement shows t1 and t2 sharing CPU 2, and run-queue delay is high only there. Moving t2 to CPU 3 directly tests that and stays off the reserved CPU.", "requested_probe": ""}}], "stop_reason": "tool_use"}
