@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from hyperion.audit import AuditLog, redact
 from hyperion.budget import BudgetExceeded, Governor, Limits, Usage, call_cost
@@ -23,7 +24,7 @@ def test_catalog_rejects_bad_specs():
         load_catalog("- {name: a, layer: host, kind: int, target: host, risk: low, description: x}")
     with pytest.raises(ValueError):
         load_catalog("- {name: a, layer: host, kind: enum, target: host, risk: low, description: x}")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         load_catalog("- {name: a, layer: host, kind: int, target: host, risk: low, description: x, shell: rm}")
 
 

@@ -129,6 +129,7 @@ class Verdict(Strict):
     windows_per_arm: int
     fairness_ok: bool
     harmed_tenants: list[str] = Field(default_factory=list)
+    design: Literal["interleaved", "before_after", "guard_stopped"] = "interleaved"
 
 
 class Report(Strict):
