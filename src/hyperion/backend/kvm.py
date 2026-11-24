@@ -1,0 +1,343 @@
+import json
+import re
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from hyperion.backend.probes import run_probe
+from hyperion.backend.system import (
+    BackendError,
+    CommandError,
+    FileIO,
+    GuestAgent,
+    LocalFiles,
+    LocalRunner,
+    Runner,
+    check_path,
+)
+from hyperion.models import KnobSpec, KnobValue, WindowMetrics
+
+HOST_FILES = {
+    "halt_poll_ns": ("/sys/module/kvm/parameters/halt_poll_ns", "int"),
+    "ksm_run": ("/sys/kernel/mm/ksm/run", "onoff"),
+    "ksm_pages_to_scan": ("/sys/kernel/mm/ksm/pages_to_scan", "int"),
+    "ksm_sleep_millisecs": ("/sys/kernel/mm/ksm/sleep_millisecs", "int"),
+    "host_thp_enabled": ("/sys/kernel/mm/transparent_hugepage/enabled", "bracket"),
+    "host_thp_defrag": ("/sys/kernel/mm/transparent_hugepage/defrag", "bracket"),
+    "host_sched_base_slice_ns": ("/sys/kernel/debug/sched/base_slice_ns", "int"),
+    "host_sched_migration_cost_ns": ("/sys/kernel/debug/sched/migration_cost_ns", "int"),
+    "host_swappiness": ("/proc/sys/vm/swappiness", "int"),
+}
+GUEST_FILES = {
+    "sched_latency_ns": ("/sys/kernel/debug/sched/latency_ns", "int"),
+    "sched_min_granularity_ns": ("/sys/kernel/debug/sched/min_granularity_ns", "int"),
+    "sched_wakeup_granularity_ns": ("/sys/kernel/debug/sched/wakeup_granularity_ns", "int"),
+    "sched_migration_cost_ns": ("/sys/kernel/debug/sched/migration_cost_ns", "int"),
+    "net_busy_poll": ("/proc/sys/net/core/busy_poll", "int"),
+    "net_busy_read": ("/proc/sys/net/core/busy_read", "int"),
+    "net_rmem_max": ("/proc/sys/net/core/rmem_max", "int"),
+    "net_wmem_max": ("/proc/sys/net/core/wmem_max", "int"),
+    "net_somaxconn": ("/proc/sys/net/core/somaxconn", "int"),
+    "net_netdev_max_backlog": ("/proc/sys/net/core/netdev_max_backlog", "int"),
+    "tcp_autocorking": ("/proc/sys/net/ipv4/tcp_autocorking", "onoff"),
+    "vm_dirty_ratio": ("/proc/sys/vm/dirty_ratio", "int"),
+    "vm_dirty_background_ratio": ("/proc/sys/vm/dirty_background_ratio", "int"),
+    "vm_dirty_expire_centisecs": ("/proc/sys/vm/dirty_expire_centisecs", "int"),
+    "guest_swappiness": ("/proc/sys/vm/swappiness", "int"),
+    "guest_thp_enabled": ("/sys/kernel/mm/transparent_hugepage/enabled", "bracket"),
+}
+MEMCACHED_CONF = "/etc/memcached.conf"
+MEMCACHED_FLAGS = {"memcached_threads": "-t", "memcached_max_conns": "-c"}
+UNSUPPORTED = {"hugepage_backing", "guest_cpu_isolation"}
+HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/pgrep", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg")
+CGROUP_PERIOD_US = 100000
+
+
+class TestbedConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    domains: dict[str, str]
+    vcpus: dict[str, int]
+    metrics_file: Path
+    window_timeout_s: float = 20.0
+    virsh: str = "/usr/bin/virsh"
+    probe_interval_s: float = 1.0
+    host_cpus: int = 4
+    notes: str = ""
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
+def load_testbed(path: Path) -> TestbedConfig:
+    return TestbedConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+class MetricsTimeout(BackendError):
+    pass
+
+
+class FileMetricsSource:
+    def __init__(self, path: Path, timeout_s: float, sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic):
+        self.path = path
+        self.timeout_s = timeout_s
+        self.sleep = sleep
+        self.clock = clock
+        self.offset = path.stat().st_size if path.exists() else 0
+        self.pending = ""
+
+    def next_window(self) -> WindowMetrics:
+        deadline = self.clock() + self.timeout_s
+        while True:
+            if self.path.exists():
+                with self.path.open("r", encoding="utf-8") as fh:
+                    fh.seek(self.offset)
+                    chunk = fh.read()
+                    self.offset = fh.tell()
+                self.pending += chunk
+            if "\n" in self.pending:
+                line, self.pending = self.pending.split("\n", 1)
+                if line.strip():
+                    return WindowMetrics.model_validate(json.loads(line))
+                continue
+            if self.clock() > deadline:
+                raise MetricsTimeout(f"no new metrics window in {self.path} within {self.timeout_s}s")
+            self.sleep(0.2)
+
+
+def parse_bracket(text: str) -> str:
+    m = re.search(r"\[([^\]]+)\]", text)
+    if not m:
+        raise BackendError(f"cannot parse selection from {text.strip()!r}")
+    return m.group(1)
+
+
+def mask_to_cpuset(mask: str) -> str:
+    bits = int(mask.replace(",", "").strip(), 16)
+    cpus = [i for i in range(bits.bit_length()) if bits >> i & 1]
+    return ",".join(str(c) for c in cpus)
+
+
+def parse_affinity_list(text: str) -> str:
+    m = re.search(r"list:\s*([\d,\-]+)", text)
+    if not m:
+        raise BackendError(f"cannot parse affinity from {text.strip()!r}")
+    return m.group(1)
+
+
+class KvmBackend:
+    def __init__(
+        self,
+        config: TestbedConfig,
+        runner: Runner | None = None,
+        files: FileIO | None = None,
+        metrics: FileMetricsSource | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        self.config = config
+        self.runner = runner or LocalRunner(HOST_EXECUTABLES)
+        self.files = files or LocalFiles()
+        self.metrics = metrics or FileMetricsSource(config.metrics_file, config.window_timeout_s)
+        self.sleep = sleep
+        self.agent = GuestAgent(self.runner, config.virsh, sleep=sleep)
+
+    def _domain(self, target: str) -> str:
+        if target not in self.config.domains:
+            raise BackendError(f"unknown VM {target!r}")
+        return self.config.domains[target]
+
+    def _virsh(self, *args: str) -> str:
+        return self.runner.run([self.config.virsh, *args])
+
+    def _qemu_pid(self, target: str) -> int:
+        dom = self._domain(target)
+        text = self.files.read(check_path(f"/run/libvirt/qemu/{dom}.pid", ("/run/libvirt/qemu/",)))
+        return int(text.strip())
+
+    def _cgroup_dir(self, target: str) -> str:
+        pid = self._qemu_pid(target)
+        for line in self.files.read(f"/proc/{pid}/cgroup").splitlines():
+            if line.startswith("0::"):
+                rel = line[3:].strip()
+                cut = rel.find(".scope")
+                if cut < 0:
+                    break
+                return check_path("/sys/fs/cgroup" + rel[: cut + len(".scope")], ("/sys/fs/cgroup/machine.slice/",))
+        raise BackendError(f"no cgroup v2 scope for {target}")
+
+    def _vhost_pids(self, target: str) -> list[int]:
+        pid = self._qemu_pid(target)
+        try:
+            out = self.runner.run(["/usr/bin/pgrep", "-x", f"vhost-{pid}"])
+        except CommandError:
+            return []
+        return [int(x) for x in out.split()]
+
+    def measure_window(self) -> WindowMetrics:
+        return self.metrics.next_window()
+
+    def read_knob(self, spec: KnobSpec, target: str) -> KnobValue:
+        name = spec.name
+        if name in UNSUPPORTED:
+            raise KeyError(f"{name} is not supported by the KVM backend yet")
+        if name in HOST_FILES:
+            path, kind = HOST_FILES[name]
+            return self._decode(self.files.read(path), kind)
+        if name in GUEST_FILES:
+            path, kind = GUEST_FILES[name]
+            return self._decode(self.agent.read_file(self._domain(target), path), kind)
+        if name == "vcpu_pin":
+            rows = re.findall(r"^\s*(\d+)\s+([\d,\-]+)\s*$", self._virsh("vcpupin", self._domain(target), "--live"), re.M)
+            if not rows:
+                raise BackendError(f"cannot parse vcpupin for {target}")
+            return rows[0][1]
+        if name == "emulator_pin":
+            m = re.search(r"\*:\s*([\d,\-]+)", self._virsh("emulatorpin", self._domain(target), "--live"))
+            if not m:
+                raise BackendError(f"cannot parse emulatorpin for {target}")
+            return m.group(1)
+        if name == "vhost_pin":
+            pids = self._vhost_pids(target)
+            if not pids:
+                raise KeyError(f"no vhost threads for {target}")
+            return parse_affinity_list(self.runner.run(["/usr/bin/taskset", "-pc", str(pids[0])]))
+        if name == "cgroup_cpu_weight":
+            return int(self.files.read(self._cgroup_dir(target) + "/cpu.weight").strip())
+        if name == "cgroup_cpu_max_pct":
+            quota, period = self.files.read(self._cgroup_dir(target) + "/cpu.max").split()
+            if quota == "max":
+                return 100
+            return round(int(quota) / int(period) / self.config.vcpus[target] * 100)
+        if name == "vm_memory_mib":
+            m = re.search(r"^actual\s+(\d+)", self._virsh("dommemstat", self._domain(target)), re.M)
+            if not m:
+                raise BackendError(f"cannot parse dommemstat for {target}")
+            return int(m.group(1)) // 1024
+        if name == "host_irq_affinity":
+            return mask_to_cpuset(self.files.read("/proc/irq/default_smp_affinity"))
+        if name == "guest_irq_affinity":
+            return mask_to_cpuset(self.agent.read_file(self._domain(target), "/proc/irq/default_smp_affinity"))
+        if name == "cpuidle_governor":
+            return self.agent.read_file(self._domain(target), "/sys/devices/system/cpu/cpuidle/current_governor_ro").strip()
+        if name in MEMCACHED_FLAGS:
+            conf = self.agent.read_file(self._domain(target), MEMCACHED_CONF)
+            m = re.search(rf"^{MEMCACHED_FLAGS[name]}\s+(\d+)\s*$", conf, re.M)
+            if not m:
+                raise KeyError(f"{name} not set in {MEMCACHED_CONF}")
+            return int(m.group(1))
+        raise KeyError(f"{name} has no KVM backend mapping")
+
+    def write_knob(self, spec: KnobSpec, target: str, value: KnobValue) -> None:
+        name = spec.name
+        if name in UNSUPPORTED:
+            raise BackendError(f"{name} is not supported by the KVM backend yet")
+        if name in HOST_FILES:
+            path, kind = HOST_FILES[name]
+            self.files.write(path, self._encode(value, kind))
+            return
+        if name in GUEST_FILES:
+            path, kind = GUEST_FILES[name]
+            self.agent.write_file(self._domain(target), path, self._encode(value, kind))
+            return
+        if name == "vcpu_pin":
+            dom = self._domain(target)
+            for i in range(self.config.vcpus[target]):
+                self._virsh("vcpupin", dom, str(i), str(value), "--live")
+            return
+        if name == "emulator_pin":
+            self._virsh("emulatorpin", self._domain(target), str(value), "--live")
+            return
+        if name == "vhost_pin":
+            for pid in self._vhost_pids(target):
+                self.runner.run(["/usr/bin/taskset", "-pc", str(value), str(pid)])
+            return
+        if name == "cgroup_cpu_weight":
+            self.files.write(self._cgroup_dir(target) + "/cpu.weight", str(int(value)))
+            return
+        if name == "cgroup_cpu_max_pct":
+            pct = int(value)
+            quota = "max" if pct >= 100 else str(pct * self.config.vcpus[target] * CGROUP_PERIOD_US // 100)
+            self.files.write(self._cgroup_dir(target) + "/cpu.max", f"{quota} {CGROUP_PERIOD_US}")
+            return
+        if name == "vm_memory_mib":
+            self._virsh("setmem", self._domain(target), f"{int(value) * 1024}", "--live")
+            return
+        if name == "host_irq_affinity":
+            self._write_host_irqs(str(value))
+            return
+        if name == "guest_irq_affinity":
+            self.agent.exec(self._domain(target), ["/usr/local/sbin/hyperion-irq-affinity", str(value)])
+            return
+        if name == "cpuidle_governor":
+            self.agent.write_file(self._domain(target), "/sys/devices/system/cpu/cpuidle/current_governor", str(value))
+            return
+        if name in MEMCACHED_FLAGS:
+            self._write_memcached(target, MEMCACHED_FLAGS[name], int(value))
+            return
+        raise BackendError(f"{name} has no KVM backend mapping")
+
+    def _write_host_irqs(self, cpuset: str) -> None:
+        cpus = [int(c) for part in cpuset.split(",") for c in self._expand(part)]
+        mask = sum(1 << c for c in cpus)
+        self.files.write("/proc/irq/default_smp_affinity", f"{mask:x}")
+        for entry in self.files.listdir("/proc/irq/"):
+            if not entry.isdigit():
+                continue
+            try:
+                self.files.write(f"/proc/irq/{entry}/smp_affinity_list", cpuset)
+            except OSError:
+                continue
+
+    @staticmethod
+    def _expand(part: str) -> list[int]:
+        if "-" in part:
+            a, b = part.split("-", 1)
+            return list(range(int(a), int(b) + 1))
+        return [int(part)]
+
+    def _write_memcached(self, target: str, flag: str, value: int) -> None:
+        dom = self._domain(target)
+        conf = self.agent.read_file(dom, MEMCACHED_CONF)
+        line = f"{flag} {value}"
+        pattern = re.compile(rf"^{flag}\s+\d+\s*$", re.M)
+        conf = pattern.sub(line, conf) if pattern.search(conf) else conf.rstrip("\n") + "\n" + line + "\n"
+        self.agent.write_file(dom, MEMCACHED_CONF, conf)
+
+    @staticmethod
+    def _decode(text: str, kind: str) -> KnobValue:
+        if kind == "int":
+            return int(text.strip())
+        if kind == "onoff":
+            return "on" if text.strip() not in ("0", "") else "off"
+        return parse_bracket(text)
+
+    @staticmethod
+    def _encode(value: KnobValue, kind: str) -> str:
+        if kind == "int":
+            return str(int(value))
+        if kind == "onoff":
+            return "1" if value == "on" else "0"
+        return str(value)
+
+    def restart(self, target: str, kind: str) -> None:
+        if kind == "service":
+            self.agent.exec(self._domain(target), ["/usr/bin/systemctl", "restart", "memcached"])
+            return
+        raise BackendError(f"{kind} restarts are not supported by the KVM backend yet")
+
+    def topology(self) -> dict[str, Any]:
+        rows = re.findall(r"^\s*(\d+)\s+(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-e=CPU,CORE", "--no-heading"]), re.M)
+        cores: dict[str, list[int]] = {}
+        for cpu, core in rows:
+            cores.setdefault(core, []).append(int(cpu))
+        pins = {}
+        for t in sorted(self.config.domains):
+            try:
+                pins[t] = self.read_knob(KnobSpec(name="vcpu_pin", layer="host", kind="cpuset", target="vm", risk="low", description=""), t)
+            except (BackendError, KeyError) as exc:
+                pins[t] = f"unavailable: {exc}"
+        return {"host_cpus": self.config.host_cpus, "sibling_groups": sorted(cores.values()), "vcpu_pins": pins}
+
+    def run_probe(self, probe: str, target: str) -> dict[str, Any]:
+        return run_probe(self, probe, target)

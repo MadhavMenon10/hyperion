@@ -1,0 +1,14 @@
+domains:
+  t1: t1
+  t2: t2
+  t3: t3
+vcpus:
+  t1: 2
+  t2: 1
+  t3: 1
+metrics_file: /var/lib/hyperion/metrics.jsonl
+window_timeout_s: 20
+virsh: /usr/bin/virsh
+probe_interval_s: 1.0
+host_cpus: 4
+notes: "Layout from the project plan: host CPU 0 reserved, t1 2 vCPUs, t2 and t3 1 vCPU each. The metrics collector appends one WindowMetrics JSON object per 5-second window to metrics_file."

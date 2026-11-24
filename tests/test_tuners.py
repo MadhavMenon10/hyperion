@@ -12,7 +12,14 @@ from hyperion.models import Change
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.space import candidates, load_profile, resolve_profile, search_space
 from hyperion.state import EpisodeState
-from hyperion.tuners import TUNERS, BayesOpt, DoNothing, OneShotLlm, RandomSearch, ResetToStock
+from hyperion.tuners import (
+    TUNERS,
+    BayesOpt,
+    DoNothing,
+    OneShotLlm,
+    RandomSearch,
+    ResetToStock,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 D2 = ROOT / "examples" / "scenarios" / "d2_pin_collision.yaml"

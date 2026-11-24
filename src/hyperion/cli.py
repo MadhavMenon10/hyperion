@@ -4,6 +4,7 @@ import sys
 import time
 from pathlib import Path
 
+from hyperion.backend.kvm import KvmBackend, load_testbed
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.catalog import load_catalog
@@ -15,7 +16,8 @@ from hyperion.tuners import TUNERS
 
 
 def _common(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--backend", choices=["scripted"], default="scripted")
+    p.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    p.add_argument("--testbed", type=Path, help="testbed config for --backend kvm")
     p.add_argument("--llm", choices=["scripted", "anthropic"], default="scripted")
     p.add_argument("--script-dir", type=Path, help="scripted LLM transcripts named <scenario>_<role>.jsonl")
     p.add_argument("--model", default="claude-opus-5-5")
@@ -90,7 +92,16 @@ def _llm_factory(args):
 
 
 def _backend_factory(args):
-    return scripted_backend
+    if args.backend == "scripted":
+        return scripted_backend
+    if args.testbed is None:
+        raise SystemExit("--backend kvm needs --testbed")
+    testbed = load_testbed(args.testbed)
+
+    def make(scenario):
+        return KvmBackend(testbed)
+
+    return make
 
 
 def cmd_run(args) -> int:

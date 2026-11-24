@@ -6,7 +6,17 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from hyperion.gate import check_change_set
 from hyperion.harness import CommitRefused
-from hyperion.models import CAUSE_CLASSES, HOST_METRICS, TENANT_METRICS, CauseClass, Change, ChangeSet, Prediction, Report, metric_value
+from hyperion.models import (
+    CAUSE_CLASSES,
+    HOST_METRICS,
+    TENANT_METRICS,
+    CauseClass,
+    Change,
+    ChangeSet,
+    Prediction,
+    Report,
+    metric_value,
+)
 from hyperion.untrusted import wrap_untrusted
 
 if TYPE_CHECKING:

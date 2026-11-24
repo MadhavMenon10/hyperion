@@ -3,7 +3,13 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from hyperion.models import HostMetrics, KnobSpec, KnobValue, TenantMetrics, WindowMetrics
+from hyperion.models import (
+    HostMetrics,
+    KnobSpec,
+    KnobValue,
+    TenantMetrics,
+    WindowMetrics,
+)
 
 
 class Condition(BaseModel):
