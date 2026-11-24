@@ -27,8 +27,11 @@ users:
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     shell: /bin/bash
     ssh_authorized_keys: ["$pub"]
+swap:
+  filename: /swapfile
+  size: 2G
 package_update: true
-packages: [qemu-guest-agent, memcached, stress-ng, sysstat, fio, iperf3, procps]
+packages: [qemu-guest-agent, memcached, stress-ng, sysstat, fio, iperf3, procps, jq]
 write_files:
   - path: /usr/local/sbin/hyperion-irq-affinity
     permissions: "0755"

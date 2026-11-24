@@ -125,9 +125,19 @@ def test_prepare_runs_reset_then_injector(tmp_path):
     assert slept == [7]
 
 
-def test_real_scripts_exist_for_injectors_used_in_catalog():
-    for name in ["d1", "d2", "d5", "d11", "n1", "n4"]:
-        assert (ROOT / "scripts" / "injectors" / f"{name}.sh").exists()
+NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
+
+
+def test_every_scenario_has_an_injector_or_a_reason():
+    missing = []
+    for path in sorted((ROOT / "scenarios").glob("*.yaml")):
+        sc = load_scenario(path)
+        exists = (ROOT / sc.injector).exists()
+        if not exists and sc.task.scenario_id not in NOT_YET_INJECTABLE:
+            missing.append(sc.task.scenario_id)
+        if exists:
+            assert sc.task.scenario_id not in NOT_YET_INJECTABLE, f"{sc.task.scenario_id} now has an injector; drop it from the list"
+    assert missing == []
     assert (ROOT / "scripts" / "testbed" / "reset.sh").exists()
 
 

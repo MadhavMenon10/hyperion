@@ -10,7 +10,7 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Knob catalog, safety gate, state store, budget governor, guard, verdict statistics, untrusted-text handling, audit log | Done, tested |
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
-| Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for D1, D2, D5, D11, N1 and N4. The rest, and the dev/held-out split, are still to do |
+| Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for every scenario except D8 and D10 (they need network and disk workload metrics) and S1 and S2 (Shift, on the cut list). The dev/held-out split is still to do |
 | Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Written and unit-tested. Need the AWS testbed to validate |
 | KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Written and tested against a fake host. Needs the AWS testbed to validate |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
@@ -203,6 +203,7 @@ What the testbed must provide:
 | `scripts/testbed/reset.sh` | Reverts every VM to `clean`, restores host settings, CPU pins and cgroup limits, then restarts the load generator and collector on CPU 0 |
 | `scripts/injectors/*.sh` | Creates one scenario's fault after a reset. `d3.sh` reads the hyperthread map from `lscpu` at run time and prints the reference fix for this host |
 | `scripts/testbed/validate_cgroups.sh` | Checks that cgroup `cpu.weight` and `cpu.max` divide one busy CPU between two VMs as documented, before any scenario or knob depends on them |
+| `scripts/testbed/measure_overhead.sh` | Measures nested-virtualization overhead for CPU, disk and network by running the same benchmark on L1 and in t1 |
 | `scripts/testbed/unattended.sh` | Runs a long command in the background and shuts the instance down when it ends, or after at most the given hours |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |

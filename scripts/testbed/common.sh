@@ -74,6 +74,36 @@ vm_cgroup() {
     echo "/sys/fs/cgroup$rel"
 }
 
+vhost_pin() {
+    local vm="$1" cpus="$2" qpid pid
+    qpid="$(cat "/run/libvirt/qemu/$vm.pid")"
+    for pid in $(pgrep -x "vhost-$qpid" || true); do
+        taskset -pc "$cpus" "$pid" >/dev/null
+    done
+}
+
+standard_pins() {
+    pin_vm t1 1-2
+    pin_vm t2 3
+    pin_vm t3 3
+}
+
+guest_root() {
+    local vm="$1"
+    shift
+    gssh "$vm" sudo "$@"
+}
+
+start_loadgen() {
+    local rate="$1"
+    systemctl stop hyperion-loadgen >/dev/null 2>&1 || true
+    systemctl reset-failed hyperion-loadgen >/dev/null 2>&1 || true
+    systemd-run --unit=hyperion-loadgen --quiet --property=CPUAffinity=0 \
+        --property=DynamicUser=yes --property=StateDirectory=hyperion-loadgen --property=NoNewPrivileges=yes \
+        --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes \
+        /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
+}
+
 wait_for_guest() {
     local vm="$1" n
     for ((n = 0; n < 90; n++)); do
