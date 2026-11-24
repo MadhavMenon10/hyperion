@@ -1,0 +1,147 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Layer = Literal["host", "guest", "app"]
+KnobValue = int | str
+
+CAUSE_CLASSES = (
+    "cpu",
+    "memory",
+    "interrupts",
+    "network",
+    "disk",
+    "virtualization",
+    "application",
+    "none",
+    "outside_tuning",
+)
+CauseClass = Literal[
+    "cpu",
+    "memory",
+    "interrupts",
+    "network",
+    "disk",
+    "virtualization",
+    "application",
+    "none",
+    "outside_tuning",
+]
+
+TENANT_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct")
+HOST_METRICS = ("runq", "ipc", "cpu_pct")
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class KnobSpec(Strict):
+    name: str
+    layer: Layer
+    kind: Literal["int", "enum", "cpuset"]
+    target: Literal["host", "vm"]
+    minimum: int | None = None
+    maximum: int | None = None
+    choices: list[str] | None = None
+    unit: str = ""
+    max_step_pct: float | None = None
+    max_step_abs: int | None = None
+    restart: Literal["none", "vm", "service"] = "none"
+    allow_reserved_cpu: bool = False
+    guest_cpus: bool = False
+    risk: Literal["low", "medium", "high"]
+    description: str
+
+
+class TenantSpec(Strict):
+    vcpus: int = Field(ge=1)
+    role: str
+
+
+class Goal(Strict):
+    tenant: str
+    metric: str
+    direction: Literal["minimize", "maximize"]
+    target: float | None = None
+
+
+class Task(Strict):
+    scenario_id: str
+    description: str
+    goal: Goal
+    tenants: dict[str, TenantSpec]
+    host_cpus: int = 4
+    reserved_cpus: list[int] = Field(default_factory=lambda: [0])
+    allowed_layers: list[Layer] = Field(default_factory=lambda: ["host", "guest", "app"])
+    fairness_max_loss_pct: float = 10.0
+    guard_max_harm_pct: float = 20.0
+    noise_floor_pct: float = 3.0
+
+
+class Change(Strict):
+    knob: str
+    target: str
+    value: KnobValue
+
+
+class Prediction(Strict):
+    tenant: str
+    metric: str
+    expected: Literal["improve", "no_change", "worsen"]
+
+
+class ChangeSet(Strict):
+    changes: list[Change]
+    hypothesis_id: str
+    evidence_ids: list[str]
+    prediction: Prediction
+    rationale: str
+
+
+class TenantMetrics(Strict):
+    p50_us: float | None = None
+    p99_us: float | None = None
+    p999_us: float | None = None
+    rps: float | None = None
+    throughput: float | None = None
+    steal_pct: float | None = None
+    cpu_pct: float | None = None
+
+
+class HostMetrics(Strict):
+    runq: float | None = None
+    ipc: float | None = None
+    cpu_pct: float | None = None
+
+
+class WindowMetrics(Strict):
+    window: int
+    tenants: dict[str, TenantMetrics]
+    host: HostMetrics
+
+
+class Verdict(Strict):
+    outcome: Literal["improved", "no_change", "worse"]
+    effect_pct: float
+    ci_low_pct: float
+    ci_high_pct: float
+    windows_per_arm: int
+    fairness_ok: bool
+    harmed_tenants: list[str] = Field(default_factory=list)
+
+
+class Report(Strict):
+    decision: Literal["fixed", "improved", "no_action", "cannot_fix"]
+    cause_class: CauseClass
+    summary: str
+    evidence_ids: list[str]
+
+
+def metric_value(window: WindowMetrics, tenant: str, metric: str) -> float | None:
+    if tenant == "host":
+        return getattr(window.host, metric, None)
+    data = window.tenants.get(tenant)
+    if data is None:
+        return None
+    return getattr(data, metric, None)

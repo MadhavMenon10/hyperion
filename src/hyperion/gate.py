@@ -1,0 +1,133 @@
+from dataclasses import dataclass, field
+
+from hyperion.catalog import Catalog
+from hyperion.models import Change, ChangeSet, KnobSpec, KnobValue
+from hyperion.state import EpisodeState
+
+MAX_CHANGES_PER_EXPERIMENT = 3
+DENY_WORDS = ("online", "offline", "kill", "pause", "destroy", "partition", "mkfs", "shutdown", "reboot")
+
+
+@dataclass
+class GateResult:
+    ok: bool
+    reasons: list[str] = field(default_factory=list)
+
+
+def parse_cpuset(text: str) -> list[int]:
+    cpus: set[int] = set()
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("cpuset must be a non-empty string such as '1-2' or '1,3'")
+    for part in text.split(","):
+        part = part.strip()
+        if "-" in part:
+            lo, hi = part.split("-", 1)
+            a, b = int(lo), int(hi)
+            if a > b:
+                raise ValueError(f"bad cpu range {part}")
+            cpus.update(range(a, b + 1))
+        else:
+            cpus.add(int(part))
+    if any(c < 0 for c in cpus):
+        raise ValueError("cpu numbers must be non-negative")
+    return sorted(cpus)
+
+
+def check_value(spec: KnobSpec, change: Change, state: EpisodeState) -> list[str]:
+    value = change.value
+    if spec.kind == "int":
+        if isinstance(value, bool) or not isinstance(value, int):
+            return [f"{spec.name}: value must be an integer"]
+        if value < spec.minimum or value > spec.maximum:
+            return [f"{spec.name}: {value} outside [{spec.minimum}, {spec.maximum}]"]
+        return []
+    if spec.kind == "enum":
+        if value not in (spec.choices or []):
+            return [f"{spec.name}: {value!r} not one of {spec.choices}"]
+        return []
+    try:
+        cpus = parse_cpuset(value)
+    except (ValueError, TypeError) as exc:
+        return [f"{spec.name}: {exc}"]
+    task = state.task
+    if spec.guest_cpus:
+        tenant = task.tenants.get(change.target)
+        limit = tenant.vcpus if tenant else 0
+    else:
+        limit = task.host_cpus
+    bad = [c for c in cpus if c >= limit]
+    if bad:
+        return [f"{spec.name}: cpus {bad} do not exist (have {limit})"]
+    if not spec.allow_reserved_cpu and not spec.guest_cpus:
+        reserved = [c for c in cpus if c in task.reserved_cpus]
+        if reserved:
+            return [f"{spec.name}: cpus {reserved} are reserved for the agent and load generator"]
+    return []
+
+
+def check_step(spec: KnobSpec, old: KnobValue | None, new: KnobValue) -> list[str]:
+    if spec.kind != "int" or old is None or not isinstance(old, int) or not isinstance(new, int):
+        return []
+    delta = abs(new - old)
+    if spec.max_step_abs is not None and delta <= spec.max_step_abs:
+        return []
+    if spec.max_step_pct is not None and old != 0 and delta / abs(old) * 100 <= spec.max_step_pct:
+        return []
+    return [f"{spec.name}: step {old} -> {new} exceeds the step limit"]
+
+
+def check_change_set(
+    change_set: ChangeSet,
+    catalog: Catalog,
+    state: EpisodeState,
+    current_values: dict[tuple[str, str], KnobValue],
+    allow_restart: bool = False,
+) -> GateResult:
+    reasons: list[str] = []
+    task = state.task
+    n = len(change_set.changes)
+    if n == 0 or n > MAX_CHANGES_PER_EXPERIMENT:
+        reasons.append(f"an experiment must change 1 to {MAX_CHANGES_PER_EXPERIMENT} knobs, got {n}")
+    if not change_set.evidence_ids:
+        reasons.append("cite at least one evidence id")
+    missing = state.missing_evidence(change_set.evidence_ids)
+    if missing:
+        reasons.append(f"unknown evidence ids: {missing}")
+    if change_set.hypothesis_id not in state.hypotheses:
+        reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
+    pred = change_set.prediction
+    if pred.tenant != "host" and pred.tenant not in task.tenants:
+        reasons.append(f"prediction names unknown tenant {pred.tenant}")
+    seen: set[tuple[str, str]] = set()
+    restart_kinds: set[str] = set()
+    for change in change_set.changes:
+        if any(w in change.knob.lower() for w in DENY_WORDS):
+            reasons.append(f"{change.knob}: denied action")
+            continue
+        spec = catalog.get(change.knob)
+        if spec is None:
+            reasons.append(f"{change.knob}: not in the knob catalog")
+            continue
+        if spec.layer not in task.allowed_layers:
+            reasons.append(f"{spec.name}: layer {spec.layer} is not allowed in this task")
+            continue
+        if spec.target == "host" and change.target != "host":
+            reasons.append(f"{spec.name}: target must be 'host'")
+            continue
+        if spec.target == "vm" and change.target not in task.tenants:
+            reasons.append(f"{spec.name}: unknown VM {change.target!r}")
+            continue
+        key = (spec.name, change.target)
+        if key in seen:
+            reasons.append(f"{spec.name}: changed twice for {change.target}")
+            continue
+        seen.add(key)
+        reasons.extend(check_value(spec, change, state))
+        reasons.extend(check_step(spec, current_values.get(key), change.value))
+        if spec.restart != "none":
+            restart_kinds.add(spec.restart)
+    if restart_kinds and not allow_restart:
+        reasons.append("restart-only knobs must go through schedule_restart")
+    if not restart_kinds and allow_restart:
+        reasons.append("schedule_restart is only for restart-only knobs")
+    return GateResult(ok=not reasons, reasons=reasons)

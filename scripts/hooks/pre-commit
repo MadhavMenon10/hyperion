@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-commit: gitleaks not found on PATH; install it (see README) before committing" >&2
+    exit 1
+fi
+gitleaks git --staged --redact --no-banner --exit-code 1

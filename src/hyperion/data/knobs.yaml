@@ -1,0 +1,361 @@
+- name: vcpu_pin
+  layer: host
+  kind: cpuset
+  target: vm
+  risk: medium
+  description: Host CPUs that all of a VM's vCPU threads may run on (virsh vcpupin). Dedicated CPUs remove CPU contention with neighbors.
+- name: emulator_pin
+  layer: host
+  kind: cpuset
+  target: vm
+  risk: low
+  description: Host CPUs for a VM's QEMU emulator threads (virsh emulatorpin). Keeps helper threads off latency-critical CPUs.
+- name: vhost_pin
+  layer: host
+  kind: cpuset
+  target: vm
+  risk: low
+  description: Host CPUs for a VM's vhost-net kernel threads. Network-heavy neighbors' vhost threads can steal CPU from other VMs.
+- name: cgroup_cpu_weight
+  layer: host
+  kind: int
+  target: vm
+  minimum: 1
+  maximum: 10000
+  unit: weight
+  max_step_pct: 50
+  max_step_abs: 100
+  risk: medium
+  description: cgroup v2 cpu.weight of a VM. Relative CPU share under contention; default 100.
+- name: cgroup_cpu_max_pct
+  layer: host
+  kind: int
+  target: vm
+  minimum: 10
+  maximum: 100
+  unit: percent of the VM's vCPUs
+  max_step_pct: 50
+  max_step_abs: 20
+  risk: high
+  description: cgroup v2 cpu.max quota of a VM as a percent of its vCPU count. 100 means no cap. Low values throttle the VM.
+- name: halt_poll_ns
+  layer: host
+  kind: int
+  target: host
+  minimum: 0
+  maximum: 500000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 100000
+  risk: low
+  description: How long KVM polls before putting an idle vCPU to sleep. Higher gives faster wake-ups and burns more host CPU. 0 disables polling.
+- name: ksm_run
+  layer: host
+  kind: enum
+  target: host
+  choices: ["off", "on"]
+  risk: low
+  description: Kernel Samepage Merging. Deduplicates identical memory across VMs at the cost of CPU and latency jitter.
+- name: ksm_pages_to_scan
+  layer: host
+  kind: int
+  target: host
+  minimum: 10
+  maximum: 5000
+  unit: pages per wake
+  max_step_pct: 50
+  max_step_abs: 100
+  risk: low
+  description: Pages KSM scans each time it wakes. Higher scans faster and costs more CPU.
+- name: ksm_sleep_millisecs
+  layer: host
+  kind: int
+  target: host
+  minimum: 10
+  maximum: 1000
+  unit: ms
+  max_step_pct: 50
+  max_step_abs: 50
+  risk: low
+  description: Sleep between KSM scan batches. Lower scans more often.
+- name: host_thp_enabled
+  layer: host
+  kind: enum
+  target: host
+  choices: ["always", "madvise", "never"]
+  risk: medium
+  description: Host transparent huge pages mode. "always" can cause compaction stalls that hurt tail latency.
+- name: host_thp_defrag
+  layer: host
+  kind: enum
+  target: host
+  choices: ["always", "defer", "defer+madvise", "madvise", "never"]
+  risk: medium
+  description: When the host kernel compacts memory to build huge pages. "always" stalls allocations synchronously.
+- name: host_irq_affinity
+  layer: host
+  kind: cpuset
+  target: host
+  allow_reserved_cpu: true
+  risk: medium
+  description: Host CPUs that handle host device interrupts. Interrupts on a VM's CPUs add jitter to that VM.
+- name: host_sched_base_slice_ns
+  layer: host
+  kind: int
+  target: host
+  minimum: 100000
+  maximum: 10000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 1000000
+  risk: medium
+  description: EEVDF base time slice on the host (kernel 6.6+). Shorter slices preempt sooner; longer slices reduce switching.
+- name: host_sched_migration_cost_ns
+  layer: host
+  kind: int
+  target: host
+  minimum: 0
+  maximum: 5000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 500000
+  risk: low
+  description: How long a task counts as cache-hot on the host, which discourages migrating it between CPUs.
+- name: host_swappiness
+  layer: host
+  kind: int
+  target: host
+  minimum: 0
+  maximum: 200
+  max_step_pct: 50
+  max_step_abs: 30
+  risk: low
+  description: How eagerly the host swaps anonymous memory, including VM memory.
+- name: vm_memory_mib
+  layer: host
+  kind: int
+  target: vm
+  minimum: 1024
+  maximum: 6144
+  unit: MiB
+  max_step_pct: 50
+  max_step_abs: 1024
+  risk: high
+  description: Memory given to a VM through the balloon device. Too little makes the guest swap.
+- name: hugepage_backing
+  layer: host
+  kind: enum
+  target: vm
+  choices: ["off", "on"]
+  restart: vm
+  risk: medium
+  description: Back a VM's memory with preallocated host huge pages. Fewer TLB misses. Needs a VM restart.
+- name: sched_latency_ns
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 1000000
+  maximum: 100000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 2000000
+  risk: low
+  description: Guest CFS target scheduling period (kernel 5.15 debugfs).
+- name: sched_min_granularity_ns
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 100000
+  maximum: 20000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 1000000
+  risk: low
+  description: Guest CFS minimum time slice before a task can be preempted.
+- name: sched_wakeup_granularity_ns
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 0
+  maximum: 20000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 1000000
+  risk: low
+  description: Guest CFS wake-up preemption threshold. Lower lets waking tasks preempt sooner.
+- name: sched_migration_cost_ns
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 0
+  maximum: 5000000
+  unit: ns
+  max_step_pct: 50
+  max_step_abs: 500000
+  risk: low
+  description: Guest CFS cache-hot time that discourages task migration between vCPUs.
+- name: net_busy_poll
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 0
+  maximum: 200
+  unit: us
+  max_step_pct: 50
+  max_step_abs: 50
+  risk: low
+  description: net.core.busy_poll. Microseconds to busy-poll sockets in poll and select. Lower latency, more CPU.
+- name: net_busy_read
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 0
+  maximum: 200
+  unit: us
+  max_step_pct: 50
+  max_step_abs: 50
+  risk: low
+  description: net.core.busy_read. Microseconds to busy-poll on socket reads.
+- name: net_rmem_max
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 212992
+  maximum: 67108864
+  unit: bytes
+  max_step_pct: 300
+  risk: low
+  description: net.core.rmem_max. Largest socket receive buffer. Too small limits throughput.
+- name: net_wmem_max
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 212992
+  maximum: 67108864
+  unit: bytes
+  max_step_pct: 300
+  risk: low
+  description: net.core.wmem_max. Largest socket send buffer.
+- name: net_somaxconn
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 128
+  maximum: 65535
+  unit: connections
+  max_step_pct: 300
+  risk: low
+  description: net.core.somaxconn. Listen backlog limit. Too small drops or delays new connections.
+- name: net_netdev_max_backlog
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 1000
+  maximum: 100000
+  unit: packets
+  max_step_pct: 300
+  risk: low
+  description: net.core.netdev_max_backlog. Packets queued per CPU before the kernel drops them.
+- name: tcp_autocorking
+  layer: guest
+  kind: enum
+  target: vm
+  choices: ["off", "on"]
+  risk: low
+  description: net.ipv4.tcp_autocorking. Coalesces small writes. Can add latency to small messages.
+- name: vm_dirty_ratio
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 1
+  maximum: 90
+  unit: percent
+  max_step_pct: 50
+  max_step_abs: 10
+  risk: low
+  description: vm.dirty_ratio. Percent of memory dirty before writers block. High values cause large writeback bursts.
+- name: vm_dirty_background_ratio
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 1
+  maximum: 50
+  unit: percent
+  max_step_pct: 50
+  max_step_abs: 5
+  risk: low
+  description: vm.dirty_background_ratio. Percent of memory dirty before background writeback starts.
+- name: vm_dirty_expire_centisecs
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 100
+  maximum: 6000
+  unit: centiseconds
+  max_step_pct: 50
+  max_step_abs: 500
+  risk: low
+  description: vm.dirty_expire_centisecs. Age at which dirty data must be written back.
+- name: guest_swappiness
+  layer: guest
+  kind: int
+  target: vm
+  minimum: 0
+  maximum: 200
+  max_step_pct: 50
+  max_step_abs: 30
+  risk: low
+  description: vm.swappiness inside the guest.
+- name: guest_thp_enabled
+  layer: guest
+  kind: enum
+  target: vm
+  choices: ["always", "madvise", "never"]
+  risk: low
+  description: Transparent huge pages mode inside the guest.
+- name: guest_irq_affinity
+  layer: guest
+  kind: cpuset
+  target: vm
+  guest_cpus: true
+  allow_reserved_cpu: true
+  risk: low
+  description: Guest vCPUs that handle the guest's device interrupts. Numbered inside the guest, starting at 0.
+- name: cpuidle_governor
+  layer: guest
+  kind: enum
+  target: vm
+  choices: ["menu", "teo", "haltpoll"]
+  risk: low
+  description: Guest cpuidle governor. "haltpoll" polls briefly before idling for faster wake-ups.
+- name: guest_cpu_isolation
+  layer: guest
+  kind: enum
+  target: vm
+  choices: ["off", "on"]
+  restart: vm
+  risk: medium
+  description: Kernel command line isolcpus, nohz_full and rcu_nocbs on the guest's last vCPU. Removes kernel background work there. Needs a VM restart.
+- name: memcached_threads
+  layer: app
+  kind: int
+  target: vm
+  minimum: 1
+  maximum: 8
+  unit: threads
+  max_step_pct: 100
+  max_step_abs: 2
+  restart: service
+  risk: low
+  description: Memcached worker threads. Too few caps throughput on a multi-vCPU VM. Needs a service restart.
+- name: memcached_max_conns
+  layer: app
+  kind: int
+  target: vm
+  minimum: 64
+  maximum: 65536
+  unit: connections
+  max_step_pct: 300
+  restart: service
+  risk: low
+  description: Memcached connection limit. Needs a service restart.
