@@ -9,7 +9,7 @@ log "installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q qemu-kvm libvirt-daemon-system libvirt-clients virtinst cloud-image-utils cpu-checker \
-    "linux-tools-$(uname -r)" linux-tools-common golang-go jq git python3-pip
+    "linux-tools-$(uname -r)" linux-tools-common golang-go jq git python3-pip stress-ng fio iperf3
 kvm-ok
 mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug
 mkdir -p "$STATE_DIR" "$CONF_DIR"
