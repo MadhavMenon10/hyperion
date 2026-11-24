@@ -26,7 +26,11 @@ def resolve_profile(values: dict[str, Any], catalog: Catalog, task: Task) -> dic
         targets = ["host"] if spec.target == "host" else sorted(task.tenants)
         for target in targets:
             value = raw
-            if isinstance(raw, dict):
+            if isinstance(raw, dict) and "by_target" in raw:
+                value = raw["by_target"].get(target)
+                if value is None:
+                    continue
+            elif isinstance(raw, dict):
                 vcpus = task.tenants[target].vcpus if target in task.tenants else 0
                 value = raw["by_vcpus"].get(vcpus)
                 if value is None:
