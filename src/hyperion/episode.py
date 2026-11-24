@@ -6,7 +6,7 @@ from typing import Any
 
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
-from hyperion.budget import BudgetExceeded, Governor, Limits
+from hyperion.budget import BudgetExceeded, Governor, Limits, estimate_tokens
 from hyperion.catalog import Catalog
 from hyperion.guard import baseline_means, watches_for
 from hyperion.llm import LlmClient, LlmError
@@ -104,8 +104,9 @@ class Episode:
         self.audit.write("baseline", means=self.baseline_summary(), watches=[vars(w) for w in self.watches])
 
     def _call(self, max_tokens: int):
-        self.governor.before_llm_call()
-        resp = self.engineer.create(ENGINEER_SYSTEM, self.messages, self.toolbox.definitions(), max_tokens)
+        tools = self.toolbox.definitions()
+        self.governor.before_llm_call(self.engineer.model, max_tokens, estimate_tokens(ENGINEER_SYSTEM, tools, self.messages))
+        resp = self.engineer.create(ENGINEER_SYSTEM, self.messages, tools, max_tokens)
         self.governor.after_llm_call(resp.model, resp.usage)
         texts = [b["text"] for b in resp.blocks if b["type"] == "text"]
         uses = [{"name": b["name"], "input": b["input"]} for b in resp.blocks if b["type"] == "tool_use"]
@@ -168,8 +169,9 @@ class Episode:
     def _restore(self) -> list[str]:
         restored = []
         restarts: dict[str, str] = {}
+        touched = {(c.knob, c.target) for c in self.state.changes.values()}
         for (knob, target), value in self.state.baseline.items():
-            if self.state.current.get((knob, target)) != value:
+            if (knob, target) in touched or self.state.current.get((knob, target)) != value:
                 spec = self.catalog.get(knob)
                 self.backend.write_knob(spec, target, value)
                 self.state.current[(knob, target)] = value
@@ -194,13 +196,23 @@ class Episode:
         except LlmError as exc:
             self.status = "llm_error"
             self.error = str(exc)
-        finally:
-            if self.runner is not None:
+        except Exception as exc:
+            self.status = "error"
+            self.error = f"{type(exc).__name__}: {exc}"
+            self.audit.write("episode_error", error=self.error)
+        if self.runner is not None:
+            try:
+                score = self._score()
+            except Exception as exc:
+                self.error = f"{self.error + '; ' if self.error else ''}scoring failed: {type(exc).__name__}: {exc}"
+                self.audit.write("score_error", error=self.error)
+            if self.config.restore_on_exit:
                 try:
-                    score = self._score()
-                finally:
-                    if self.config.restore_on_exit:
-                        restored = self._restore()
+                    restored = self._restore()
+                except Exception as exc:
+                    self.status = "restore_failed"
+                    self.error = f"{self.error + '; ' if self.error else ''}restore failed: {type(exc).__name__}: {exc}"
+                    self.audit.write("restore_error", error=self.error)
         result = {
             "episode_id": self.episode_id,
             "scenario_id": self.task.scenario_id,

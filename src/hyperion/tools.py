@@ -1,3 +1,4 @@
+import json
 import re
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -27,6 +28,7 @@ PROBES = {
 TRUSTED_HOST_PROBES = {"perf_counters", "runqueue_delay", "interrupts_per_cpu", "memory_stats", "swap_stats", "cgroup_cpu_stats", "thread_placement", "network_stats", "disk_stats"}
 ALL_METRICS = sorted(set(TENANT_METRICS) | set(HOST_METRICS))
 MAX_SERIES = 60
+MAX_RESULT_CHARS = 20000
 
 
 def _obj(props: dict[str, Any], description: str = "") -> dict[str, Any]:
@@ -232,6 +234,13 @@ EVIDENCE_TOOLS = {"snapshot_metrics", "query_timeseries", "run_probe", "read_con
 _INT = re.compile(r"^-?\d+$")
 
 
+def _cap(result: dict[str, Any]) -> dict[str, Any]:
+    text = json.dumps(result, default=str)
+    if len(text) <= MAX_RESULT_CHARS:
+        return result
+    return {"truncated": True, "original_chars": len(text), "head": text[:MAX_RESULT_CHARS]}
+
+
 class Toolbox:
     def __init__(self, episode: "Episode"):
         self.ep = episode
@@ -251,6 +260,7 @@ class Toolbox:
             result = getattr(self, f"_t_{name}")(args)
         except ToolError as exc:
             return {"error": str(exc)}, True
+        result = _cap(result)
         if name in EVIDENCE_TOOLS:
             eid = self.ep.state.add_evidence(name, args.model_dump(), result)
             return {"evidence_id": eid, "result": result}, False

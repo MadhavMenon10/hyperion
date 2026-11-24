@@ -316,3 +316,32 @@ def test_recording_round_trip(tmp_path):
     replay = ScriptedLlm.from_jsonl(tmp_path / "t.jsonl")
     again = replay.create("s", [], [], 100)
     assert again.blocks[0]["name"] == "snapshot_metrics"
+
+
+def test_large_tool_output_is_capped(tmp_path):
+    ep, backend = build([], [], tmp_path=tmp_path)
+    backend.system.probes["kernel_log"] = {"host": {"lines": ["x" * 500] * 200}}
+    out, is_error = ep.toolbox.dispatch("run_probe", {"probe": "kernel_log", "target": "host"})
+    assert not is_error
+    assert len(json.dumps(out)) < 25000
+
+
+@pytest.mark.parametrize("fail_at,status", [(11, "error"), (20, "error"), (22, "reported")])
+def test_unexpected_error_still_restores(tmp_path, fail_at, status):
+    turns = opening() + [experiment(3, "vcpu_pin", "t2", "3"), turn(tu(4, "commit", {"experiment_id": "X1"})), turn(tu(5, "snapshot_metrics", {})), report(6)]
+    ep, backend = build(turns, [approve()], tmp_path=tmp_path)
+    calls = {"n": 0}
+    real = backend.measure_window
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] == fail_at:
+            raise RuntimeError("host unreachable")
+        return real()
+
+    backend.measure_window = flaky
+    result = ep.run()
+    assert result["status"] == status
+    assert "host unreachable" in result["error"]
+    assert backend.values[("vcpu_pin", "t2")] == "2"
+    assert (tmp_path / "result.json").exists()

@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from hyperion.audit import AuditLog
-from hyperion.budget import Governor
+from hyperion.budget import Governor, estimate_tokens
 from hyperion.catalog import Catalog
 from hyperion.llm import LlmClient
 from hyperion.models import ChangeSet
@@ -66,7 +66,7 @@ class Reviewer:
     def review(self, change_set: ChangeSet, state: EpisodeState) -> Review:
         packet = self.packet(change_set, state)
         messages = [{"role": "user", "content": "Proposed experiment:\n" + json.dumps(packet, indent=1, default=str)}]
-        self.governor.before_llm_call()
+        self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(REVIEWER_SYSTEM, REVIEW_TOOL, messages))
         resp = self.llm.create(REVIEWER_SYSTEM, messages, [REVIEW_TOOL], self.max_tokens)
         self.governor.after_llm_call(resp.model, resp.usage)
         self.audit.write("reviewer_call", stop_reason=resp.stop_reason, usage=vars(resp.usage), blocks=resp.blocks)

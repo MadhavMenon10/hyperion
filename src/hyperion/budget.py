@@ -1,3 +1,4 @@
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -9,6 +10,7 @@ PRICES_PER_MTOK = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 FALLBACK_PRICE = (10.00, 50.00)
+CHARS_PER_TOKEN_FLOOR = 3
 CACHE_WRITE_MULTIPLIER = 1.25
 CACHE_READ_MULTIPLIER = 0.05
 
@@ -63,12 +65,18 @@ class Governor:
             return 0.0
         return self.clock() - self.started
 
-    def before_llm_call(self) -> None:
+    def before_llm_call(self, model: str | None = None, max_tokens: int = 0, input_estimate: int = 0) -> None:
         self._check_time()
         if self.llm_calls >= self.limits.max_llm_calls:
             raise BudgetExceeded(f"LLM call limit {self.limits.max_llm_calls} reached")
         if self.usd >= self.limits.max_usd:
             raise BudgetExceeded(f"spend limit ${self.limits.max_usd:.2f} reached")
+        if model is not None:
+            worst = call_cost(model, Usage(input_tokens=input_estimate, output_tokens=max_tokens))
+            if self.usd + worst > self.limits.max_usd:
+                raise BudgetExceeded(
+                    f"next call could cost up to ${worst:.2f}, which would pass the ${self.limits.max_usd:.2f} limit"
+                )
 
     def after_llm_call(self, model: str, usage: Usage) -> None:
         self.llm_calls += 1
@@ -104,3 +112,8 @@ class Governor:
             "tokens_out": self.tokens_out,
             "elapsed_s": round(self.elapsed(), 1),
         }
+
+
+def estimate_tokens(*parts: object) -> int:
+    text = "".join(p if isinstance(p, str) else json.dumps(p, default=str) for p in parts)
+    return len(text) // CHARS_PER_TOKEN_FLOOR + 1

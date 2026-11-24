@@ -152,3 +152,11 @@ def test_guard_flags_harm(task):
     assert check_window(window(5, 1100, 490), means, 20.0) == []
     assert check_window(window(6, 1300, 490), means, 20.0) == ["t1.p99_us"]
     assert check_window(window(7, 1000, 300), means, 20.0) == ["t2.throughput"]
+
+
+def test_projected_spend_blocks_a_call_that_could_pass_the_cap():
+    gov = Governor(limits=Limits(max_usd=0.50))
+    gov.start()
+    gov.before_llm_call("claude-opus-5-5", 16000, 1000)
+    with pytest.raises(BudgetExceeded):
+        gov.before_llm_call("claude-opus-5-5", 16000, 200_000)
