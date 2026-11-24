@@ -2,7 +2,6 @@
 
 Hyperion is an LLM agent that does the job of a performance engineer on a multi-tenant KVM host. Given a workload, a goal and a budget, it investigates with read-only probes, names the cause of a problem, tests each change in a controlled experiment, and keeps only what measurably helps. It must also recognize when the right move is to change nothing.
 
-This is the IE 421 project. The design is in the team's project plan (v2). This repository is built from scratch and does not fork TuxBot.
 
 ## Status
 
