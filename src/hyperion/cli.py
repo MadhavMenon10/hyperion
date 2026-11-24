@@ -4,14 +4,17 @@ import sys
 import time
 from pathlib import Path
 
-from hyperion.backend.kvm import KvmBackend, load_testbed
+from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.catalog import load_catalog
+from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig
 from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
+from hyperion.qualify import qualify
 from hyperion.scenario import load_scenario, scripted_backend
+from hyperion.testbed import prepare
 from hyperion.tuners import TUNERS
 
 
@@ -52,6 +55,20 @@ def _parser() -> argparse.ArgumentParser:
     bench.add_argument("--repeats", type=int, default=3)
     bench.add_argument("--max-total-usd", type=float, default=10.0, help="spend limit for the whole benchmark")
     _common(bench)
+
+    qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
+    qual.add_argument("--scenario", type=Path, required=True)
+    qual.add_argument("--clean", type=Path, required=True, help="the healthy scenario used for the noise floor")
+    qual.add_argument("--runs", type=int, default=3)
+    qual.add_argument("--windows", type=int, default=12)
+    qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    qual.add_argument("--testbed", type=Path)
+
+    col = sub.add_parser("collect", help="write one metrics window every 5 s for the KVM backend")
+    col.add_argument("--testbed", type=Path, required=True)
+    col.add_argument("--loadgen-file", type=Path, required=True)
+    col.add_argument("--latency-tenant", default="t1")
+    col.add_argument("--windows", type=int)
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -99,6 +116,7 @@ def _backend_factory(args):
     testbed = load_testbed(args.testbed)
 
     def make(scenario):
+        prepare(testbed, scenario)
         return KvmBackend(testbed)
 
     return make
@@ -128,6 +146,27 @@ def cmd_bench(args) -> int:
     return 0
 
 
+def cmd_qualify(args) -> int:
+    scenario = load_scenario(args.scenario)
+    clean = load_scenario(args.clean)
+    settle = lambda: None
+    if args.backend == "kvm":
+        if args.testbed is None:
+            raise SystemExit("--backend kvm needs --testbed")
+        testbed = load_testbed(args.testbed)
+        settle = lambda: time.sleep(testbed.warmup_s)
+    outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle)
+    print(json.dumps(outcome, indent=1))
+    return 0 if outcome["qualified"] is not False else 1
+
+
+def cmd_collect(args) -> int:
+    testbed = load_testbed(args.testbed)
+    backend = KvmBackend(testbed, metrics=NullMetrics())
+    Collector(backend, LoadgenTail(args.loadgen_file), args.latency_tenant).run(testbed.metrics_file, args.windows)
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -143,6 +182,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(args)
     if args.command == "bench":
         return cmd_bench(args)
+    if args.command == "qualify":
+        return cmd_qualify(args)
+    if args.command == "collect":
+        return cmd_collect(args)
     return cmd_knobs(args)
 
 

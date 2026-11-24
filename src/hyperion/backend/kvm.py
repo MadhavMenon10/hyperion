@@ -66,6 +66,9 @@ class TestbedConfig(BaseModel):
     virsh: str = "/usr/bin/virsh"
     probe_interval_s: float = 1.0
     host_cpus: int = 4
+    repo_dir: Path = Path("/opt/hyperion")
+    reset_script: str = "scripts/testbed/reset.sh"
+    warmup_s: float = 30.0
     notes: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 
@@ -104,6 +107,11 @@ class FileMetricsSource:
             if self.clock() > deadline:
                 raise MetricsTimeout(f"no new metrics window in {self.path} within {self.timeout_s}s")
             self.sleep(0.2)
+
+
+class NullMetrics:
+    def next_window(self) -> WindowMetrics:
+        raise BackendError("this backend instance does not read metrics")
 
 
 def parse_bracket(text: str) -> str:
