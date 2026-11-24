@@ -1,0 +1,267 @@
+import base64
+import json
+
+import pytest
+
+from hyperion.backend.kvm import (
+    FileMetricsSource,
+    KvmBackend,
+    MetricsTimeout,
+    mask_to_cpuset,
+    parse_bracket,
+)
+from hyperion.backend.kvm import TestbedConfig as BedConfig
+from hyperion.backend.system import (
+    GUEST_READ_ROOTS,
+    HOST_WRITE_ROOTS,
+    BackendError,
+    CommandError,
+    LocalRunner,
+    PathDenied,
+    _exec_allowed,
+    check_path,
+)
+
+
+class FakeFiles:
+    def __init__(self, data=None, fail=()):
+        self.data = dict(data or {})
+        self.fail = set(fail)
+        self.writes = []
+
+    def read(self, path):
+        if path not in self.data:
+            raise FileNotFoundError(path)
+        return self.data[path]
+
+    def write(self, path, text):
+        check_path(path, HOST_WRITE_ROOTS)
+        if path in self.fail:
+            raise OSError(5, "Input/output error")
+        self.data[path] = text
+        self.writes.append((path, text))
+
+    def listdir(self, path):
+        prefix = path.rstrip("/") + "/"
+        return sorted({p[len(prefix):].split("/")[0] for p in self.data if p.startswith(prefix)})
+
+
+class FakeHost:
+    def __init__(self):
+        self.guest = {"t1": {}, "t2": {}, "t3": {}}
+        self.exec_out = {}
+        self.virsh = {}
+        self.calls = []
+        self.handles = {}
+        self.pids = {}
+
+    def run(self, argv, timeout=30.0):
+        self.calls.append(argv)
+        if argv[1] == "qemu-agent-command":
+            return json.dumps({"return": self._agent(argv[2], json.loads(argv[3]))})
+        key = tuple(argv[1:])
+        for k, v in self.virsh.items():
+            if key[: len(k)] == k:
+                return v
+        if argv[0] == "/usr/bin/pgrep":
+            return "4242\n"
+        return ""
+
+    def _agent(self, dom, payload):
+        cmd, args = payload["execute"], payload.get("arguments", {})
+        fs = self.guest[dom]
+        if cmd == "guest-file-open":
+            h = len(self.handles) + 1
+            self.handles[h] = (args["path"], args["mode"])
+            return h
+        if cmd == "guest-file-read":
+            path, _ = self.handles[args["handle"]]
+            return {"buf-b64": base64.b64encode(fs[path].encode()).decode(), "eof": True}
+        if cmd == "guest-file-write":
+            path, _ = self.handles[args["handle"]]
+            fs[path] = base64.b64decode(args["buf-b64"]).decode()
+            return {"count": len(fs[path])}
+        if cmd == "guest-file-close":
+            return {}
+        if cmd == "guest-exec":
+            pid = len(self.pids) + 100
+            self.pids[pid] = tuple([args["path"], *args["arg"]])
+            return {"pid": pid}
+        if cmd == "guest-exec-status":
+            out = self.exec_out.get(self.pids[args["pid"]], "")
+            return {"exited": True, "exitcode": 0, "out-data": base64.b64encode(out.encode()).decode()}
+        raise AssertionError(cmd)
+
+
+class FakeMetrics:
+    def next_window(self):
+        raise AssertionError("not used")
+
+
+CGROUP = "/sys/fs/cgroup/machine.slice/machine-qemu\\x2d1\\x2dt1.scope"
+
+
+def backend(files=None):
+    cfg = BedConfig(domains={"t1": "dom-t1", "t2": "dom-t2", "t3": "dom-t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file="/tmp/none.jsonl", probe_interval_s=1.0)
+    host = FakeHost()
+    host.guest = {"dom-t1": {}, "dom-t2": {}, "dom-t3": {}}
+    base = {
+        "/run/libvirt/qemu/dom-t1.pid": "1234\n",
+        "/proc/1234/cgroup": "0::/machine.slice/machine-qemu\\x2d1\\x2dt1.scope/libvirt/emulator\n",
+        "/sys/kernel/mm/ksm/run": "0\n",
+        "/sys/kernel/mm/transparent_hugepage/enabled": "always [madvise] never\n",
+        "/sys/module/kvm/parameters/halt_poll_ns": "200000\n",
+        CGROUP + "/cpu.max": "max 100000\n",
+        CGROUP + "/cpu.weight": "100\n",
+    }
+    base.update(files or {})
+    fs = FakeFiles(base)
+    return KvmBackend(cfg, runner=host, files=fs, metrics=FakeMetrics(), sleep=lambda s: None), host, fs
+
+
+def test_check_path_blocks_traversal_and_outside_paths():
+    assert check_path("/proc/sys/vm/swappiness", HOST_WRITE_ROOTS)
+    for bad in ["/proc/sys/vm/../../../etc/shadow", "/etc/shadow", "relative/path", "/sys/kernel/mm/ksm\x00/run", "/sys/firmware/efi/x"]:
+        with pytest.raises(PathDenied):
+            check_path(bad, HOST_WRITE_ROOTS)
+    assert check_path("/etc/memcached.conf", GUEST_READ_ROOTS)
+    with pytest.raises(PathDenied):
+        check_path("/etc/memcached.conf.d/x", GUEST_READ_ROOTS)
+
+
+def test_guest_exec_allowlist():
+    assert _exec_allowed(["/usr/bin/systemctl", "restart", "memcached"])
+    assert not _exec_allowed(["/usr/bin/systemctl", "restart", "memcached", "--now"])
+    assert not _exec_allowed(["/usr/bin/systemctl", "stop", "memcached"])
+    assert not _exec_allowed(["/bin/sh", "-c", "id"])
+    assert _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0-1"])
+    assert not _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0;reboot"])
+    assert not _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0", "1"])
+
+
+def test_local_runner_refuses_unlisted_executables():
+    with pytest.raises(CommandError):
+        LocalRunner(("/usr/bin/virsh",)).run(["/bin/sh", "-c", "echo hi"])
+    with pytest.raises(CommandError):
+        LocalRunner(("/usr/bin/virsh",)).run([])
+
+
+def test_host_file_knobs(catalog):
+    be, _, fs = backend()
+    assert be.read_knob(catalog.get("ksm_run"), "host") == "off"
+    assert be.read_knob(catalog.get("host_thp_enabled"), "host") == "madvise"
+    be.write_knob(catalog.get("ksm_run"), "host", "on")
+    be.write_knob(catalog.get("halt_poll_ns"), "host", 50000)
+    assert fs.data["/sys/kernel/mm/ksm/run"] == "1"
+    assert fs.data["/sys/module/kvm/parameters/halt_poll_ns"] == "50000"
+
+
+def test_vcpu_pin_uses_virsh_per_vcpu(catalog):
+    be, host, _ = backend()
+    host.virsh[("vcpupin", "dom-t1", "--live")] = "VCPU   CPU Affinity\n----------------------\n 0      1-2\n 1      1-2\n"
+    assert be.read_knob(catalog.get("vcpu_pin"), "t1") == "1-2"
+    be.write_knob(catalog.get("vcpu_pin"), "t1", "2-3")
+    sets = [c for c in host.calls if c[1] == "vcpupin" and len(c) == 6]
+    assert sets == [["/usr/bin/virsh", "vcpupin", "dom-t1", "0", "2-3", "--live"], ["/usr/bin/virsh", "vcpupin", "dom-t1", "1", "2-3", "--live"]]
+
+
+def test_cgroup_cpu_max(catalog):
+    be, _, fs = backend()
+    spec = catalog.get("cgroup_cpu_max_pct")
+    assert be.read_knob(spec, "t1") == 100
+    be.write_knob(spec, "t1", 50)
+    assert fs.data[CGROUP + "/cpu.max"] == "100000 100000"
+    assert be.read_knob(spec, "t1") == 50
+    be.write_knob(spec, "t1", 100)
+    assert fs.data[CGROUP + "/cpu.max"] == "max 100000"
+
+
+def test_cgroup_path_must_stay_in_machine_slice(catalog):
+    be, _, _ = backend({"/proc/1234/cgroup": "0::/user.slice/evil.scope\n"})
+    with pytest.raises(PathDenied):
+        be.read_knob(catalog.get("cgroup_cpu_weight"), "t1")
+
+
+def test_guest_knobs_go_through_agent_files(catalog):
+    be, host, _ = backend()
+    host.guest["dom-t1"]["/proc/sys/net/core/busy_poll"] = "0\n"
+    assert be.read_knob(catalog.get("net_busy_poll"), "t1") == 0
+    be.write_knob(catalog.get("net_busy_poll"), "t1", 50)
+    assert host.guest["dom-t1"]["/proc/sys/net/core/busy_poll"] == "50"
+    be.write_knob(catalog.get("tcp_autocorking"), "t1", "off")
+    assert host.guest["dom-t1"]["/proc/sys/net/ipv4/tcp_autocorking"] == "0"
+
+
+def test_memcached_conf_rewrite_and_restart(catalog):
+    be, host, _ = backend()
+    host.guest["dom-t1"]["/etc/memcached.conf"] = "-m 64\n-t 1\n-p 11211\n"
+    assert be.read_knob(catalog.get("memcached_threads"), "t1") == 1
+    be.write_knob(catalog.get("memcached_threads"), "t1", 3)
+    be.write_knob(catalog.get("memcached_max_conns"), "t1", 2048)
+    conf = host.guest["dom-t1"]["/etc/memcached.conf"]
+    assert "-t 3" in conf and "-t 1" not in conf and "-c 2048" in conf
+    be.restart("t1", "service")
+    assert ("/usr/bin/systemctl", "restart", "memcached") in host.pids.values()
+
+
+def test_unsupported_knobs(catalog):
+    be, _, _ = backend()
+    with pytest.raises(KeyError):
+        be.read_knob(catalog.get("hugepage_backing"), "t1")
+    with pytest.raises(BackendError):
+        be.restart("t1", "vm")
+
+
+def test_host_irq_affinity_skips_unmovable(catalog):
+    files = {"/proc/irq/default_smp_affinity": "f\n", "/proc/irq/24/smp_affinity_list": "0-3", "/proc/irq/25/smp_affinity_list": "0-3", "/proc/irq/0/smp_affinity_list": "0-3"}
+    be, _, fs = backend(files)
+    fs.fail = {"/proc/irq/0/smp_affinity_list"}
+    assert be.read_knob(catalog.get("host_irq_affinity"), "host") == "0,1,2,3"
+    be.write_knob(catalog.get("host_irq_affinity"), "host", "0")
+    assert fs.data["/proc/irq/default_smp_affinity"] == "1"
+    assert fs.data["/proc/irq/24/smp_affinity_list"] == "0"
+    assert fs.data["/proc/irq/0/smp_affinity_list"] == "0-3"
+
+
+def test_probe_runqueue_and_interrupts():
+    be, _, fs = backend()
+    reads = iter([
+        "version 15\ncpu0 0 0 0 0 0 0 100 1000000 5\ncpu1 0 0 0 0 0 0 100 2000000 5\n",
+        "version 15\ncpu0 0 0 0 0 0 0 100 3000000 5\ncpu1 0 0 0 0 0 0 100 12000000 5\n",
+        "           CPU0       CPU1\n 24:        10        20   PCI-MSI eth0\n 25:         5         5   PCI-MSI vda\n",
+        "           CPU0       CPU1\n 24:        10       120   PCI-MSI eth0\n 25:         5         7   PCI-MSI vda\n",
+    ])
+    be.files.read = lambda path: next(reads)
+    rq = be.run_probe("runqueue_delay", "host")
+    assert rq["wait_ms_per_cpu"] == {"0": 2.0, "1": 10.0}
+    irq = be.run_probe("interrupts_per_cpu", "host")
+    assert irq["per_cpu"] == {"0": 0, "1": 102}
+    assert irq["top_sources"][0]["irq"] == "24"
+
+
+def test_probe_process_list_from_guest():
+    be, host, _ = backend()
+    host.exec_out[("/usr/bin/ps", "-eo", "comm,pcpu,pid", "--sort=-pcpu")] = "COMMAND %CPU PID\nmemcached 70.0 812\nstray job 12.5 900\n"
+    out = be.run_probe("process_list", "t1")
+    assert out["top"][0] == {"name": "memcached", "cpu_pct": 70.0, "pid": 812}
+    assert out["top"][1]["name"] == "stray job"
+    with pytest.raises(BackendError):
+        be.run_probe("process_list", "host")
+
+
+def test_parsers():
+    assert parse_bracket("always defer [madvise] never") == "madvise"
+    assert mask_to_cpuset("00000005") == "0,2"
+
+
+def test_metrics_tail_reads_only_new_windows(tmp_path):
+    path = tmp_path / "m.jsonl"
+    path.write_text(json.dumps({"window": 1, "tenants": {}, "host": {}}) + "\n")
+    ticks = iter([0.0, 0.1, 0.2, 100.0])
+    src = FileMetricsSource(path, timeout_s=5, sleep=lambda s: None, clock=lambda: next(ticks))
+    with path.open("a") as fh:
+        fh.write(json.dumps({"window": 2, "tenants": {"t1": {"p99_us": 800}}, "host": {"runq": 1.0}}) + "\n")
+    w = src.next_window()
+    assert w.window == 2 and w.tenants["t1"].p99_us == 800
+    with pytest.raises(MetricsTimeout):
+        src.next_window()

@@ -8,7 +8,15 @@ from hyperion.budget import BudgetExceeded, estimate_tokens
 from hyperion.gate import MAX_CHANGES_PER_EXPERIMENT, check_changes_safety
 from hyperion.harness import CommitRefused, Harness
 from hyperion.llm import LlmClient, LlmError
-from hyperion.models import CAUSE_CLASSES, CauseClass, Change, ChangeSet, KnobValue, Prediction, Report
+from hyperion.models import (
+    CAUSE_CLASSES,
+    CauseClass,
+    Change,
+    ChangeSet,
+    KnobValue,
+    Prediction,
+    Report,
+)
 from hyperion.prompts import ONE_SHOT_SYSTEM
 from hyperion.space import load_profile, resolve_profile, search_space
 from hyperion.state import Experiment

@@ -1,8 +1,8 @@
+from statistics import fmean
+
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
-from statistics import fmean
-
 from hyperion.guard import Watch, baseline_means, check_window, harm_pct
 from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
 from hyperion.state import EpisodeState, Experiment

@@ -11,7 +11,7 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
 | Scenario catalog (23 files in `scenarios/`) | Written. Injector scripts and the dev/held-out split are still to do |
-| Real backend for the AWS testbed (libvirt, sysfs, guest agent, probes) | Next. Needs the AWS testbed to validate |
+| KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Written and tested against a fake host. Needs the AWS testbed to validate |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
 
 ## How it is put together
@@ -167,6 +167,31 @@ Run a full-history scan by hand at any time:
 ```bash
 scripts/scan_history.sh
 ```
+
+### KVM backend
+
+`backend/kvm.py` drives the real testbed: host knobs through sysfs, procfs, cgroup v2 and `virsh`, guest knobs through the QEMU guest agent, and metrics from the collector's file. Point it at a testbed config (see `examples/testbed.yaml`):
+
+```bash
+uv run hyperion run --scenario scenarios/d2.yaml --backend kvm --testbed examples/testbed.yaml --llm anthropic --record --max-usd 1
+```
+
+How it limits what it can touch:
+
+| Control | Where |
+| --- | --- |
+| Commands run as argument lists with no shell, a fixed `PATH`, and only these executables: `virsh`, `taskset`, `pgrep`, `perf`, `lscpu`, `dmesg` | `backend/system.py` (`LocalRunner`) |
+| Host writes only under the KVM, KSM, THP, scheduler-debug, `/proc/sys/vm`, `/proc/irq` and `machine.slice` cgroup directories, checked again after resolving symlinks | `HOST_WRITE_ROOTS` |
+| Guest file reads and writes only through the guest agent's file calls, under a separate guest allowlist | `GUEST_WRITE_ROOTS`, `GUEST_READ_ROOTS` |
+| Guest commands only from a fixed list; the one command that takes an argument checks it against a CPU-list pattern | `GUEST_EXEC_ALLOW` |
+| Every path is built from the catalog and the configured domain names, never from LLM text | `HOST_FILES`, `GUEST_FILES` |
+
+What the testbed must provide:
+
+- The agent runs as root on L1, because writing these kernel settings and driving libvirt needs it. L1 is a single-purpose instance with no inbound access except EC2 Instance Connect.
+- The metrics collector appends one `WindowMetrics` JSON object per 5-second window to `metrics_file`, in the format of `models.py`.
+- The golden guest image includes `qemu-guest-agent`, `memcached` (with `memcached-tool`), `procps`, `/usr/local/sbin/hyperion-irq-affinity` from `scripts/guest/`, `cpuidle-haltpoll` loaded at boot from `linux-modules-extra`, and the kernel parameter `cpuidle_sysfs_switch` so the governor can be changed. The agent never loads kernel modules itself.
+- `hugepage_backing` and `guest_cpu_isolation` are not supported yet (they need domain XML edits and VM reboots). The backend reports them as unavailable, so no tuner uses them.
 
 ### API key
 

@@ -147,18 +147,28 @@ class Harness:
 
     def restore(self) -> list[str]:
         restored = []
+        failed = []
         restarts: dict[str, str] = {}
         touched = {(c.knob, c.target) for c in self.state.changes.values()}
         for (knob, target), value in self.state.baseline.items():
             if (knob, target) in touched or self.state.current.get((knob, target)) != value:
                 spec = self.catalog.get(knob)
-                self.backend.write_knob(spec, target, value)
+                try:
+                    self.backend.write_knob(spec, target, value)
+                except Exception as exc:
+                    failed.append(f"{knob}@{target}: {type(exc).__name__}: {exc}")
+                    continue
                 self.state.current[(knob, target)] = value
                 restored.append(f"{knob}@{target}")
                 if spec.restart != "none":
                     restarts[target] = spec.restart
         for target, kind in sorted(restarts.items()):
-            self.backend.restart(target, kind)
+            try:
+                self.backend.restart(target, kind)
+            except Exception as exc:
+                failed.append(f"restart {target}: {type(exc).__name__}: {exc}")
+        if failed:
+            raise RuntimeError("; ".join(failed))
         return restored
 
     def finalize(self, extra: dict[str, Any] | None = None) -> dict[str, Any]:

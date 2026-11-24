@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# -ne 1 || ! "$1" =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]]; then
+    echo "usage: hyperion-irq-affinity CPUSET" >&2
+    exit 2
+fi
+cpuset="$1"
+for f in /proc/irq/[0-9]*/smp_affinity_list; do
+    echo "$cpuset" > "$f" 2>/dev/null || true
+done
