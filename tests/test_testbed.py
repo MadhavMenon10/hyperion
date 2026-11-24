@@ -1,0 +1,144 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from hyperion.backend.kvm import KvmBackend, NullMetrics
+from hyperion.backend.kvm import TestbedConfig as BedConfig
+from hyperion.backend.system import BackendError
+from hyperion.catalog import load_catalog
+from hyperion.collector import (
+    Collector,
+    LoadgenTail,
+    cpu_times,
+    host_busy_pct,
+    procs_running,
+)
+from hyperion.qualify import qualify
+from hyperion.scenario import load_scenario, scripted_backend
+from hyperion.testbed import INJECTOR, prepare, script_path
+
+ROOT = Path(__file__).resolve().parents[1]
+D2 = ROOT / "examples" / "scenarios" / "d2_pin_collision.yaml"
+N1 = ROOT / "examples" / "scenarios" / "n1_healthy.yaml"
+
+STAT_A = "cpu  100 0 50 800 10 0 0 40 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\nprocs_running 3\n"
+STAT_B = "cpu  200 0 100 1500 20 0 0 140 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\nprocs_running 5\n"
+
+
+def test_stat_parsing():
+    a, b = cpu_times(STAT_A), cpu_times(STAT_B)
+    assert procs_running(STAT_B) == 5
+    assert host_busy_pct(a, b) == pytest.approx(150 / 960 * 100, rel=1e-3)
+    with pytest.raises(BackendError):
+        cpu_times("nothing here")
+
+
+def test_loadgen_tail_reads_complete_lines_only(tmp_path):
+    path = tmp_path / "lg.jsonl"
+    path.write_text(json.dumps({"p99_us": 1}) + "\n")
+    tail = LoadgenTail(path)
+    assert tail.latest() is None
+    with path.open("a") as fh:
+        fh.write(json.dumps({"p99_us": 900, "rps": 20000}) + "\n" + '{"p99_us": 9')
+    assert tail.latest()["p99_us"] == 900
+    with path.open("a") as fh:
+        fh.write("50}\n")
+    assert tail.latest()["p99_us"] == 950
+    path.write_text(json.dumps({"p99_us": 5}) + "\n")
+    assert tail.latest()["p99_us"] == 5
+
+
+class HostFiles:
+    def __init__(self):
+        self.tick = 0
+
+    def read(self, path):
+        t = self.tick
+        if path == "/proc/stat":
+            return STAT_A if t == 0 else STAT_B
+        if path.endswith(".pid"):
+            return {"t1": "11", "t2": "22", "t3": "33"}[path.split("/")[-1][:-4]]
+        if path.endswith("/cgroup"):
+            pid = path.split("/")[2]
+            return f"0::/machine.slice/machine-qemu-{pid}.scope/libvirt/emulator\n"
+        if path.endswith("cpu.stat"):
+            return f"usage_usec {1_000_000 + t * 5_000_000}\nnr_throttled 0\n"
+        if path.endswith("/comm"):
+            return "CPU 0/KVM\n" if path.split("/")[-2].endswith("1") else "qemu-system-x86\n"
+        if path.endswith("/schedstat"):
+            return f"100 {t * 1_000_000_000} 5\n"
+        raise FileNotFoundError(path)
+
+    def listdir(self, path):
+        return ["101", "102"]
+
+
+def test_collector_uses_host_side_counters(tmp_path):
+    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    files = HostFiles()
+    be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
+    lg = tmp_path / "lg.jsonl"
+    lg.write_text("")
+    tail = LoadgenTail(lg)
+    with lg.open("a") as fh:
+        fh.write(json.dumps({"p50_us": 100, "p99_us": 900, "p999_us": 2000, "rps": 20000}) + "\n")
+    clock = iter([0.0, 0.0, 5.0])
+
+    def sleep(s):
+        files.tick = 1
+
+    col = Collector(be, tail, sleep=sleep, clock=lambda: next(clock))
+    col.run(cfg.metrics_file, windows=1)
+    w = json.loads(cfg.metrics_file.read_text().strip())
+    assert w["tenants"]["t1"]["p99_us"] == 900 and w["tenants"]["t1"]["rps"] == 20000
+    assert w["tenants"]["t1"]["cpu_pct"] == 50.0 and w["tenants"]["t1"]["steal_pct"] == 10.0
+    assert w["tenants"]["t2"]["cpu_pct"] == 100.0 and w["tenants"]["t2"]["throughput"] == 100.0
+    assert "throughput" not in w["tenants"]["t1"]
+    assert w["host"]["runq"] == 5.0
+
+
+def test_script_paths_are_confined(tmp_path):
+    (tmp_path / "scripts" / "injectors").mkdir(parents=True)
+    assert script_path(tmp_path, "scripts/injectors/d2.sh", INJECTOR).endswith("scripts/injectors/d2.sh")
+    for bad in ["scripts/injectors/../../etc/x.sh", "/bin/sh", "scripts/injectors/d2.sh; rm -rf /", "scripts/testbed/reset.sh"]:
+        with pytest.raises(BackendError):
+            script_path(tmp_path, bad, INJECTOR)
+
+
+def test_prepare_runs_reset_then_injector(tmp_path):
+    cfg = BedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=7)
+    scenario = load_scenario(ROOT / "scenarios" / "d2.yaml")
+    ran, slept = [], []
+
+    class Rec:
+        def __init__(self, allowed):
+            self.allowed = allowed
+
+        def run(self, argv, timeout=30.0):
+            assert tuple(argv) == self.allowed
+            ran.append(argv[0])
+            return ""
+
+    steps = prepare(cfg, scenario, runner_for=Rec, sleep=slept.append)
+    assert [Path(s).name for s in ran] == ["reset.sh", "d2.sh"] and steps == ran
+    assert slept == [7]
+
+
+def test_real_scripts_exist_for_injectors_used_in_catalog():
+    for name in ["d1", "d2", "d5", "d11", "n1", "n4"]:
+        assert (ROOT / "scripts" / "injectors" / f"{name}.sh").exists()
+    assert (ROOT / "scripts" / "testbed" / "reset.sh").exists()
+
+
+def test_qualify_scripted_d2():
+    out = qualify(load_scenario(D2), load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=6)
+    assert out["qualified"] is True
+    assert out["loss_pct"] > 100 and out["recovery"] == pytest.approx(1.0, abs=0.05)
+
+
+def test_qualify_rejects_placeholder_fix():
+    d3 = load_scenario(ROOT / "scenarios" / "d3.yaml")
+    d3.system = load_scenario(D2).system
+    out = qualify(d3, load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=4)
+    assert out["reference_fix_problems"] and out["qualified"] is False

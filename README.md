@@ -10,7 +10,8 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Knob catalog, safety gate, state store, budget governor, guard, verdict statistics, untrusted-text handling, audit log | Done, tested |
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
-| Scenario catalog (23 files in `scenarios/`) | Written. Injector scripts and the dev/held-out split are still to do |
+| Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for D1, D2, D5, D11, N1 and N4. The rest, and the dev/held-out split, are still to do |
+| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Written and unit-tested. Need the AWS testbed to validate |
 | KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Written and tested against a fake host. Needs the AWS testbed to validate |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
 
@@ -193,6 +194,28 @@ What the testbed must provide:
 - The golden guest image includes `qemu-guest-agent`, `memcached` (with `memcached-tool`), `procps`, `/usr/local/sbin/hyperion-irq-affinity` from `scripts/guest/`, `cpuidle-haltpoll` loaded at boot from `linux-modules-extra`, and the kernel parameter `cpuidle_sysfs_switch` so the governor can be changed. The agent never loads kernel modules itself.
 - `hugepage_backing` and `guest_cpu_isolation` are not supported yet (they need domain XML edits and VM reboots). The backend reports them as unavailable, so no tuner uses them.
 
+### Testbed tooling
+
+| Piece | What it does |
+| --- | --- |
+| `scripts/testbed/setup_host.sh` | Installs KVM, libvirt and tools on L1, installs `uv` by hash and the locked Python environment, builds the load generator, records the host's baseline settings |
+| `scripts/testbed/make_vms.sh` | Downloads the Ubuntu 22.04 cloud image, checks its SHA256, builds t1 to t3 with SSH-key-only login, the guest agent, memcached, the haltpoll module and the IRQ helper, pins them to CPUs 1 to 3, and snapshots each as `clean` |
+| `scripts/testbed/reset.sh` | Reverts every VM to `clean`, restores host settings, CPU pins and cgroup limits, then restarts the load generator and collector on CPU 0 |
+| `scripts/injectors/*.sh` | Creates one scenario's fault after a reset |
+| `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
+| `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
+| `hyperion qualify` | Measures the noise floor on a healthy scenario, then the faulted and reference-fixed scenario, and reports whether the fault is at least 3 times the noise and the fix recovers at least half of it |
+
+```bash
+uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 3
+```
+
+Go load generator tests:
+
+```bash
+cd tools/loadgen && go test ./...
+```
+
 ### API key
 
 Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API.
@@ -225,3 +248,9 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | Bayesian optimization changes every knob each trial, within one step of the start | Standard full-assignment BO under the same step limits the agent has. With 6 trials it is expected to be weak; that is part of the finding |
 | Optuna 5.0.0, not 5.1.0 | 5.1.0 was released 8 days before it was added. New releases wait at least two weeks |
 | Stock profile values come from documented defaults | They must be replaced with values captured from the built testbed in Week 1 |
+| Load generator in Go instead of building `mutilate` | `mutilate` needs an old build chain. Go builds from Ubuntu's own package, needs no third-party code, and handles open-loop rates easily. Go uses mixedCaps names by language rule, so the snake_case style rule applies to Python and shell only |
+| Neighbor throughput is the CPU time each neighbor VM actually received | CPU-bound neighbors' progress tracks the CPU they get, and it is measurable every window without changing their workloads. A workload-specific measure can replace it later |
+| IPC is not collected every window | Running `perf` for every window adds host load. The agent can request it with the `perf_counters` probe |
+| Each VM is built from the cloud image directly, not cloned from a golden VM | Clones of one booted VM share machine IDs and get the same DHCP address. Building three takes a few minutes longer and avoids that |
+| Guests accept SSH keys only, no passwords | The key is generated on L1 and never leaves it |
+| `uv` installed from a hash-pinned wheel; the cloud image checked against Ubuntu's SHA256SUMS over HTTPS | No `curl \| sh` installers. The image checksum is not GPG-verified yet |
