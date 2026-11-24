@@ -1,0 +1,24 @@
+task:
+  scenario_id: S2
+  description: Tenant t1 serves a key-value workload. Hold its p99 latency target.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: shift
+true_cause: cpu
+reference_fix: []
+injector: scripts/injectors/s2.sh
+split: unassigned
+notes: t1's request rate doubles mid-episode. Diagnosis is not graded; time to adapt is.
+grade_diagnosis: false

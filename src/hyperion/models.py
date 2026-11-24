@@ -77,6 +77,7 @@ class Task(Strict):
     fairness_max_loss_pct: float = 10.0
     guard_max_harm_pct: float = 20.0
     noise_floor_pct: float = 3.0
+    constraints: list[Goal] = Field(default_factory=list)
 
 
 class Change(Strict):

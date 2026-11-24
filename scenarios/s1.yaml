@@ -1,0 +1,24 @@
+task:
+  scenario_id: S1
+  description: Tenant t1 serves a key-value workload at a fixed rate. Hold its p99 latency target while neighbors change.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: shift
+true_cause: cpu
+reference_fix: []
+injector: scripts/injectors/s1.sh
+split: unassigned
+notes: Neighbors go quiet, then CPU-heavy, then network-heavy every 25 windows. Diagnosis is not graded; time to adapt is.
+grade_diagnosis: false

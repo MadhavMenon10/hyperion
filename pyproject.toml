@@ -8,6 +8,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "anthropic==2.13.0",
+    "optuna==5.0.0",
     "pydantic==2.14.4",
     "pyyaml==6.0.4",
 ]

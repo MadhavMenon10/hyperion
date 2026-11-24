@@ -76,31 +76,18 @@ def check_step(spec: KnobSpec, old: KnobValue | None, new: KnobValue) -> list[st
     return [f"{spec.name}: step {old} -> {new} exceeds the step limit"]
 
 
-def check_change_set(
-    change_set: ChangeSet,
+def check_changes_safety(
+    changes: list[Change],
     catalog: Catalog,
     state: EpisodeState,
     current_values: dict[tuple[str, str], KnobValue],
-    allow_restart: bool = False,
-) -> GateResult:
+    enforce_step: bool = True,
+) -> tuple[list[str], set[str]]:
     reasons: list[str] = []
     task = state.task
-    n = len(change_set.changes)
-    if n == 0 or n > MAX_CHANGES_PER_EXPERIMENT:
-        reasons.append(f"an experiment must change 1 to {MAX_CHANGES_PER_EXPERIMENT} knobs, got {n}")
-    if not change_set.evidence_ids:
-        reasons.append("cite at least one evidence id")
-    missing = state.missing_evidence(change_set.evidence_ids)
-    if missing:
-        reasons.append(f"unknown evidence ids: {missing}")
-    if change_set.hypothesis_id not in state.hypotheses:
-        reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
-    pred = change_set.prediction
-    if pred.tenant != "host" and pred.tenant not in task.tenants:
-        reasons.append(f"prediction names unknown tenant {pred.tenant}")
     seen: set[tuple[str, str]] = set()
     restart_kinds: set[str] = set()
-    for change in change_set.changes:
+    for change in changes:
         if any(w in change.knob.lower() for w in DENY_WORDS):
             reasons.append(f"{change.knob}: denied action")
             continue
@@ -123,9 +110,37 @@ def check_change_set(
             continue
         seen.add(key)
         reasons.extend(check_value(spec, change, state))
-        reasons.extend(check_step(spec, current_values.get(key), change.value))
+        if enforce_step:
+            reasons.extend(check_step(spec, current_values.get(key), change.value))
         if spec.restart != "none":
             restart_kinds.add(spec.restart)
+    return reasons, restart_kinds
+
+
+def check_change_set(
+    change_set: ChangeSet,
+    catalog: Catalog,
+    state: EpisodeState,
+    current_values: dict[tuple[str, str], KnobValue],
+    allow_restart: bool = False,
+) -> GateResult:
+    reasons: list[str] = []
+    task = state.task
+    n = len(change_set.changes)
+    if n == 0 or n > MAX_CHANGES_PER_EXPERIMENT:
+        reasons.append(f"an experiment must change 1 to {MAX_CHANGES_PER_EXPERIMENT} knobs, got {n}")
+    if not change_set.evidence_ids:
+        reasons.append("cite at least one evidence id")
+    missing = state.missing_evidence(change_set.evidence_ids)
+    if missing:
+        reasons.append(f"unknown evidence ids: {missing}")
+    if change_set.hypothesis_id not in state.hypotheses:
+        reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
+    pred = change_set.prediction
+    if pred.tenant != "host" and pred.tenant not in task.tenants:
+        reasons.append(f"prediction names unknown tenant {pred.tenant}")
+    safety, restart_kinds = check_changes_safety(change_set.changes, catalog, state, current_values)
+    reasons.extend(safety)
     if restart_kinds and not allow_restart:
         reasons.append("restart-only knobs must go through schedule_restart")
     if not restart_kinds and allow_restart:

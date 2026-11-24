@@ -1,0 +1,26 @@
+task:
+  scenario_id: D1
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its p99 latency low.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: cpu
+reference_fix:
+- knob: cgroup_cpu_max_pct
+  target: t1
+  value: 100
+injector: scripts/injectors/d1.sh
+split: unassigned
+notes: 'Injected: cgroup cpu.max cap on t1.'

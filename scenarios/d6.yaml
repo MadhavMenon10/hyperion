@@ -1,0 +1,26 @@
+task:
+  scenario_id: D6
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its throughput up.
+  goal:
+    tenant: t1
+    metric: rps
+    direction: maximize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: memory
+reference_fix:
+- knob: vm_memory_mib
+  target: t1
+  value: 4096
+injector: scripts/injectors/d6.sh
+split: unassigned
+notes: 'Injected: t1''s balloon shrunk until the guest swaps.'

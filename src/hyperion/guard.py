@@ -13,12 +13,18 @@ class Watch:
 
 def watches_for(task: Task, baseline: list[WindowMetrics]) -> list[Watch]:
     found = [Watch(task.goal.tenant, task.goal.metric, task.goal.direction)]
+    for c in task.constraints:
+        w = Watch(c.tenant, c.metric, c.direction)
+        if w not in found:
+            found.append(w)
     for name in sorted(task.tenants):
         if name == task.goal.tenant:
             continue
         for metric in ("throughput", "rps"):
             if all(metric_value(w, name, metric) is not None for w in baseline):
-                found.append(Watch(name, metric, "maximize"))
+                w = Watch(name, metric, "maximize")
+                if w not in found:
+                    found.append(w)
                 break
     return found
 
