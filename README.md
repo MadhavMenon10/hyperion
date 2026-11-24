@@ -254,3 +254,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | Each VM is built from the cloud image directly, not cloned from a golden VM | Clones of one booted VM share machine IDs and get the same DHCP address. Building three takes a few minutes longer and avoids that |
 | Guests accept SSH keys only, no passwords | The key is generated on L1 and never leaves it |
 | `uv` installed from a hash-pinned wheel; the cloud image checked against Ubuntu's SHA256SUMS over HTTPS | No `curl \| sh` installers. The image checksum is not GPG-verified yet |
+
+### Cloud access
+
+`infra/operator-role.yaml` creates the `HyperionOperator` role used for every AWS step after the one-time setup. It can launch only m8i.xlarge instances from Canonical Ubuntu images, only with the tag `Project=hyperion`, and can stop, start, terminate, connect to and change security groups only for resources carrying that tag. It has no IAM permissions and cannot pass a role, so the instance never gets AWS credentials. The template is scanned with checkov before each push.
