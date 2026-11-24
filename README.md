@@ -201,7 +201,10 @@ What the testbed must provide:
 | `scripts/testbed/setup_host.sh` | Installs KVM, libvirt and tools on L1, installs `uv` by hash and the locked Python environment, builds the load generator, records the host's baseline settings |
 | `scripts/testbed/make_vms.sh` | Downloads the Ubuntu 22.04 cloud image, checks its SHA256, builds t1 to t3 with SSH-key-only login, the guest agent, memcached, the haltpoll module and the IRQ helper, pins them to CPUs 1 to 3, and snapshots each as `clean` |
 | `scripts/testbed/reset.sh` | Reverts every VM to `clean`, restores host settings, CPU pins and cgroup limits, then restarts the load generator and collector on CPU 0 |
-| `scripts/injectors/*.sh` | Creates one scenario's fault after a reset |
+| `scripts/injectors/*.sh` | Creates one scenario's fault after a reset. `d3.sh` reads the hyperthread map from `lscpu` at run time and prints the reference fix for this host |
+| `scripts/testbed/validate_cgroups.sh` | Checks that cgroup `cpu.weight` and `cpu.max` divide one busy CPU between two VMs as documented, before any scenario or knob depends on them |
+| `scripts/testbed/unattended.sh` | Runs a long command in the background and shuts the instance down when it ends, or after at most the given hours |
+| `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
 | `hyperion qualify` | Measures the noise floor on a healthy scenario, then the faulted and reference-fixed scenario, and reports whether the fault is at least 3 times the noise and the fix recovers at least half of it |

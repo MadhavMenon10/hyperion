@@ -4,9 +4,12 @@ import sys
 import time
 from pathlib import Path
 
+import yaml
+
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
+from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
@@ -69,6 +72,10 @@ def _parser() -> argparse.ArgumentParser:
     col.add_argument("--loadgen-file", type=Path, required=True)
     col.add_argument("--latency-tenant", default="t1")
     col.add_argument("--windows", type=int)
+
+    cap = sub.add_parser("capture-stock", help="read every live catalog knob on the testbed and print it as a profile")
+    cap.add_argument("--testbed", type=Path, required=True)
+    cap.add_argument("--out", type=Path, help="write the profile YAML here instead of stdout")
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -167,6 +174,22 @@ def cmd_collect(args) -> int:
     return 0
 
 
+def cmd_capture_stock(args) -> int:
+    testbed = load_testbed(args.testbed)
+    values, skipped = capture_profile(KvmBackend(testbed, metrics=NullMetrics()), load_catalog(), sorted(testbed.domains))
+    text = yaml.safe_dump(
+        {"stock": {"source": f"Captured from the testbed on {time.strftime('%Y-%m-%d')} after make_vms.sh, before any injector.", "values": values}},
+        sort_keys=False,
+    )
+    if args.out:
+        args.out.write_text(text, encoding="utf-8")
+    else:
+        print(text)
+    for line in skipped:
+        print(f"skipped {line}", file=sys.stderr)
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -186,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_qualify(args)
     if args.command == "collect":
         return cmd_collect(args)
+    if args.command == "capture-stock":
+        return cmd_capture_stock(args)
     return cmd_knobs(args)
 
 

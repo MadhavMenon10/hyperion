@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Least-privilege role for running the Hyperion testbed. It can only launch m8i.xlarge instances from Canonical images, and only touch EC2 resources tagged Project=hyperion. It has no IAM permissions and cannot pass roles.
+Description: Least-privilege role for running the Hyperion testbed. It can only launch m8i.xlarge instances from Canonical images or its own tagged testbed images, and only touch EC2 resources tagged Project=hyperion. It has no IAM permissions and cannot pass roles.
 Parameters:
   InstanceType:
     Type: String
@@ -43,6 +43,7 @@ Resources:
                   - ec2:DescribeAddresses
                   - ec2:DescribeKeyPairs
                   - ec2:DescribeInstanceAttribute
+                  - ec2:DescribeSnapshots
                 Resource: "*"
               - Sid: UbuntuImageLookup
                 Effect: Allow
@@ -78,6 +79,42 @@ Resources:
                 Condition:
                   StringEquals:
                     ec2:Owner: "099720109477"
+              - Sid: LaunchFromOwnTestbedImages
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource:
+                  - !Sub "arn:aws:ec2:${AWS::Region}::image/*"
+                  - !Sub "arn:aws:ec2:${AWS::Region}::snapshot/*"
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: hyperion
+              - Sid: ImageTaggedInstance
+                Effect: Allow
+                Action: ec2:CreateImage
+                Resource: !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: hyperion
+              - Sid: CreateOnlyTaggedImages
+                Effect: Allow
+                Action: ec2:CreateImage
+                Resource:
+                  - !Sub "arn:aws:ec2:${AWS::Region}::image/*"
+                  - !Sub "arn:aws:ec2:${AWS::Region}::snapshot/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Project: hyperion
+              - Sid: DeleteTaggedImages
+                Effect: Allow
+                Action:
+                  - ec2:DeregisterImage
+                  - ec2:DeleteSnapshot
+                Resource:
+                  - !Sub "arn:aws:ec2:${AWS::Region}::image/*"
+                  - !Sub "arn:aws:ec2:${AWS::Region}::snapshot/*"
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: hyperion
               - Sid: TagOnCreateOnly
                 Effect: Allow
                 Action: ec2:CreateTags
@@ -85,9 +122,11 @@ Resources:
                   - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
                   - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
                   - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                  - !Sub "arn:aws:ec2:${AWS::Region}::image/*"
+                  - !Sub "arn:aws:ec2:${AWS::Region}::snapshot/*"
                 Condition:
                   StringEquals:
-                    ec2:CreateAction: [RunInstances, CreateSecurityGroup]
+                    ec2:CreateAction: [RunInstances, CreateSecurityGroup, CreateImage]
               - Sid: CreateTaggedSecurityGroup
                 Effect: Allow
                 Action: ec2:CreateSecurityGroup

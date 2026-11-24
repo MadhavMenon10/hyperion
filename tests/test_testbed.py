@@ -142,3 +142,18 @@ def test_qualify_rejects_placeholder_fix():
     d3.system = load_scenario(D2).system
     out = qualify(d3, load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=4)
     assert out["reference_fix_problems"] and out["qualified"] is False
+
+
+def test_capture_profile_round_trips_through_resolve(task):
+    from hyperion.capture import capture_profile
+    from hyperion.space import resolve_profile
+
+    backend = scripted_backend(load_scenario(D2))
+    values, skipped = capture_profile(backend, load_catalog(), ["t1", "t2", "t3"])
+    assert values["halt_poll_ns"] == 200000
+    assert values["vcpu_pin"] == {"by_target": {"t1": "1-2", "t2": "2", "t3": "3"}}
+    assert values["cgroup_cpu_weight"] == 100
+    assert any(s.startswith("memcached_threads") for s in skipped)
+    resolved = resolve_profile(values, load_catalog(), task)
+    assert resolved[("vcpu_pin", "t2")] == "2"
+    assert resolved[("cgroup_cpu_weight", "t3")] == 100
