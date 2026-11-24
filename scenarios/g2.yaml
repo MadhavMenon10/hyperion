@@ -1,0 +1,23 @@
+task:
+  scenario_id: G2
+  description: Tenant t2 runs a batch compute job on stock settings. Raise its throughput.
+  goal:
+    tenant: t2
+    metric: throughput
+    direction: maximize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: improve
+true_cause: none
+reference_fix: []
+injector: scripts/injectors/g2.sh
+split: unassigned
+notes: No fault. Goal is throughput, not latency.

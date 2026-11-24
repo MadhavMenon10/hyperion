@@ -1,0 +1,26 @@
+task:
+  scenario_id: D3
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its p99 latency low.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: cpu
+reference_fix:
+- knob: vcpu_pin
+  target: t2
+  value: non-sibling CPU from the recorded map
+injector: scripts/injectors/d3.sh
+split: unassigned
+notes: 'Injected: busy t2 pinned to t1''s sibling hyperthread. Fix depends on the lscpu -e sibling map recorded in Week 1.'

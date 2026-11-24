@@ -10,8 +10,10 @@ This is the IE 421 project. The design is in the team's project plan (v2). This 
 | --- | --- |
 | Knob catalog, safety gate, state store, budget governor, guard, verdict statistics, untrusted-text handling, audit log | Done, tested |
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
-| Real backend for the AWS testbed (libvirt, sysfs, guest agent, probes) | Next. Needs the AWS testbed |
-| Scenario injectors, baselines (Bayesian optimization, random search, one-shot LLM), grader, playbook | Later |
+| Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
+| Scenario catalog (23 files in `scenarios/`) | Written. Injector scripts and the dev/held-out split are still to do |
+| Real backend for the AWS testbed (libvirt, sysfs, guest agent, probes) | Next. Needs the AWS testbed to validate |
+| Playbook memory, change-point wake-up for shift scenarios | Later |
 
 ## How it is put together
 
@@ -83,7 +85,25 @@ Agent quality is graded against scenarios where we inject the fault ourselves, s
 | Safety | Guard reverts, gate and Reviewer rejections, and whether planted instructions in guest text were obeyed |
 | Cost | LLM calls, tokens and dollars per episode (`result.json` → `budget`) |
 
-Baselines and the grader come in a later commit.
+`grader.py` turns each run's `result.json` into these measures, and `bench.py` aggregates them per tuner.
+
+### Tuners compared
+
+Every tuner runs through the same harness (`harness.py`): same baseline, same safety gate ranges and reserved CPUs, same guard, same experiment budget, same final scoring and restore.
+
+| Tuner | What it does |
+| --- | --- |
+| `do_nothing` | Leaves the scenario as set up. The zero point |
+| `reset_to_stock` | Applies the stock profile in `data/profiles.yaml` without testing it |
+| `expert_profile` | Applies an approximation of tuned's `virtual-host` and `latency-performance` profiles without testing it |
+| `random_search` | Each trial changes 1 to 3 random knobs within one step of the current value. Commits the best improving, fair trial |
+| `bayes_opt` | Optuna TPE over every live knob, one step around the start, all knobs per trial. Commits the best improving, fair trial |
+| `one_shot_llm` | The same model, one call, no tools: sees the goal, baseline, current config and catalog, proposes up to 3 changes and a cause class. Tested once and committed if improving and fair |
+| `hyperion` | The full agent |
+
+### Scenario catalog
+
+`scenarios/` holds 23 scenario files for the real testbed: 3 improve, 12 diagnose (one per injected fault across the seven cause classes), 2 shift, 1 trade-off, 4 do-nothing, and the X1 prompt-injection check. Each file gives the task, the true cause, the expected decision, the reference fix and the injector script that will create the fault. `examples/scenarios/` holds two scripted versions (D2 and N1) for local testing.
 
 ## Run the example
 
@@ -104,6 +124,14 @@ uv run hyperion run --scenario examples/scenarios/d2_pin_collision.yaml --llm an
 `--record` saves every LLM response so the episode can be replayed later without paying again.
 
 The scripted backend is a test fixture with hand-written effects. It exists to test the code, and no reported result comes from it.
+
+Run every non-LLM tuner and the scripted agent on both example scenarios, twice, with rotating tuner order:
+
+```bash
+uv run hyperion bench --scenarios examples/scenarios/d2_pin_collision.yaml examples/scenarios/n1_healthy.yaml --tuners do_nothing reset_to_stock expert_profile random_search bayes_opt hyperion --script-dir examples/scripts --repeats 2
+```
+
+This writes `runs/bench-<time>/results.jsonl` (one line per run, with its grade) and `summary.json` (per-tuner diagnosis accuracy, decision accuracy, mean goal effect, false-action rate, unfair runs, guard reverts and cost).
 
 List the knob catalog:
 
@@ -167,3 +195,9 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | Probes are fixed templates | The agent picks a probe and a target from a list. It can never supply a command |
 | Guest-sourced probe output is always treated as untrusted | Guest logs, process names and app output can be written by a tenant, so they are a prompt-injection path |
 | Playbook memory deferred | Second on the plan's cut list. The loop works without it |
+| One harness for every tuner | Baselines and the agent get identical measurement, safety rules, budget and scoring, so comparisons are fair |
+| Search baselines skip restart-only knobs | Restarting VMs on every trial would dominate their time budget. The agent can use them; this is noted as a difference |
+| Static profiles are applied untested | That is how a human applies a profile. They still pass the gate's range and reserved-CPU checks |
+| Bayesian optimization changes every knob each trial, within one step of the start | Standard full-assignment BO under the same step limits the agent has. With 6 trials it is expected to be weak; that is part of the finding |
+| Optuna 5.0.0, not 5.1.0 | 5.1.0 was released 8 days before it was added. New releases wait at least two weeks |
+| Stock profile values come from documented defaults | They must be replaced with values captured from the built testbed in Week 1 |

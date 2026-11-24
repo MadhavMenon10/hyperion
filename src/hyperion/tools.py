@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from hyperion.gate import check_change_set
+from hyperion.harness import CommitRefused
 from hyperion.models import CAUSE_CLASSES, HOST_METRICS, TENANT_METRICS, CauseClass, Change, ChangeSet, Prediction, Report, metric_value
 from hyperion.untrusted import wrap_untrusted
 
@@ -408,26 +409,10 @@ class Toolbox:
         exp = self.ep.state.experiments.get(args.experiment_id)
         if exp is None:
             raise ToolError(f"unknown experiment {args.experiment_id!r}")
-        if exp.status != "measured" or exp.verdict is None:
-            raise ToolError(f"{exp.id} has status {exp.status}; only measured experiments can be committed")
-        if exp.verdict.outcome != "improved":
-            raise ToolError(f"{exp.id} did not improve the goal (verdict {exp.verdict.outcome})")
-        if not exp.verdict.fairness_ok:
-            raise ToolError(f"{exp.id} harmed other tenants beyond the fairness limit: {exp.verdict.harmed_tenants}")
-        restart = exp.verdict.design == "before_after"
-        for cid in exp.change_ids:
-            ch = self.ep.state.changes[cid]
-            if self.ep.state.current.get((ch.knob, ch.target)) != ch.old:
-                raise ToolError(f"{ch.knob} on {ch.target} changed since {exp.id} was measured; test it again")
-        for cid in exp.change_ids:
-            ch = self.ep.state.changes[cid]
-            self.ep.backend.write_knob(self.ep.catalog.get(ch.knob), ch.target, ch.new)
-            ch.committed = True
-            self.ep.state.current[(ch.knob, ch.target)] = ch.new
-        if restart:
-            self.ep.runner.restart_targets(exp)
-        exp.status = "committed"
-        self.ep.audit.write("commit", experiment=exp.id)
+        try:
+            self.ep.commit(exp)
+        except CommitRefused as exc:
+            raise ToolError(str(exc)) from exc
         return {"experiment_id": exp.id, "status": "committed"}
 
     def _t_revert(self, args: ExperimentRef) -> dict[str, Any]:

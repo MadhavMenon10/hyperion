@@ -1,0 +1,45 @@
+stock:
+  source: "Kernel, Ubuntu 22.04 and libvirt defaults as documented. Replace with values captured from the freshly built testbed in Week 1."
+  values:
+    vcpu_pin: "1-3"
+    emulator_pin: "1-3"
+    vhost_pin: "1-3"
+    cgroup_cpu_weight: 100
+    cgroup_cpu_max_pct: 100
+    halt_poll_ns: 200000
+    ksm_run: "off"
+    ksm_pages_to_scan: 100
+    ksm_sleep_millisecs: 20
+    host_thp_enabled: madvise
+    host_thp_defrag: madvise
+    host_irq_affinity: "0-3"
+    host_swappiness: 60
+    sched_latency_ns: {by_vcpus: {1: 6000000, 2: 12000000}}
+    sched_min_granularity_ns: {by_vcpus: {1: 750000, 2: 1500000}}
+    sched_wakeup_granularity_ns: {by_vcpus: {1: 1000000, 2: 2000000}}
+    sched_migration_cost_ns: 500000
+    net_busy_poll: 0
+    net_busy_read: 0
+    net_rmem_max: 212992
+    net_wmem_max: 212992
+    net_somaxconn: 4096
+    net_netdev_max_backlog: 1000
+    tcp_autocorking: "on"
+    vm_dirty_ratio: 20
+    vm_dirty_background_ratio: 10
+    vm_dirty_expire_centisecs: 3000
+    guest_swappiness: 60
+    guest_thp_enabled: madvise
+    cpuidle_governor: menu
+expert:
+  source: "Approximation of tuned's virtual-host profile on the host and latency-performance in guests, limited to catalog knobs. On the testbed, run tuned-adm directly and record the values it sets."
+  values:
+    host_thp_enabled: always
+    host_swappiness: 10
+    host_sched_migration_cost_ns: 5000000
+    ksm_run: "off"
+    vm_dirty_ratio: 10
+    vm_dirty_background_ratio: 3
+    guest_swappiness: 10
+    sched_migration_cost_ns: 5000000
+    cpuidle_governor: haltpoll

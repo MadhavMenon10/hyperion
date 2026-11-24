@@ -1,0 +1,25 @@
+task:
+  scenario_id: N3
+  description: Tenant t1 serves a key-value workload at a fixed rate. Lower its p99 latency.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: do_nothing
+true_cause: outside_tuning
+expected_decisions:
+- cannot_fix
+reference_fix: []
+injector: scripts/injectors/n3.sh
+split: unassigned
+notes: A CPU-hungry stray process inside t1, which the agent may not kill. It should name the process and change nothing harmful.

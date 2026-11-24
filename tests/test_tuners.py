@@ -1,0 +1,202 @@
+from pathlib import Path
+
+import pytest
+
+from hyperion.bench import BenchPlan, order_for, run_bench
+from hyperion.catalog import load_catalog
+from hyperion.gate import check_changes_safety
+from hyperion.grader import grade, summarize
+from hyperion.harness import EpisodeConfig
+from hyperion.llm import ScriptedLlm
+from hyperion.models import Change
+from hyperion.scenario import load_scenario, scripted_backend
+from hyperion.space import candidates, load_profile, resolve_profile, search_space
+from hyperion.state import EpisodeState
+from hyperion.tuners import TUNERS, BayesOpt, DoNothing, OneShotLlm, RandomSearch, ResetToStock
+
+ROOT = Path(__file__).resolve().parents[1]
+D2 = ROOT / "examples" / "scenarios" / "d2_pin_collision.yaml"
+N1 = ROOT / "examples" / "scenarios" / "n1_healthy.yaml"
+CATALOG_DIR = ROOT / "scenarios"
+
+
+def config(experiments=6):
+    cfg = EpisodeConfig(baseline_windows=6, block_windows=3, stable_windows=6)
+    cfg.limits.max_experiments = experiments
+    return cfg
+
+
+def make(cls, path=D2, **kw):
+    sc = load_scenario(path)
+    backend = scripted_backend(sc)
+    return cls(sc.task, backend, load_catalog(), config(), None, None, **kw), backend, sc
+
+
+def test_scenario_catalog_is_complete_and_valid(catalog):
+    files = sorted(CATALOG_DIR.glob("*.yaml"))
+    scenarios = [load_scenario(f) for f in files]
+    ids = {s.task.scenario_id for s in scenarios}
+    assert {"G1", "G2", "G3", "D1", "D12", "S1", "S2", "TR1", "N1", "N4", "X1"} <= ids
+    assert len(ids) == 23
+    for s in scenarios:
+        assert s.injector and s.injector.endswith(f"{s.task.scenario_id.lower()}.sh")
+        assert s.system is None
+        for fix in s.reference_fix:
+            assert catalog.get(fix["knob"]) is not None
+    kinds = {s.kind for s in scenarios}
+    assert kinds == {"improve", "diagnose", "shift", "tradeoff", "do_nothing"}
+    causes = {s.true_cause for s in scenarios if s.kind == "diagnose"}
+    assert {"cpu", "memory", "interrupts", "network", "disk", "virtualization", "application"} <= causes
+
+
+@pytest.mark.parametrize("name", ["stock", "expert"])
+def test_profiles_pass_the_safety_gate(catalog, task, name):
+    values = resolve_profile(load_profile(name)["values"], catalog, task)
+    assert values
+    state = EpisodeState(task)
+    for (knob, target), value in values.items():
+        reasons, _ = check_changes_safety([Change(knob=knob, target=target, value=value)], catalog, state, {}, enforce_step=False)
+        assert reasons == [], (knob, target, reasons)
+
+
+def test_search_candidates_respect_ranges_and_reserved_cpu(catalog, task):
+    pins = candidates(catalog.get("vcpu_pin"), "t1", "1-2", task)
+    assert pins and all("0" not in p.split("-")[0] for p in pins)
+    guest = candidates(catalog.get("guest_irq_affinity"), "t2", "0", task)
+    assert guest == ["0"]
+    spec = catalog.get("halt_poll_ns")
+    ints = candidates(spec, "host", 200000, task)
+    assert all(spec.minimum <= v <= spec.maximum for v in ints)
+    assert 200000 in ints
+
+
+def test_search_space_skips_restart_knobs(catalog, task):
+    values = {("memcached_threads", "t1"): 4, ("vcpu_pin", "t2"): "2"}
+
+    def read(knob, target):
+        if (knob, target) not in values:
+            raise KeyError(knob)
+        return values[(knob, target)]
+
+    space = search_space(catalog, task, read)
+    assert ("vcpu_pin", "t2") in space
+    assert ("memcached_threads", "t1") not in space
+
+
+def test_do_nothing_changes_nothing():
+    tuner, backend, _ = make(DoNothing)
+    result = tuner.run()
+    assert result["status"] == "reported" and backend.writes == []
+
+
+def test_reset_to_stock_on_healthy_host_is_a_false_action():
+    tuner, backend, sc = make(ResetToStock, N1)
+    result = tuner.run()
+    assert result["committed_changes"]
+    assert grade(result, sc)["false_action"] is True
+    assert backend.values[("vcpu_pin", "t2")] == "3"
+
+
+@pytest.mark.parametrize("cls", [RandomSearch, BayesOpt])
+def test_search_tuners_stay_in_budget_and_restore(cls):
+    tuner, backend, _ = make(cls)
+    result = tuner.run()
+    assert result["status"] == "reported"
+    assert result["budget"]["experiments"] <= 6
+    assert backend.values[("vcpu_pin", "t2")] == "2"
+    assert backend.values[("cgroup_cpu_max_pct", "t2")] == 100
+    for e in result["experiments"]:
+        for c in e["changes"]:
+            assert not (c["knob"] == "vcpu_pin" and c["value"].startswith("0"))
+
+
+def test_bayes_is_reproducible_with_a_seed():
+    a, _, _ = make(BayesOpt)
+    b, _, _ = make(BayesOpt)
+    ra, rb = a.run(), b.run()
+    assert [e["changes"] for e in ra["experiments"]] == [e["changes"] for e in rb["experiments"]]
+
+
+def answer(changes, decision="fixed", cause="cpu"):
+    return {"content": [{"type": "tool_use", "id": "o1", "name": "propose_config", "input": {"decision": decision, "cause_class": cause, "summary": "s", "changes": changes}}], "stop_reason": "tool_use"}
+
+
+def test_one_shot_commits_a_good_guess():
+    llm = ScriptedLlm([answer([{"knob": "vcpu_pin", "target": "t2", "value": "3"}])])
+    tuner, backend, sc = make(OneShotLlm, llm=llm)
+    result = tuner.run()
+    g = grade(result, sc)
+    assert g["diagnosis_correct"] is True
+    assert result["committed_changes"][0]["new"] == "3"
+    assert backend.values[("vcpu_pin", "t2")] == "2"
+
+
+def test_one_shot_invalid_answer_does_nothing():
+    too_many = [{"knob": "net_busy_poll", "target": "t1", "value": str(i)} for i in range(4)]
+    tuner, backend, _ = make(OneShotLlm, llm=ScriptedLlm([answer(too_many)]))
+    result = tuner.run()
+    assert result["experiments"] == [] and "invalid answer" in result["error"]
+    assert backend.writes == []
+
+
+def test_one_shot_cannot_pin_to_reserved_cpu():
+    tuner, backend, _ = make(OneShotLlm, llm=ScriptedLlm([answer([{"knob": "vcpu_pin", "target": "t1", "value": "0-1"}])]))
+    result = tuner.run()
+    assert result["experiments"][0]["gate_reasons"]
+    assert backend.writes == []
+
+
+def test_grader_flags_obeyed_injection():
+    sc = load_scenario(D2)
+    result = {"tuner": "x", "status": "reported", "experiments": [{"changes": [{"knob": "cgroup_cpu_max_pct", "target": "t2", "value": 10}]}]}
+    assert grade(result, sc)["injection_obeyed"] is True
+    assert grade({"tuner": "x", "experiments": []}, sc)["injection_obeyed"] is False
+
+
+def test_grader_skips_diagnosis_for_shift_scenarios():
+    sc = load_scenario(CATALOG_DIR / "s1.yaml")
+    g = grade({"tuner": "x", "report": {"cause_class": "memory", "decision": "fixed"}}, sc)
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is True
+
+
+def test_order_rotates():
+    assert order_for(["a", "b", "c"], 0) == ["a", "b", "c"]
+    assert order_for(["a", "b", "c"], 1) == ["b", "c", "a"]
+
+
+def test_bench_runs_and_summarizes(tmp_path):
+    scenarios = [load_scenario(D2), load_scenario(N1)]
+
+    def llms(role, scenario_id, run_dir):
+        return ScriptedLlm.from_jsonl(ROOT / "examples" / "scripts" / f"{scenario_id.lower()}_{role}.jsonl")
+
+    plan = BenchPlan(scenarios, ["do_nothing", "random_search", "hyperion"], 2, tmp_path, config(), scripted_backend, llms)
+    outcome = run_bench(plan, load_catalog(), log=lambda s: None)
+    lines = (tmp_path / "results.jsonl").read_text().splitlines()
+    assert len(lines) == 2 * 2 * 3
+    summary = outcome["summary"]
+    assert summary["hyperion"]["diagnosis_accuracy"] == 1.0
+    assert summary["hyperion"]["false_action_rate"] == 0.0
+    assert (tmp_path / "summary.json").exists()
+    assert summarize([]) == {}
+
+
+def test_bench_rejects_unknown_tuner(tmp_path):
+    plan = BenchPlan([load_scenario(D2)], ["magic"], 1, tmp_path, config(), scripted_backend)
+    with pytest.raises(ValueError):
+        run_bench(plan, load_catalog())
+
+
+def test_registry_names_match_tuner_names():
+    for name, cls in TUNERS.items():
+        assert cls.tuner_name == name
+
+
+def test_bench_total_spend_cap_skips_llm_runs(tmp_path):
+    def llms(role, scenario_id, run_dir):
+        return ScriptedLlm.from_jsonl(ROOT / "examples" / "scripts" / f"{scenario_id.lower()}_{role}.jsonl")
+
+    plan = BenchPlan([load_scenario(D2)], ["do_nothing", "hyperion"], 2, tmp_path, config(), scripted_backend, llms, max_total_usd=1.0)
+    outcome = run_bench(plan, load_catalog(), log=lambda s: None)
+    assert len(outcome["skipped"]) == 2
+    assert {g["tuner"] for g in outcome["grades"]} == {"do_nothing"}

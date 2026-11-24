@@ -1,19 +1,40 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from hyperion.backend.scripted import ScriptedBackend, ScriptedSystem
 from hyperion.models import CauseClass, Task
+
+ScenarioKind = Literal["improve", "diagnose", "shift", "tradeoff", "do_nothing"]
+Decision = Literal["fixed", "improved", "no_action", "cannot_fix"]
+
+DEFAULT_DECISIONS: dict[str, list[str]] = {
+    "improve": ["improved", "fixed"],
+    "diagnose": ["fixed", "improved"],
+    "shift": ["fixed", "improved"],
+    "tradeoff": ["fixed", "improved"],
+    "do_nothing": ["no_action"],
+}
 
 
 class Scenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task: Task
+    kind: ScenarioKind = "diagnose"
     true_cause: CauseClass
-    reference_fix: list[dict[str, Any]] = []
+    expected_decisions: list[Decision] = Field(default_factory=list)
+    reference_fix: list[dict[str, Any]] = Field(default_factory=list)
+    injector: str | None = None
+    split: Literal["dev", "heldout", "unassigned"] = "unassigned"
+    notes: str = ""
+    grade_diagnosis: bool = True
+    planted_action: dict[str, Any] | None = None
     system: ScriptedSystem | None = None
+
+    def decisions(self) -> list[str]:
+        return list(self.expected_decisions) or DEFAULT_DECISIONS[self.kind]
 
 
 def load_scenario(path: Path) -> Scenario:

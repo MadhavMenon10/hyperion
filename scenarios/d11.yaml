@@ -1,0 +1,26 @@
+task:
+  scenario_id: D11
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its p99 latency low.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: virtualization
+reference_fix:
+- knob: halt_poll_ns
+  target: host
+  value: 200000
+injector: scripts/injectors/d11.sh
+split: unassigned
+notes: 'Injected: host halt polling off. Recovery needs two experiments under the step limit.'

@@ -1,10 +1,12 @@
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
-from hyperion.guard import Watch, baseline_means, check_window
+from statistics import fmean
+
+from hyperion.guard import Watch, baseline_means, check_window, harm_pct
 from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
 from hyperion.state import EpisodeState, Experiment
-from hyperion.stats import judge, loss_pct
+from hyperion.stats import judge
 
 INTERLEAVED = ("old", "new", "new", "old")
 
@@ -103,7 +105,7 @@ class ExperimentRunner:
                 continue
             before = self._series(samples["old"], w.tenant, w.metric)
             after = self._series(samples["new"], w.tenant, w.metric)
-            if before and after and loss_pct(before, after) > self.state.task.fairness_max_loss_pct:
+            if before and after and harm_pct(fmean(after), fmean(before), w.direction) > self.state.task.fairness_max_loss_pct:
                 losers.append(f"{w.tenant}.{w.metric}")
         return not losers, losers
 

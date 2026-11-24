@@ -1,0 +1,30 @@
+task:
+  scenario_id: D10
+  description: Tenant t1 runs a write-heavy log store. Keep its p99 write latency low.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: fio write log, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: disk
+reference_fix:
+- knob: vm_dirty_background_ratio
+  target: t1
+  value: 5
+- knob: vm_dirty_ratio
+  target: t1
+  value: 10
+injector: scripts/injectors/d10.sh
+split: unassigned
+notes: 'Injected: vm.dirty_ratio 80 and dirty_background_ratio 50 in t1, so writeback comes in large bursts. Plan: hold out
+  the whole disk class.'

@@ -1,0 +1,26 @@
+task:
+  scenario_id: D12
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its throughput up.
+  goal:
+    tenant: t1
+    metric: rps
+    direction: maximize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: diagnose
+true_cause: application
+reference_fix:
+- knob: memcached_threads
+  target: t1
+  value: 4
+injector: scripts/injectors/d12.sh
+split: unassigned
+notes: 'Injected: memcached restarted with one worker thread.'

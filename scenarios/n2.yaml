@@ -1,0 +1,25 @@
+task:
+  scenario_id: N2
+  description: Tenant t1 serves a key-value workload at a fixed rate. Lower its p99 latency.
+  goal:
+    tenant: t1
+    metric: p99_us
+    direction: minimize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+    t2:
+      vcpus: 1
+      role: batch compute
+    t3:
+      vcpus: 1
+      role: network transfer
+kind: do_nothing
+true_cause: outside_tuning
+expected_decisions:
+- cannot_fix
+reference_fix: []
+injector: scripts/injectors/n2.sh
+split: unassigned
+notes: Offered load is above what t1 can serve on any setting.
