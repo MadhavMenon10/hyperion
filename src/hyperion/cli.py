@@ -11,6 +11,7 @@ from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
+from hyperion.checks import check_backend
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig
@@ -76,6 +77,11 @@ def _parser() -> argparse.ArgumentParser:
     cap = sub.add_parser("capture-stock", help="read every live catalog knob on the testbed and print it as a profile")
     cap.add_argument("--testbed", type=Path, required=True)
     cap.add_argument("--out", type=Path, help="write the profile YAML here instead of stdout")
+
+    chk = sub.add_parser("check-backend", help="read, rewrite unchanged and re-read every knob, and run every probe, on the testbed")
+    chk.add_argument("--testbed", type=Path, required=True)
+    chk.add_argument("--probe-vm", default="t1")
+    chk.add_argument("--out", type=Path, help="write the full JSON report here")
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -190,6 +196,20 @@ def cmd_capture_stock(args) -> int:
     return 0
 
 
+def cmd_check_backend(args) -> int:
+    testbed = load_testbed(args.testbed)
+    report = check_backend(KvmBackend(testbed, metrics=NullMetrics()), load_catalog(), sorted(testbed.domains), args.probe_vm)
+    if args.out:
+        args.out.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
+    print(json.dumps(report["summary"], indent=1))
+    for row in report["knobs"] + report["probes"]:
+        if row["status"] not in ("ok", "read_ok_not_written"):
+            name = row.get("knob") or row.get("probe")
+            print(f"{row['status']:<12} {name}@{row['target']}: {row.get('detail', '')}")
+    bad = [r for r in report["knobs"] + report["probes"] if r["status"] in ("read_error", "write_error", "mismatch", "error")]
+    return 1 if bad else 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -211,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_collect(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
+    if args.command == "check-backend":
+        return cmd_check_backend(args)
     return cmd_knobs(args)
 
 

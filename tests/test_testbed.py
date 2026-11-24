@@ -167,3 +167,20 @@ def test_capture_profile_round_trips_through_resolve(task):
     resolved = resolve_profile(values, load_catalog(), task)
     assert resolved[("vcpu_pin", "t2")] == "2"
     assert resolved[("cgroup_cpu_weight", "t3")] == 100
+
+
+def test_check_backend_reports_each_knob_and_probe():
+    from hyperion.checks import check_backend
+
+    backend = scripted_backend(load_scenario(D2))
+    before = dict(backend.values)
+    report = check_backend(backend, load_catalog(), ["t1", "t2", "t3"], "t1")
+    by_name = {(r["knob"], r["target"]): r["status"] for r in report["knobs"]}
+    assert by_name[("vcpu_pin", "t2")] == "ok"
+    assert by_name[("memcached_threads", "t1")] == "read_ok_not_written"
+    assert by_name[("ksm_pages_to_scan", "host")] == "unsupported"
+    assert backend.values == before
+    probes = {(r["probe"], r["target"]) for r in report["probes"]}
+    assert ("process_list", "t1") in probes and ("process_list", "host") not in probes
+    assert ("thread_placement", "host") in probes and ("thread_placement", "t1") not in probes
+    assert report["summary"]["knob ok"] > 5
