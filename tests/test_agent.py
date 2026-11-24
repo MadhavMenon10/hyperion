@@ -351,3 +351,38 @@ def test_unexpected_error_still_restores(tmp_path, fail_at, status):
     assert "host unreachable" in result["error"]
     assert backend.values[("vcpu_pin", "t2")] == "2"
     assert (tmp_path / "result.json").exists()
+
+
+def test_restore_continues_past_a_failed_knob(tmp_path):
+    turns = opening() + [
+        turn(tu(3, "propose_experiment", {
+            "changes": [{"knob": "vcpu_pin", "target": "t2", "value": "3"}, {"knob": "vm_dirty_ratio", "target": "t1", "value": "25"}],
+            "hypothesis_id": "H1",
+            "evidence_ids": ["E1"],
+            "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "improve"},
+            "rationale": "test",
+        })),
+        turn(tu(4, "commit", {"experiment_id": "X1"})),
+        report(5),
+    ]
+    ep, backend = build(turns, [approve()], tmp_path=tmp_path)
+    real = backend.write_knob
+    state = {"exit": False}
+
+    def flaky(spec, target, value):
+        if state["exit"] and spec.name == "vcpu_pin":
+            raise OSError("virsh failed")
+        return real(spec, target, value)
+
+    backend.write_knob = flaky
+    original = ep.restore
+
+    def restore():
+        state["exit"] = True
+        return original()
+
+    ep.restore = restore
+    result = ep.run()
+    assert result["status"] == "restore_failed"
+    assert "vcpu_pin@t2" in result["error"]
+    assert backend.values[("vm_dirty_ratio", "t1")] == 20
