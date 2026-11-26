@@ -184,3 +184,56 @@ def test_check_backend_reports_each_knob_and_probe():
     assert ("process_list", "t1") in probes and ("process_list", "host") not in probes
     assert ("thread_placement", "host") in probes and ("thread_placement", "t1") not in probes
     assert report["summary"]["knob ok"] > 5
+
+
+def test_record_then_replay_an_episode(tmp_path):
+    from hyperion.backend.replay import RecordingBackend, ReplayBackend
+    from hyperion.episode import Episode
+    from hyperion.harness import EpisodeConfig
+    from hyperion.llm import ScriptedLlm
+
+    scripts = ROOT / "examples" / "scripts"
+    sc = load_scenario(D2)
+    cfg = EpisodeConfig(baseline_windows=6, stable_windows=6)
+    rec = RecordingBackend(scripted_backend(sc), tmp_path / "backend.jsonl")
+    first = Episode(sc.task, rec, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "a").run()
+    assert first["status"] == "reported"
+    replay = ReplayBackend(tmp_path / "backend.jsonl")
+    assert len(replay.windows) > 20 and ("thread_placement", "host") in replay.probes
+    second = Episode(sc.task, replay, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "b").run()
+    assert second["status"] == "reported"
+    assert second["report"]["cause_class"] == "cpu"
+    assert replay.values[("vcpu_pin", "t2")] == "2"
+
+
+def test_replay_needs_windows(tmp_path):
+    from hyperion.backend.replay import ReplayBackend
+
+    path = tmp_path / "empty.jsonl"
+    path.write_text('{"op": "read", "knob": "halt_poll_ns", "target": "host", "value": 1}\n')
+    with pytest.raises(BackendError):
+        ReplayBackend(path)
+
+
+def test_noise_study_reports_goal_floor():
+    from hyperion.noise import noise_study
+
+    out = noise_study(load_scenario(N1), scripted_backend, runs=3, windows=4)
+    assert out["goal_metric"] == "t1.p99_us"
+    assert out["goal_noise"]["suggested_noise_floor_pct"] >= 1.0
+    assert "t2.throughput" in out["metrics"]
+    with pytest.raises(ValueError):
+        noise_study(load_scenario(N1), scripted_backend, runs=1)
+
+
+def test_decoys_are_inside_catalog_ranges_and_differ_from_stock(catalog):
+    from hyperion.space import load_profile
+
+    decoys = {"ksm_pages_to_scan": 150, "ksm_sleep_millisecs": 30, "host_swappiness": 50, "vm_dirty_expire_centisecs": 2500, "net_netdev_max_backlog": 2000, "guest_swappiness": 50, "sched_migration_cost_ns": 400000}
+    stock = load_profile("stock")["values"]
+    script = (ROOT / "scripts" / "testbed" / "decoys.sh").read_text()
+    for knob, value in decoys.items():
+        spec = catalog.get(knob)
+        assert spec.minimum <= value <= spec.maximum
+        assert stock[knob] != value
+        assert str(value) in script

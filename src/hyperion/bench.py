@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from hyperion.backend import Backend
+from hyperion.backend.replay import RecordingBackend
 from hyperion.catalog import Catalog
 from hyperion.episode import Episode
 from hyperion.grader import grade, summarize
@@ -27,6 +28,7 @@ class BenchPlan:
     backend_factory: BackendFactory
     llm_factory: LlmFactory | None = None
     max_total_usd: float = 10.0
+    record_backend: bool = False
 
 
 def order_for(tuners: list[str], repeat: int) -> list[str]:
@@ -73,6 +75,8 @@ def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = pr
                 run_dir = plan.out_dir / run_id
                 run_dir.mkdir(parents=True, exist_ok=True)
                 backend = plan.backend_factory(scenario)
+                if plan.record_backend:
+                    backend = RecordingBackend(backend, run_dir / "backend.jsonl")
                 tuner = build_tuner(name, scenario, backend, catalog, plan, run_dir, run_id, repeat)
                 result = tuner.run()
                 g = grade(result, scenario)
