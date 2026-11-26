@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from hyperion.analysis import analyze, load_grades, to_markdown
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.backend.replay import RecordingBackend, ReplayBackend
 from hyperion.bench import BenchPlan, build_tuner, run_bench
@@ -94,6 +95,11 @@ def _parser() -> argparse.ArgumentParser:
     chk.add_argument("--testbed", type=Path, required=True)
     chk.add_argument("--probe-vm", default="t1")
     chk.add_argument("--out", type=Path, help="write the full JSON report here")
+
+    ana = sub.add_parser("analyze", help="evaluate the four success criteria from benchmark results")
+    ana.add_argument("--results", type=Path, nargs="+", required=True, help="results.jsonl files written by bench")
+    ana.add_argument("--scenarios", type=Path, default=Path("scenarios"))
+    ana.add_argument("--out", type=Path, help="write a markdown report here; JSON goes next to it")
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -239,6 +245,19 @@ def cmd_check_backend(args) -> int:
     return 1 if bad else 0
 
 
+def cmd_analyze(args) -> int:
+    scenarios = {}
+    for path in sorted(args.scenarios.glob("*.yaml")):
+        sc = load_scenario(path)
+        scenarios[sc.task.scenario_id] = sc
+    report = analyze(load_grades(args.results), scenarios)
+    if args.out:
+        args.out.write_text(to_markdown(report), encoding="utf-8")
+        args.out.with_suffix(".json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
+    print(to_markdown(report))
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -260,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_collect(args)
     if args.command == "noise":
         return cmd_noise(args)
+    if args.command == "analyze":
+        return cmd_analyze(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":
