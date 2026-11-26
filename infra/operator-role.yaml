@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Least-privilege role for running the Hyperion testbed. It can only launch m8i.xlarge instances from Canonical images or its own tagged testbed images, and only touch EC2 resources tagged Project=hyperion. It has no IAM permissions and cannot pass roles.
+Description: Least-privilege role for running the Hyperion testbed. It can only launch m8i.xlarge instances from public images whose owner alias is amazon (this includes Canonical's Ubuntu images) or its own tagged testbed images, and only touch EC2 resources tagged Project=hyperion. It has no IAM permissions and cannot pass roles.
 Parameters:
   InstanceType:
     Type: String
@@ -54,11 +54,17 @@ Resources:
                 Action: ec2:RunInstances
                 Resource:
                   - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
-                  - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
                 Condition:
                   StringEquals:
                     aws:RequestTag/Project: hyperion
                     ec2:InstanceType: !Ref InstanceType
+              - Sid: LaunchOnlyTaggedVolumes
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Project: hyperion
               - Sid: LaunchNetworkPieces
                 Effect: Allow
                 Action: ec2:RunInstances
@@ -72,13 +78,13 @@ Resources:
                 Condition:
                   StringEquals:
                     aws:ResourceTag/Project: hyperion
-              - Sid: LaunchOnlyCanonicalImages
+              - Sid: LaunchOnlyAmazonListedImages
                 Effect: Allow
                 Action: ec2:RunInstances
                 Resource: !Sub "arn:aws:ec2:${AWS::Region}::image/*"
                 Condition:
                   StringEquals:
-                    ec2:Owner: "099720109477"
+                    ec2:Owner: amazon
               - Sid: LaunchFromOwnTestbedImages
                 Effect: Allow
                 Action: ec2:RunInstances

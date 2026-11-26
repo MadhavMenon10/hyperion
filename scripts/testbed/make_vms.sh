@@ -45,7 +45,7 @@ runcmd:
   - [bash, -c, "apt-get install -y linux-modules-extra-\$(uname -r) linux-tools-\$(uname -r)"]
   - [sed, -i, "s/^-l 127.0.0.1/-l 0.0.0.0/; s/^-m 64/-m 1024/", /etc/memcached.conf]
   - [bash, -c, "grep -q '^-t ' /etc/memcached.conf || echo '-t 4' >> /etc/memcached.conf"]
-  - [sed, -i, "s/^GRUB_CMDLINE_LINUX_DEFAULT=\"\\(.*\\)\"/GRUB_CMDLINE_LINUX_DEFAULT=\"\\1 cpuidle_sysfs_switch\"/", /etc/default/grub]
+  - [sed, -i, 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 cpuidle_sysfs_switch"/', /etc/default/grub]
   - [update-grub]
   - [systemctl, enable, --now, qemu-guest-agent]
   - [systemctl, restart, memcached]
