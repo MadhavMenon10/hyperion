@@ -7,6 +7,7 @@ from pathlib import Path
 import yaml
 
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
+from hyperion.backend.replay import RecordingBackend, ReplayBackend
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
@@ -16,6 +17,7 @@ from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig
 from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
+from hyperion.noise import noise_study
 from hyperion.qualify import qualify
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.testbed import prepare
@@ -23,8 +25,10 @@ from hyperion.tuners import TUNERS
 
 
 def _common(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    p.add_argument("--backend", choices=["scripted", "kvm", "replay"], default="scripted")
     p.add_argument("--testbed", type=Path, help="testbed config for --backend kvm")
+    p.add_argument("--replay-file", type=Path, help="backend.jsonl recorded by --record-backend, for --backend replay")
+    p.add_argument("--record-backend", action="store_true", help="record every metrics window, probe and knob access to backend.jsonl")
     p.add_argument("--llm", choices=["scripted", "anthropic"], default="scripted")
     p.add_argument("--script-dir", type=Path, help="scripted LLM transcripts named <scenario>_<role>.jsonl")
     p.add_argument("--model", default="claude-opus-5-5")
@@ -67,6 +71,14 @@ def _parser() -> argparse.ArgumentParser:
     qual.add_argument("--windows", type=int, default=12)
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
+
+    noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
+    noi.add_argument("--scenario", type=Path, required=True)
+    noi.add_argument("--runs", type=int, default=10)
+    noi.add_argument("--windows", type=int, default=12)
+    noi.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    noi.add_argument("--testbed", type=Path)
+    noi.add_argument("--out", type=Path)
 
     col = sub.add_parser("collect", help="write one metrics window every 5 s for the KVM backend")
     col.add_argument("--testbed", type=Path, required=True)
@@ -124,6 +136,10 @@ def _llm_factory(args):
 def _backend_factory(args):
     if args.backend == "scripted":
         return scripted_backend
+    if args.backend == "replay":
+        if args.replay_file is None:
+            raise SystemExit("--backend replay needs --replay-file")
+        return lambda scenario: ReplayBackend(args.replay_file)
     if args.testbed is None:
         raise SystemExit("--backend kvm needs --testbed")
     testbed = load_testbed(args.testbed)
@@ -141,7 +157,10 @@ def cmd_run(args) -> int:
     out_dir = args.out / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     plan = BenchPlan([scenario], [args.tuner], 1, out_dir, _config(args), _backend_factory(args), _llm_factory(args))
-    tuner = build_tuner(args.tuner, scenario, plan.backend_factory(scenario), load_catalog(), plan, out_dir, run_id, 0)
+    backend = plan.backend_factory(scenario)
+    if args.record_backend:
+        backend = RecordingBackend(backend, out_dir / "backend.jsonl")
+    tuner = build_tuner(args.tuner, scenario, backend, load_catalog(), plan, out_dir, run_id, 0)
     result = tuner.run()
     g = grade(result, scenario)
     print(json.dumps({"run": run_id, "out_dir": str(out_dir), **g}, indent=1))
@@ -152,7 +171,8 @@ def cmd_bench(args) -> int:
     scenarios = [load_scenario(p) for p in args.scenarios]
     out_dir = args.out / f"bench-{time.strftime('%Y%m%d-%H%M%S')}"
     plan = BenchPlan(
-        scenarios, list(args.tuners), args.repeats, out_dir, _config(args), _backend_factory(args), _llm_factory(args), args.max_total_usd
+        scenarios, list(args.tuners), args.repeats, out_dir, _config(args), _backend_factory(args), _llm_factory(args), args.max_total_usd,
+        args.record_backend,
     )
     outcome = run_bench(plan, load_catalog())
     print(json.dumps({"out_dir": str(out_dir), "total_usd": round(outcome["total_usd"], 4), "skipped": outcome["skipped"], "summary": outcome["summary"]}, indent=1))
@@ -171,6 +191,15 @@ def cmd_qualify(args) -> int:
     outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle)
     print(json.dumps(outcome, indent=1))
     return 0 if outcome["qualified"] is not False else 1
+
+
+def cmd_noise(args) -> int:
+    outcome = noise_study(load_scenario(args.scenario), _backend_factory(args), args.runs, args.windows)
+    text = json.dumps(outcome, indent=1)
+    if args.out:
+        args.out.write_text(text, encoding="utf-8")
+    print(text)
+    return 0
 
 
 def cmd_collect(args) -> int:
@@ -229,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_qualify(args)
     if args.command == "collect":
         return cmd_collect(args)
+    if args.command == "noise":
+        return cmd_noise(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":

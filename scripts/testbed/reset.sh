@@ -24,6 +24,7 @@ done
 for vm in "${VMS[@]}"; do
     wait_for_guest "$vm"
 done
+"$(dirname "$0")/decoys.sh" >/dev/null
 rm -f "$LOADGEN_OUT"
 : > "$STATE_DIR/metrics.jsonl"
 start_loadgen "$LOADGEN_RATE"

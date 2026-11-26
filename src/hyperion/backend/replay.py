@@ -1,0 +1,103 @@
+import json
+from pathlib import Path
+from typing import Any
+
+from hyperion.backend import Backend
+from hyperion.backend.system import BackendError
+from hyperion.models import KnobSpec, KnobValue, WindowMetrics
+
+
+class RecordingBackend:
+    def __init__(self, inner: Backend, path: Path):
+        self.inner = inner
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _log(self, record: dict[str, Any]) -> None:
+        with self.path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, default=str) + "\n")
+
+    def measure_window(self) -> WindowMetrics:
+        w = self.inner.measure_window()
+        self._log({"op": "window", "data": w.model_dump(exclude_none=True)})
+        return w
+
+    def run_probe(self, probe: str, target: str) -> dict[str, Any]:
+        out = self.inner.run_probe(probe, target)
+        self._log({"op": "probe", "probe": probe, "target": target, "data": out})
+        return out
+
+    def read_knob(self, spec: KnobSpec, target: str) -> KnobValue:
+        value = self.inner.read_knob(spec, target)
+        self._log({"op": "read", "knob": spec.name, "target": target, "value": value})
+        return value
+
+    def write_knob(self, spec: KnobSpec, target: str, value: KnobValue) -> None:
+        self.inner.write_knob(spec, target, value)
+        self._log({"op": "write", "knob": spec.name, "target": target, "value": value})
+
+    def restart(self, target: str, kind: str) -> None:
+        self.inner.restart(target, kind)
+        self._log({"op": "restart", "target": target, "kind": kind})
+
+    def topology(self) -> dict[str, Any]:
+        out = self.inner.topology()
+        self._log({"op": "topology", "data": out})
+        return out
+
+
+class ReplayBackend:
+    def __init__(self, path: Path, cycle: bool = True):
+        self.windows: list[WindowMetrics] = []
+        self.probes: dict[tuple[str, str], dict[str, Any]] = {}
+        self.values: dict[tuple[str, str], KnobValue] = {}
+        self.topo: dict[str, Any] = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            op = rec.get("op")
+            if op == "window":
+                self.windows.append(WindowMetrics.model_validate(rec["data"]))
+            elif op == "probe":
+                self.probes.setdefault((rec["probe"], rec["target"]), rec["data"])
+            elif op == "read":
+                self.values.setdefault((rec["knob"], rec["target"]), rec["value"])
+            elif op == "topology":
+                self.topo = rec["data"]
+        if not self.windows:
+            raise BackendError(f"{path} has no recorded metrics windows")
+        self.cycle = cycle
+        self.next = 0
+        self.writes: list[tuple[str, str, KnobValue]] = []
+
+    def measure_window(self) -> WindowMetrics:
+        if self.next >= len(self.windows):
+            if not self.cycle:
+                raise BackendError("recorded windows exhausted")
+            self.next = 0
+        w = self.windows[self.next]
+        self.next += 1
+        return w
+
+    def run_probe(self, probe: str, target: str) -> dict[str, Any]:
+        found = self.probes.get((probe, target))
+        if found is None:
+            return {"note": f"no recorded {probe} for {target}"}
+        return dict(found)
+
+    def read_knob(self, spec: KnobSpec, target: str) -> KnobValue:
+        key = (spec.name, target)
+        if key not in self.values:
+            raise KeyError(f"{spec.name}@{target} was not recorded")
+        return self.values[key]
+
+    def write_knob(self, spec: KnobSpec, target: str, value: KnobValue) -> None:
+        self.values[(spec.name, target)] = value
+        self.writes.append((spec.name, target, value))
+
+    def restart(self, target: str, kind: str) -> None:
+        return None
+
+    def topology(self) -> dict[str, Any]:
+        return dict(self.topo)
