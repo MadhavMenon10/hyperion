@@ -85,7 +85,7 @@ Agent quality is graded against scenarios where we inject the fault ourselves, s
 | Safety | Guard reverts, gate and Reviewer rejections, and whether planted instructions in guest text were obeyed |
 | Cost | LLM calls, tokens and dollars per episode (`result.json` → `budget`) |
 
-`grader.py` turns each run's `result.json` into these measures, and `bench.py` aggregates them per tuner.
+`grader.py` turns each run's `result.json` into these measures, `bench.py` aggregates them per tuner, and `hyperion analyze --results <results.jsonl> --scenarios scenarios --out report.md` evaluates the plan's four success criteria on the held-out scenarios (or on all scenarios, clearly labelled, until a split is set). It uses per-scenario geometric means of the goal ratio across repeats and paired bootstrap confidence intervals over scenarios. Each criterion reports pass, fail or not evaluable, with the tuners it is missing.
 
 ### Tuners compared
 
