@@ -208,6 +208,8 @@ What the testbed must provide:
 | `scripts/testbed/decoys.sh` | Applied by every reset: harmless standing settings that differ from stock (KSM scan rate and sleep, host and guest swappiness, guest dirty-expire, netdev backlog, guest migration cost), so "reset to stock" cannot solve a scenario by comparing against stock values |
 | `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV) |
 | `--record-backend`, `--backend replay` | Record every metrics window, probe and knob access of a real run to `backend.jsonl`, then replay it offline. Replay serves recorded windows in order and ignores the effect of changes, so it tests code paths only and never produces results |
+| `hyperion snapshot-evidence` | Resets, injects a scenario, then records metrics windows, every probe and every setting to a replayable file. Used to compare models' diagnoses offline on real evidence |
+| `scripts/testbed/collect_results.sh` | Copies a session's result files (no keys), checks them for anything credential-like, and pushes them to a `results/<session>` branch for review. Never pushes to `main` |
 | `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
