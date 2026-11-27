@@ -21,6 +21,7 @@ from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
 from hyperion.scenario import load_scenario, scripted_backend
+from hyperion.snapshot import snapshot_evidence
 from hyperion.testbed import prepare
 from hyperion.tuners import TUNERS
 
@@ -100,6 +101,13 @@ def _parser() -> argparse.ArgumentParser:
     ana.add_argument("--results", type=Path, nargs="+", required=True, help="results.jsonl files written by bench")
     ana.add_argument("--scenarios", type=Path, default=Path("scenarios"))
     ana.add_argument("--out", type=Path, help="write a markdown report here; JSON goes next to it")
+
+    snap = sub.add_parser("snapshot-evidence", help="reset, inject a scenario, then record metrics, every probe and every knob for offline replay")
+    snap.add_argument("--scenario", type=Path, required=True)
+    snap.add_argument("--windows", type=int, default=12)
+    snap.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    snap.add_argument("--testbed", type=Path)
+    snap.add_argument("--out", type=Path, required=True)
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -258,6 +266,14 @@ def cmd_analyze(args) -> int:
     return 0
 
 
+def cmd_snapshot_evidence(args) -> int:
+    scenario = load_scenario(args.scenario)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    summary = snapshot_evidence(_backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.windows)
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -281,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_noise(args)
     if args.command == "analyze":
         return cmd_analyze(args)
+    if args.command == "snapshot-evidence":
+        return cmd_snapshot_evidence(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":

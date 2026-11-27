@@ -237,3 +237,25 @@ def test_decoys_are_inside_catalog_ranges_and_differ_from_stock(catalog):
         assert spec.minimum <= value <= spec.maximum
         assert stock[knob] != value
         assert str(value) in script
+
+
+def test_snapshot_evidence_replays(tmp_path):
+    from hyperion.backend.replay import ReplayBackend
+    from hyperion.snapshot import snapshot_evidence
+
+    sc = load_scenario(D2)
+    out = tmp_path / "snap.jsonl"
+    summary = snapshot_evidence(scripted_backend(sc), load_catalog(), sc, out, windows=5)
+    assert summary["windows"] == 5 and summary["probes"] == 40 and summary["probe_errors"] == 0
+    replay = ReplayBackend(out)
+    assert len(replay.windows) == 5
+    assert ("process_list", "t1") in replay.probes and ("thread_placement", "host") in replay.probes
+    assert replay.values[("vcpu_pin", "t2")] == "2"
+    assert "run_probe" not in out.read_text()
+
+
+def test_results_script_never_targets_main():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert 'git push -q origin "results/$name"' in text
+    assert "origin main" not in text and "push origin main" not in text
+    assert "PRIVATE KEY" in text
