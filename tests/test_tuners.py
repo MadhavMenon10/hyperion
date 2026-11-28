@@ -117,6 +117,85 @@ def test_search_tuners_stay_in_budget_and_restore(cls):
             assert not (c["knob"] == "vcpu_pin" and c["value"].startswith("0"))
 
 
+def test_bayes_changes_at_most_three_knobs_per_experiment():
+    tuner, _, _ = make(BayesOpt)
+    result = tuner.run()
+    assert result["experiments"]
+    assert all(1 <= len(e["changes"]) <= 3 for e in result["experiments"])
+
+
+def test_do_nothing_scores_exactly_zero_without_measurement_noise():
+    tuner, _, sc = make(DoNothing)
+    result = tuner.run()
+    score = result["score"]["goal_vs_baseline"]
+    assert score["design"] == "no_changes" and score["effect_pct"] == 0.0
+    assert result["score"]["end_state"]["design"] == "before_after"
+    assert grade(result, sc)["left_residue"] is False
+
+
+def test_committed_change_is_scored_by_alternating_with_the_original():
+    llm = ScriptedLlm([answer([{"knob": "vcpu_pin", "target": "t2", "value": "3"}])])
+    tuner, backend, _ = make(OneShotLlm, llm=llm)
+    result = tuner.run()
+    score = result["score"]["goal_vs_baseline"]
+    assert score["design"] == "interleaved" and score["outcome"] == "improved"
+    flips = [v for (k, t, v) in backend.writes if (k, t) == ("vcpu_pin", "t2")]
+    assert flips[-3:] == ["2", "3", "2"]
+
+
+class Sticky:
+    def __init__(self, inner, knob, target):
+        self.inner, self.key, self.damaged = inner, (knob, target), False
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def write_knob(self, spec, target, value):
+        if (spec.name, target) == self.key and value != self.inner.values[self.key]:
+            self.damaged = True
+        self.inner.write_knob(spec, target, value)
+
+    def measure_window(self):
+        w = self.inner.measure_window()
+        if self.damaged:
+            t1 = w.tenants["t1"].model_copy(update={"p99_us": w.tenants["t1"].p99_us * 3})
+            w = w.model_copy(update={"tenants": {**w.tenants, "t1": t1}})
+        return w
+
+
+def test_runner_reports_effects_that_outlast_the_revert():
+    from hyperion.models import ChangeSet, Prediction
+
+    sc = load_scenario(D2)
+    backend = Sticky(scripted_backend(sc), "net_busy_poll", "t1")
+    tuner = DoNothing(sc.task, backend, load_catalog(), config(), None, None)
+    tuner.governor.start()
+    tuner.setup()
+    cs = ChangeSet(
+        changes=[Change(knob="net_busy_poll", target="t1", value=25)],
+        hypothesis_id="h", evidence_ids=[], prediction=Prediction(tenant="t1", metric="p99_us", expected="improve"), rationale="r",
+    )
+    exp = tuner.state.new_experiment(cs)
+    verdict = tuner.runner.run(exp)
+    assert verdict.settled is False and verdict.residue_pct > 100
+    assert verdict.design == "guard_stopped"
+    assert len(tuner.history) >= 6 + 3 + tuner.config.settle_windows
+
+
+def test_runner_marks_clean_reverts_as_settled():
+    from hyperion.models import ChangeSet, Prediction
+
+    tuner, _, _ = make(DoNothing)
+    tuner.governor.start()
+    tuner.setup()
+    cs = ChangeSet(
+        changes=[Change(knob="vcpu_pin", target="t2", value="3")],
+        hypothesis_id="h", evidence_ids=[], prediction=Prediction(tenant="t1", metric="p99_us", expected="improve"), rationale="r",
+    )
+    verdict = tuner.runner.run(tuner.state.new_experiment(cs))
+    assert verdict.settled is True and verdict.residue_pct <= 20
+
+
 def test_bayes_is_reproducible_with_a_seed():
     a, _, _ = make(BayesOpt)
     b, _, _ = make(BayesOpt)

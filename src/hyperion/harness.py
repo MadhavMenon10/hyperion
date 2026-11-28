@@ -8,8 +8,8 @@ from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.budget import Governor, Limits
 from hyperion.catalog import Catalog
-from hyperion.guard import baseline_means, watches_for
-from hyperion.models import Task, WindowMetrics, metric_value
+from hyperion.guard import baseline_means, harm_pct, watches_for
+from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
 from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
@@ -22,6 +22,7 @@ class EpisodeConfig:
     baseline_windows: int = 12
     block_windows: int = 3
     stable_windows: int = 20
+    settle_windows: int = 12
     max_tokens: int = 16000
     max_nudges: int = 2
     restore_on_exit: bool = True
@@ -79,7 +80,14 @@ class Harness:
             self.history.append(w)
         self.watches = watches_for(self.task, self.baseline)
         self.runner = ExperimentRunner(
-            self.backend, self.catalog, self.state, self.audit, self.history, self.watches, self.config.block_windows
+            self.backend,
+            self.catalog,
+            self.state,
+            self.audit,
+            self.history,
+            self.watches,
+            self.config.block_windows,
+            self.config.settle_windows,
         )
         self.audit.write("baseline", means=self.baseline_summary(), watches=[vars(w) for w in self.watches])
 
@@ -127,23 +135,80 @@ class Harness:
         return applied
 
     def score(self) -> dict[str, Any]:
-        stable = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
-        self.history.extend(stable)
         goal = self.task.goal
-        before = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in self.baseline) if v is not None]
-        after = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in stable) if v is not None]
-        means_before = baseline_means(self.baseline, self.watches)
-        means_after = baseline_means(stable, self.watches)
-        watched = {
-            f"{w.tenant}.{w.metric}": {"before": round(means_before[w], 2), "after": round(means_after[w], 2)}
-            for w in means_before
-            if w in means_after
+        end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
+        self.history.extend(end)
+        end_verdict, end_watched = self._compare(self.baseline, end, "before_after")
+        committed = [c for c in self.state.changes.values() if c.committed and not c.reverted]
+        if not committed:
+            verdict = Verdict(
+                outcome="no_change", effect_pct=0.0, ci_low_pct=0.0, ci_high_pct=0.0,
+                windows_per_arm=0, fairness_ok=True, design="no_changes",
+            )
+            means = baseline_means(end, self.watches)
+            watched = {f"{w.tenant}.{w.metric}": {"before": round(m, 2), "after": round(m, 2)} for w, m in means.items()}
+        else:
+            control, treatment = self._alternate(committed)
+            verdict, watched = self._compare(control, treatment, "interleaved")
+            if verdict is not None:
+                losers = [k for k, row in watched.items() if k != f"{goal.tenant}.{goal.metric}" and row["loss_pct"] > self.task.fairness_max_loss_pct]
+                verdict.fairness_ok = not losers
+                verdict.harmed_tenants = losers
+        return {
+            "goal_vs_baseline": verdict.model_dump() if verdict else None,
+            "watched": watched,
+            "end_state": end_verdict.model_dump() if end_verdict else None,
+            "end_watched": end_watched,
         }
+
+    def _alternate(self, committed) -> tuple[list[WindowMetrics], list[WindowMetrics]]:
+        old = {(c.knob, c.target): c.old for c in committed}
+        new = {(c.knob, c.target): c.new for c in committed}
+        restarts = {c.target: self.catalog.get(c.knob).restart for c in committed if self.catalog.get(c.knob).restart != "none"}
+        arms = ("new", "old") if restarts else ("new", "old", "old", "new")
+        per_block = max(2, self.config.stable_windows // len(arms))
+        samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
+        applied = "new"
+        try:
+            for arm in arms:
+                if arm != applied:
+                    self._write_all(old if arm == "old" else new, restarts)
+                    applied = arm
+                for _ in range(per_block):
+                    w = self.backend.measure_window()
+                    self.history.append(w)
+                    samples[arm].append(w)
+        finally:
+            if applied != "new":
+                self._write_all(new, restarts)
+        self.audit.write("score_alternated", arms=list(arms), windows_per_block=per_block, changes=[f"{k}@{t}" for k, t in sorted(new)])
+        return samples["old"], samples["new"]
+
+    def _write_all(self, values, restarts: dict[str, str]) -> None:
+        for (knob, target), value in sorted(values.items()):
+            self.backend.write_knob(self.catalog.get(knob), target, value)
+        for target, kind in sorted(restarts.items()):
+            self.backend.restart(target, kind)
+
+    def _compare(self, control: list[WindowMetrics], treatment: list[WindowMetrics], design: str):
+        goal = self.task.goal
+        before = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in control) if v is not None]
+        after = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in treatment) if v is not None]
+        means_before = baseline_means(control, self.watches)
+        means_after = baseline_means(treatment, self.watches)
+        watched = {}
+        for w in means_before:
+            if w in means_after:
+                watched[f"{w.tenant}.{w.metric}"] = {
+                    "before": round(means_before[w], 2),
+                    "after": round(means_after[w], 2),
+                    "loss_pct": round(max(0.0, harm_pct(means_after[w], means_before[w], w.direction)), 2),
+                }
         verdict = None
         if len(before) > 1 and len(after) > 1:
             verdict = judge(before, after, goal.direction, self.task.noise_floor_pct)
-            verdict.design = "before_after"
-        return {"goal_vs_baseline": verdict.model_dump() if verdict else None, "watched": watched}
+            verdict.design = design
+        return verdict, watched
 
     def restore(self) -> list[str]:
         restored = []

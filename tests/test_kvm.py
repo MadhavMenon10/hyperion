@@ -137,6 +137,8 @@ def test_guest_exec_allowlist():
     assert _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0-1"])
     assert not _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0;reboot"])
     assert not _exec_allowed(["/usr/local/sbin/hyperion-irq-affinity", "0", "1"])
+    assert _exec_allowed(["/usr/sbin/swapoff", "-a"])
+    assert not _exec_allowed(["/usr/sbin/swapoff", "/dev/sda"])
 
 
 def test_local_runner_refuses_unlisted_executables():
@@ -280,8 +282,57 @@ def test_memcached_conn_limit_defaults_when_absent(catalog):
     assert be.read_knob(catalog.get("memcached_max_conns"), "t1") == 1024
 
 
-def test_topology_uses_valid_lscpu_flag():
+def test_topology_uses_parsable_lscpu_output():
     be, host, _ = backend()
-    host.virsh = {}
-    be.topology()
-    assert ["/usr/bin/lscpu", "-e=CPU,CORE", "--noheadings"] in host.calls
+    host.virsh = {("-p=CPU,CORE",): "# CPU,Core\n0,0\n1,1\n2,0\n3,1\n"}
+    host.run_orig = host.run
+
+    def run(argv, timeout=30.0):
+        if argv[0] == "/usr/bin/lscpu":
+            host.calls.append(argv)
+            return "# The following is the parsable format\n# CPU,Core\n0,0\n1,1\n2,0\n3,1\n"
+        return host.run_orig(argv, timeout)
+
+    be.runner.run = run
+    topo = be.topology()
+    assert ["/usr/bin/lscpu", "-p=CPU,CORE"] in host.calls
+    assert topo["sibling_groups"] == [[0, 2], [1, 3]]
+
+
+def test_ksm_off_unmerges_pages_and_reads_back_as_off(catalog):
+    be, _, fs = backend({"/sys/kernel/mm/ksm/run": "1\n"})
+    be.write_knob(catalog.get("ksm_run"), "host", "off")
+    assert fs.data["/sys/kernel/mm/ksm/run"] == "2"
+    assert be.read_knob(catalog.get("ksm_run"), "host") == "off"
+    be.write_knob(catalog.get("ksm_run"), "host", "on")
+    assert fs.data["/sys/kernel/mm/ksm/run"] == "1"
+
+
+def test_growing_balloon_pulls_swapped_pages_back(catalog):
+    be, host, _ = backend()
+    host.virsh = {("dommemstat", "dom-t1"): "actual 3145728\n"}
+    be.write_knob(catalog.get("vm_memory_mib"), "t1", 4096)
+    assert ("/usr/sbin/swapoff", "-a") in host.pids.values()
+    assert ("/usr/sbin/swapon", "-a") in host.pids.values()
+
+
+def test_shrinking_balloon_leaves_swap_alone(catalog):
+    be, host, _ = backend()
+    host.virsh = {("dommemstat", "dom-t1"): "actual 4194304\n"}
+    be.write_knob(catalog.get("vm_memory_mib"), "t1", 3072)
+    assert ("/usr/sbin/swapoff", "-a") not in host.pids.values()
+
+
+def test_swap_is_reenabled_even_when_swapoff_fails(catalog):
+    be, host, _ = backend()
+    host.virsh = {("dommemstat", "dom-t1"): "actual 3145728\n"}
+    agent = host._agent
+
+    def failing(dom, payload):
+        if payload["execute"] == "guest-exec-status" and host.pids[payload["arguments"]["pid"]][0] == "/usr/sbin/swapoff":
+            return {"exited": True, "exitcode": 255}
+        return agent(dom, payload)
+
+    host._agent = failing
+    be.write_knob(catalog.get("vm_memory_mib"), "t1", 4096)
+    assert ("/usr/sbin/swapon", "-a") in host.pids.values()

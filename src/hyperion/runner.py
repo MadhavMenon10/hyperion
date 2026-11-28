@@ -25,6 +25,7 @@ class ExperimentRunner:
         history: list[WindowMetrics],
         watches: list[Watch],
         block_windows: int = 3,
+        settle_windows: int = 12,
     ):
         self.backend = backend
         self.catalog = catalog
@@ -33,6 +34,7 @@ class ExperimentRunner:
         self.history = history
         self.watches = watches
         self.block_windows = block_windows
+        self.settle_windows = settle_windows
 
     def current_value(self, knob: str, target: str) -> KnobValue:
         key = (knob, target)
@@ -107,14 +109,47 @@ class ExperimentRunner:
                     if restart:
                         self.restart_targets(exp)
                     self.audit.write("guard_revert", experiment=exp.id, harmed=harmed, window=w.window)
-                    return self._guard_verdict(samples, goal, harmed)
+                    verdict = self._guard_verdict(samples, goal, harmed)
+                    self._settle(exp, verdict, samples["old"], [])
+                    return verdict
             if arm == "old" and means is None:
                 means = baseline_means(samples["old"], self.watches)
+        tail: list[WindowMetrics] = samples["old"][-windows:] if arms[-1] == "old" else []
         if applied != "old":
             self._apply(old)
             if restart:
                 self.restart_targets(exp)
-        return self._verdict(samples, goal, restart)
+        verdict = self._verdict(samples, goal, restart)
+        self._settle(exp, verdict, samples["old"][:windows], tail)
+        return verdict
+
+    def _settle(self, exp: Experiment, verdict: Verdict, reference: list[WindowMetrics], recent: list[WindowMetrics]) -> None:
+        goal = self.state.task.goal
+        limit = self.state.task.guard_max_harm_pct
+        ref = self._series(reference, goal.tenant, goal.metric)
+        if not ref:
+            return
+        base = fmean(ref)
+        seen = list(recent)
+        extra = 0
+        residue = None
+        while True:
+            vals = self._series(seen[-self.block_windows:], goal.tenant, goal.metric)
+            if len(vals) >= self.block_windows:
+                residue = round(harm_pct(fmean(vals), base, goal.direction), 2)
+                if residue <= limit:
+                    verdict.residue_pct = residue
+                    verdict.settled = True
+                    if extra:
+                        self.audit.write("settled", experiment=exp.id, residue_pct=residue, extra_windows=extra)
+                    return
+            if extra >= self.settle_windows:
+                verdict.residue_pct = residue
+                verdict.settled = False
+                self.audit.write("residue", experiment=exp.id, residue_pct=residue, extra_windows=extra)
+                return
+            seen.append(self._measure())
+            extra += 1
 
     def _series(self, windows: list[WindowMetrics], tenant: str, metric: str) -> list[float]:
         values = [metric_value(w, tenant, metric) for w in windows]

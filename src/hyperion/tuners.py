@@ -47,9 +47,16 @@ class StaticProfile(Harness):
         try:
             self.setup()
             values = resolve_profile(load_profile(self.profile)["values"], self.catalog, self.task)
+            for knob, target in values:
+                if knob == "vhost_pin":
+                    try:
+                        self.runner.current_value("emulator_pin", target)
+                    except KeyError:
+                        pass
             ok: dict[tuple[str, str], KnobValue] = {}
-            for (knob, target), value in values.items():
-                reasons, _ = check_changes_safety([Change(knob=knob, target=target, value=value)], self.catalog, self.state, {}, enforce_step=False)
+            for (knob, target), value in sorted(values.items()):
+                seen = {**self.state.current, **ok}
+                reasons, _ = check_changes_safety([Change(knob=knob, target=target, value=value)], self.catalog, self.state, seen, enforce_step=False)
                 if reasons:
                     skipped.extend(reasons)
                 else:
@@ -169,12 +176,21 @@ class BayesOpt(SearchTuner):
         optuna.logging.set_verbosity(optuna.logging.WARNING)
         study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=self.seed))
         dims = sorted(space)
-        names = {d: f"{d[0]}@{d[1]}" for d in dims}
+        names = {f"{d[0]}@{d[1]}": d for d in dims}
+        choices = ["none", *names]
         for _ in range(self.config.limits.max_experiments):
             if not dims:
                 return
             trial = study.ask()
-            values = {d: trial.suggest_categorical(names[d], space[d]) for d in dims}
+            values: dict[tuple[str, str], KnobValue] = {}
+            for i in range(MAX_CHANGES_PER_EXPERIMENT):
+                pick = trial.suggest_categorical(f"slot{i}", choices)
+                if pick == "none" or names[pick] in values:
+                    continue
+                d = names[pick]
+                value = trial.suggest_categorical(f"value:{pick}", space[d])
+                if value != self.state.current.get(d):
+                    values[d] = value
             exp = self._experiment(values, "bayes")
             study.tell(trial, self.objective(exp))
 

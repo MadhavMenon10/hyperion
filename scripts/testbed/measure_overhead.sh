@@ -2,10 +2,12 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 require_root
-log "stopping the workload so it does not skew the measurement; this takes about 4 minutes"
+log "stopping the workload and pausing t2 and t3 so both CPU runs use CPU 3 with an idle sibling; this takes about 4 minutes"
 systemctl stop hyperion-loadgen hyperion-collector >/dev/null 2>&1 || true
-pin_vm t1 1-2
 t1_ip="$(guest_ip t1)"
+virsh suspend t2 >/dev/null
+virsh suspend t3 >/dev/null
+pin_vm t1 3
 
 bogo_rate() {
     awk '{for (i = 1; i < NF; i++) if ($i == "cpu" && $(i + 1) ~ /^[0-9]+$/) {print $(i + 1) / 20; exit}}'
@@ -42,6 +44,12 @@ net_guest() {
     iperf3 -c "$t1_ip" -p 5299 -t 15 -J | jq '.end.sum_received.bits_per_second / 1e9'
 }
 
+resume_neighbours() {
+    virsh resume t2 >/dev/null 2>&1 || true
+    virsh resume t3 >/dev/null 2>&1 || true
+}
+trap resume_neighbours EXIT
+
 rows=()
 a="$(cpu_host)"; b="$(cpu_guest)"; rows+=("cpu matrixprod bogo-ops/s|$a|$b")
 a="$(disk_host)"; b="$(disk_guest)"; rows+=("disk 4k randwrite IOPS (t1 hits host page cache)|$a|$b")
@@ -51,5 +59,6 @@ for r in "${rows[@]}"; do
     IFS='|' read -r name host guest <<< "$r"
     awk -v n="$name" -v h="$host" -v g="$guest" 'BEGIN { printf "%-42s %14.1f %14.1f %9.1f%%\n", n, h, g, (h > 0 ? (1 - g / h) * 100 : 0) }'
 done
+resume_neighbours
 "$(dirname "$0")/reset.sh" >/dev/null
 log "overhead measured; testbed reset"
