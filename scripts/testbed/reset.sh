@@ -23,6 +23,8 @@ for vm in "${VMS[@]}"; do
 done
 for vm in "${VMS[@]}"; do
     wait_for_guest "$vm"
+    ensure_dhcp_reservation "$vm"
+    renew_dhcp "$vm"
 done
 "$(dirname "$0")/decoys.sh" >/dev/null
 rm -f "$LOADGEN_OUT"

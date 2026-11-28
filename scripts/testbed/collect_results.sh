@@ -37,6 +37,8 @@ if grep -rlE 'PRIVATE KEY|sk-ant-|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|ghp_[A-Za-z0
     grep -rlE 'PRIVATE KEY|sk-ant-|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20}' "$dest" >&2
     exit 1
 fi
+count="$(find "$dest" -type f | wc -l)"
+size="$(du -sh "$dest" | cut -f1)"
 cd "$REPO_DIR"
 export GIT_SSH_COMMAND="ssh -i $key -o UserKnownHostsFile=/root/.ssh/known_hosts -o IdentitiesOnly=yes"
 git checkout -q -B "results/$name"
@@ -45,4 +47,4 @@ git -c user.name="Madhav Anand Menon" -c user.email="136590874+MadhavMenon10@use
     commit -q -m "Testbed results: $name"
 git push -q origin "results/$name"
 git checkout -q main
-log "pushed $(find "$dest" -type f | wc -l) files ($(du -sh "$dest" | cut -f1)) to branch results/$name"
+log "pushed $count files ($size) to branch results/$name"

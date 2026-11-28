@@ -45,6 +45,7 @@ runcmd:
   - [bash, -c, "apt-get install -y linux-modules-extra-\$(uname -r) linux-tools-\$(uname -r)"]
   - [sed, -i, "s/^-l 127.0.0.1/-l 0.0.0.0/; s/^-m 64/-m 1024/", /etc/memcached.conf]
   - [bash, -c, "grep -q '^-t ' /etc/memcached.conf || echo '-t 4' >> /etc/memcached.conf"]
+  - [bash, -c, "grep -q '^-c ' /etc/memcached.conf || echo '-c 1024' >> /etc/memcached.conf"]
   - [sed, -i, 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 cpuidle_sysfs_switch"/', /etc/default/grub]
   - [update-grub]
   - [systemctl, enable, --now, qemu-guest-agent]
@@ -66,8 +67,17 @@ for vm in "${VMS[@]}"; do
     log "waiting for $vm (first boot runs package installs, then reboots)"
     sleep 60
     wait_for_guest "$vm"
+    boot="$(gssh "$vm" cat /proc/sys/kernel/random/boot_id)"
     gssh "$vm" cloud-init status --wait >/dev/null || true
+    for ((n = 0; n < 60; n++)); do
+        now="$(gssh "$vm" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)"
+        if [[ -n "$now" && "$now" != "$boot" ]]; then
+            break
+        fi
+        sleep 5
+    done
     wait_for_guest "$vm"
+    ensure_dhcp_reservation "$vm"
     gssh "$vm" 'uname -r; cat /sys/devices/system/cpu/cpuidle/current_governor_ro; systemctl is-active memcached'
 done
 for vm in "${VMS[@]}"; do
@@ -85,5 +95,5 @@ reset_script: scripts/testbed/reset.sh
 warmup_s: 30
 host_cpus: $(nproc)
 YAML
-echo "T1_IP=$t1_ip" > "$CONF_DIR/workload.env"
+printf 'T1_IP=%s\nLOADGEN_RATE=%s\n' "$t1_ip" "$LOADGEN_RATE" > "$CONF_DIR/workload.env"
 log "VMs ready; t1 memcached at $t1_ip:11211"

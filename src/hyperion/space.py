@@ -63,7 +63,11 @@ def candidates(spec: KnobSpec, target: str, current: KnobValue, task: Task) -> l
     if spec.max_step_abs is not None:
         step = max(step, spec.max_step_abs)
     values = {current, current - step, current + step, current - step // 2, current + step // 2}
-    return sorted(v for v in values if spec.minimum <= v <= spec.maximum)
+    top = spec.maximum
+    tenant = task.tenants.get(target)
+    if spec.name == "vm_memory_mib" and tenant and tenant.max_memory_mib:
+        top = min(top, tenant.max_memory_mib)
+    return sorted(v for v in values if spec.minimum <= v <= top)
 
 
 def search_space(catalog: Catalog, task: Task, read_current) -> dict[tuple[str, str], list[KnobValue]]:

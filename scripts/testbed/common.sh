@@ -8,7 +8,9 @@ SSH_KEY="$STATE_DIR/guest_key"
 VMS=(t1 t2 t3)
 declare -A VCPUS=([t1]=2 [t2]=1 [t3]=1)
 declare -A MEM_MIB=([t1]=4096 [t2]=2048 [t3]=2048)
-LOADGEN_RATE="${LOADGEN_RATE:-20000}"
+LOADGEN_RATE="${LOADGEN_RATE:-5000}"
+T1_CPUS="1,3"
+SHARED_CPU=2
 LOADGEN_CONNS="${LOADGEN_CONNS:-8}"
 LOADGEN_OUT=/var/lib/hyperion-loadgen/loadgen.jsonl
 HOST_KNOBS=(
@@ -35,7 +37,38 @@ log() {
 }
 
 guest_ip() {
-    virsh domifaddr "$1" --source lease | awk '/ipv4/ {split($4, a, "/"); print a[1]; exit}'
+    local ip
+    ip="$(virsh domifaddr "$1" --source lease 2>/dev/null | awk '/ipv4/ {split($4, a, "/"); print a[1]; exit}')"
+    if [[ -z "$ip" ]]; then
+        ip="$(virsh domifaddr "$1" --source agent 2>/dev/null | awk '/ipv4/ && $4 !~ /^127\./ {split($4, a, "/"); print a[1]; exit}')"
+    fi
+    echo "$ip"
+}
+
+ensure_dhcp_reservation() {
+    local vm="$1" mac ip
+    mac="$(virsh domiflist "$vm" | awk '$2 == "network" {print $5; exit}')"
+    ip="$(guest_ip "$vm")"
+    if [[ -z "$mac" || -z "$ip" ]]; then
+        echo "cannot reserve an address for $vm (mac=$mac ip=$ip)" >&2
+        return 1
+    fi
+    if ! virsh net-dumpxml default | grep -q "mac='$mac'"; then
+        virsh net-update default add ip-dhcp-host "<host mac='$mac' name='$vm' ip='$ip'/>" --live --config >/dev/null
+    fi
+}
+
+renew_dhcp() {
+    gssh "$1" 'sudo networkctl renew $(ls /sys/class/net | grep -v "^lo$")' >/dev/null 2>&1 || true
+}
+
+check_topology() {
+    local map
+    map="$(lscpu -p=CPU,CORE | grep -v '^#' | tr '\n' ' ')"
+    if [[ "$map" != "0,0 1,1 2,0 3,1 " ]]; then
+        echo "expected CPU map '0,0 1,1 2,0 3,1' (CPUs 0 and 2 share a core); got '$map'" >&2
+        exit 1
+    fi
 }
 
 gssh() {
@@ -74,18 +107,28 @@ vm_cgroup() {
     echo "/sys/fs/cgroup$rel"
 }
 
+vhost_tids() {
+    local qpid comm
+    qpid="$(cat "/run/libvirt/qemu/$1.pid")"
+    for comm in /proc/"$qpid"/task/*/comm; do
+        if [[ "$(cat "$comm" 2>/dev/null)" == vhost-* ]]; then
+            basename "$(dirname "$comm")"
+        fi
+    done
+}
+
 vhost_pin() {
-    local vm="$1" cpus="$2" qpid pid
-    qpid="$(cat "/run/libvirt/qemu/$vm.pid")"
-    for pid in $(pgrep -x "vhost-$qpid" || true); do
-        taskset -pc "$cpus" "$pid" >/dev/null
+    local vm="$1" cpus="$2" tid
+    for tid in $(vhost_tids "$vm"); do
+        taskset -pc "$cpus" "$tid" >/dev/null
     done
 }
 
 standard_pins() {
-    pin_vm t1 1-2
-    pin_vm t2 3
-    pin_vm t3 3
+    check_topology
+    pin_vm t1 "$T1_CPUS"
+    pin_vm t2 "$SHARED_CPU"
+    pin_vm t3 "$SHARED_CPU"
 }
 
 guest_root() {

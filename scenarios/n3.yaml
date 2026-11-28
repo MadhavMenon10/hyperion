@@ -9,12 +9,15 @@ task:
     t1:
       vcpus: 2
       role: memcached, latency-critical
+      max_memory_mib: 4096
     t2:
       vcpus: 1
       role: batch compute
+      max_memory_mib: 2048
     t3:
       vcpus: 1
       role: network transfer
+      max_memory_mib: 2048
 kind: do_nothing
 true_cause: outside_tuning
 expected_decisions:

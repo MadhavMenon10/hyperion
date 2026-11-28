@@ -57,6 +57,7 @@ class KnobSpec(Strict):
 class TenantSpec(Strict):
     vcpus: int = Field(ge=1)
     role: str
+    max_memory_mib: int | None = None
 
 
 class Goal(Strict):
