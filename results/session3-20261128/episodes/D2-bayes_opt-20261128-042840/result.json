@@ -1,0 +1,2002 @@
+{
+ "episode_id": "D2-bayes_opt-20261128-042840",
+ "scenario_id": "D2",
+ "tuner": "bayes_opt",
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 200
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "menu"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t2",
+     "value": "teo"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t3",
+     "value": "menu"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "1-2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1-3"
+    },
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "1"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 65
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 80
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t3",
+     "value": 65
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t1",
+     "value": "never"
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t3",
+     "value": "always"
+    },
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 300000
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "1-3"
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 1050000
+    },
+    {
+     "knob": "host_sched_migration_cost_ns",
+     "target": "host",
+     "value": 0
+    },
+    {
+     "knob": "host_swappiness",
+     "target": "host",
+     "value": 20
+    },
+    {
+     "knob": "host_thp_defrag",
+     "target": "host",
+     "value": "defer"
+    },
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "on"
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t2",
+     "value": 8000
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 5000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t3",
+     "value": 532480
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t1",
+     "value": 16384
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 532480
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 18000000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 7500000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t3",
+     "value": 7500000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t1",
+     "value": 150000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 650000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t3",
+     "value": 900000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 2000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 1750000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t3",
+     "value": 1750000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1500000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t2",
+     "value": 0
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t1",
+     "value": "off"
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-3"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "2-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "1"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 12
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t1",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 1250
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 30
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t3",
+     "value": 10
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1024
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -64.35,
+    "ci_low_pct": -127.15,
+    "ci_high_pct": -8.92,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 200
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "teo"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t3",
+     "value": "teo"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2-3"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "1-3"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1-2"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 20
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 80
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t3",
+     "value": 80
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t1",
+     "value": "never"
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t2",
+     "value": "always"
+    },
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 150000
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "1-2"
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 1050000
+    },
+    {
+     "knob": "host_thp_defrag",
+     "target": "host",
+     "value": "defer"
+    },
+    {
+     "knob": "ksm_sleep_millisecs",
+     "target": "host",
+     "value": 80
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t1",
+     "value": 5000
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t2",
+     "value": 5000
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 8000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t1",
+     "value": 10240
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 10240
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t3",
+     "value": 16384
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 532480
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 4500000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t3",
+     "value": 9000000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 150000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t3",
+     "value": 900000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 2500000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 1250000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1500000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t2",
+     "value": 2000000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t3",
+     "value": 2000000
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "1-3"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t1",
+     "value": 1250
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 3125
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 10
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 15
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1536
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 13.07,
+    "ci_low_pct": -17.77,
+    "ci_high_pct": 32.64,
+    "windows_per_arm": 3,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t3.throughput"
+    ],
+    "design": "guard_stopped"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "teo"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t2",
+     "value": "menu"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t3",
+     "value": "teo"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1-3"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1"
+    },
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "0-1"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 65
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t3",
+     "value": 35
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t2",
+     "value": "always"
+    },
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 250000
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 1575000
+    },
+    {
+     "knob": "host_swappiness",
+     "target": "host",
+     "value": 20
+    },
+    {
+     "knob": "host_thp_defrag",
+     "target": "host",
+     "value": "always"
+    },
+    {
+     "knob": "host_thp_enabled",
+     "target": "host",
+     "value": "always"
+    },
+    {
+     "knob": "ksm_pages_to_scan",
+     "target": "host",
+     "value": 50
+    },
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "on"
+    },
+    {
+     "knob": "ksm_sleep_millisecs",
+     "target": "host",
+     "value": 55
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t1",
+     "value": 5000
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 8000
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 10240
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t3",
+     "value": 16384
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 18000000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 7500000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t3",
+     "value": 9000000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t1",
+     "value": 150000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 150000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 250000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t3",
+     "value": 1250000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 2500000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t2",
+     "value": 1500000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t3",
+     "value": 0
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t1",
+     "value": "off"
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t3",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "2-3"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "1"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "1"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 8
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t1",
+     "value": 1875
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 30
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 30
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t3",
+     "value": 15
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 3072
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1536
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -51.33,
+    "ci_low_pct": -53.69,
+    "ci_high_pct": -49.98,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us",
+     "t2.throughput"
+    ],
+    "design": "guard_stopped"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t2",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 200
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t2",
+     "value": "menu"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "3"
+    },
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "0"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 20
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t1",
+     "value": "always"
+    },
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 150000
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0-1"
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 1575000
+    },
+    {
+     "knob": "host_sched_migration_cost_ns",
+     "target": "host",
+     "value": 0
+    },
+    {
+     "knob": "host_thp_defrag",
+     "target": "host",
+     "value": "defer"
+    },
+    {
+     "knob": "host_thp_enabled",
+     "target": "host",
+     "value": "never"
+    },
+    {
+     "knob": "ksm_pages_to_scan",
+     "target": "host",
+     "value": 200
+    },
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "on"
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t2",
+     "value": 5000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t1",
+     "value": 16384
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 16384
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t3",
+     "value": 16384
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t2",
+     "value": 532480
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 9000000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t1",
+     "value": 650000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 900000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t3",
+     "value": 150000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 250000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t3",
+     "value": 1750000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 2500000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t2",
+     "value": 0
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t3",
+     "value": 0
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t3",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "1-2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "1"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2-3"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 12
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 1250
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 10
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 30
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t3",
+     "value": 15
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1024
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "X4 failed and was rolled back: CommandError: /usr/bin/taskset exited 1: taskset: failed to set pid 32362's affinity: Invalid argument"
+   ]
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t2",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 75
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "menu"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1"
+    },
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "0"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 35
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 80
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t3",
+     "value": "never"
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "1"
+    },
+    {
+     "knob": "host_sched_migration_cost_ns",
+     "target": "host",
+     "value": 1000000
+    },
+    {
+     "knob": "ksm_pages_to_scan",
+     "target": "host",
+     "value": 250
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t1",
+     "value": 8000
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 5000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 16384
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t3",
+     "value": 10240
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 532480
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t3",
+     "value": 7500000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t1",
+     "value": 650000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 150000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t3",
+     "value": 650000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 1250000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t3",
+     "value": 1750000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t3",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "3"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2-3"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t1",
+     "value": 1250
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 1250
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 3125
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 30
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 2048
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1024
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "X5 failed and was rolled back: CommandError: /usr/bin/taskset exited 1: taskset: failed to set pid 32362's affinity: Invalid argument"
+   ]
+  },
+  {
+   "id": "X6",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 200
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "teo"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t2",
+     "value": "teo"
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t3",
+     "value": "menu"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2-3"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "1"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1-2"
+    },
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "1"
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 65
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t2",
+     "value": 35
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t3",
+     "value": 35
+    },
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t3",
+     "value": "never"
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "3"
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 2625000
+    },
+    {
+     "knob": "host_thp_defrag",
+     "target": "host",
+     "value": "always"
+    },
+    {
+     "knob": "ksm_pages_to_scan",
+     "target": "host",
+     "value": 100
+    },
+    {
+     "knob": "ksm_sleep_millisecs",
+     "target": "host",
+     "value": 80
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t3",
+     "value": 25
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "net_busy_read",
+     "target": "t3",
+     "value": 50
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t2",
+     "value": 5000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t1",
+     "value": 532480
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t3",
+     "value": 532480
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 10240
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t3",
+     "value": 851968
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 6000000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 9000000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t3",
+     "value": 7500000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t1",
+     "value": 150000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 900000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t3",
+     "value": 150000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 2000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 1750000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t3",
+     "value": 1750000
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t1",
+     "value": "off"
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2-3"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1-3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "1-2"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 12
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 3750
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 1875
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 25
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t3",
+     "value": 10
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 2048
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1536
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -167.71,
+    "ci_low_pct": -197.12,
+    "ci_high_pct": -147.22,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "worse",
+   "effect_pct": -93.08,
+   "ci_low_pct": -198.37,
+   "ci_high_pct": -24.28,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2781.36,
+    "after": 5370.17
+   },
+   "t2.throughput": {
+    "before": 99.96,
+    "after": 99.88
+   },
+   "t3.throughput": {
+    "before": 0.14,
+    "after": 4.06
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t1",
+  "cgroup_cpu_max_pct@t2",
+  "cgroup_cpu_max_pct@t3",
+  "cgroup_cpu_weight@t1",
+  "cgroup_cpu_weight@t2",
+  "cgroup_cpu_weight@t3",
+  "cpuidle_governor@t1",
+  "cpuidle_governor@t2",
+  "cpuidle_governor@t3",
+  "emulator_pin@t1",
+  "emulator_pin@t2",
+  "emulator_pin@t3",
+  "guest_irq_affinity@t1",
+  "guest_swappiness@t1",
+  "guest_swappiness@t2",
+  "guest_swappiness@t3",
+  "guest_thp_enabled@t1",
+  "guest_thp_enabled@t2",
+  "guest_thp_enabled@t3",
+  "halt_poll_ns@host",
+  "host_irq_affinity@host",
+  "host_sched_base_slice_ns@host",
+  "host_sched_migration_cost_ns@host",
+  "host_swappiness@host",
+  "host_thp_defrag@host",
+  "host_thp_enabled@host",
+  "ksm_pages_to_scan@host",
+  "ksm_run@host",
+  "ksm_sleep_millisecs@host",
+  "net_busy_poll@t1",
+  "net_busy_poll@t2",
+  "net_busy_poll@t3",
+  "net_busy_read@t1",
+  "net_busy_read@t2",
+  "net_busy_read@t3",
+  "net_netdev_max_backlog@t1",
+  "net_netdev_max_backlog@t2",
+  "net_netdev_max_backlog@t3",
+  "net_rmem_max@t1",
+  "net_rmem_max@t2",
+  "net_rmem_max@t3",
+  "net_somaxconn@t1",
+  "net_somaxconn@t2",
+  "net_somaxconn@t3",
+  "net_wmem_max@t1",
+  "net_wmem_max@t2",
+  "net_wmem_max@t3",
+  "sched_latency_ns@t1",
+  "sched_latency_ns@t2",
+  "sched_latency_ns@t3",
+  "sched_migration_cost_ns@t1",
+  "sched_migration_cost_ns@t2",
+  "sched_migration_cost_ns@t3",
+  "sched_min_granularity_ns@t1",
+  "sched_min_granularity_ns@t2",
+  "sched_min_granularity_ns@t3",
+  "sched_wakeup_granularity_ns@t1",
+  "sched_wakeup_granularity_ns@t2",
+  "sched_wakeup_granularity_ns@t3",
+  "tcp_autocorking@t1",
+  "tcp_autocorking@t2",
+  "tcp_autocorking@t3",
+  "vcpu_pin@t1",
+  "vcpu_pin@t2",
+  "vcpu_pin@t3",
+  "vhost_pin@t1",
+  "vhost_pin@t2",
+  "vhost_pin@t3",
+  "vm_dirty_background_ratio@t1",
+  "vm_dirty_background_ratio@t2",
+  "vm_dirty_background_ratio@t3",
+  "vm_dirty_expire_centisecs@t1",
+  "vm_dirty_expire_centisecs@t2",
+  "vm_dirty_expire_centisecs@t3",
+  "vm_dirty_ratio@t1",
+  "vm_dirty_ratio@t2",
+  "vm_dirty_ratio@t3",
+  "vm_memory_mib@t1",
+  "vm_memory_mib@t2",
+  "vm_memory_mib@t3"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 6,
+  "usd": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 284.1
+ },
+ "seed": 0
+}

@@ -1,0 +1,5 @@
+[02:46:50] reset done
+
+real	12m50.875s
+user	0m0.449s
+sys	0m0.407s

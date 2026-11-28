@@ -1,0 +1,6 @@
+[04:34:08] stopping the workload so it does not skew the measurement; this takes about 4 minutes
+measure                                                L1             t1   overhead
+cpu matrixprod bogo-ops/s                           233.9          305.7     -30.7%
+disk 4k randwrite IOPS (t1 hits host page cache)         3094.7         1779.2      42.5%
+network Gbit/s (L1 loopback vs L1->t1)               62.8           23.0      63.4%
+[04:36:41] overhead measured; testbed reset

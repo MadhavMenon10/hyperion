@@ -1,0 +1,785 @@
+{
+ "summary": {
+  "knob ok": 82,
+  "knob read_ok_not_written": 6,
+  "knob unsupported": 6,
+  "probe error": 1,
+  "probe ok": 19
+ },
+ "knobs": [
+  {
+   "knob": "cgroup_cpu_max_pct",
+   "target": "t1",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cgroup_cpu_max_pct",
+   "target": "t2",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cgroup_cpu_max_pct",
+   "target": "t3",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cgroup_cpu_weight",
+   "target": "t1",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cgroup_cpu_weight",
+   "target": "t2",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cgroup_cpu_weight",
+   "target": "t3",
+   "value": 100,
+   "status": "ok"
+  },
+  {
+   "knob": "cpuidle_governor",
+   "target": "t1",
+   "value": "haltpoll",
+   "status": "ok"
+  },
+  {
+   "knob": "cpuidle_governor",
+   "target": "t2",
+   "value": "haltpoll",
+   "status": "ok"
+  },
+  {
+   "knob": "cpuidle_governor",
+   "target": "t3",
+   "value": "haltpoll",
+   "status": "ok"
+  },
+  {
+   "knob": "emulator_pin",
+   "target": "t1",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "emulator_pin",
+   "target": "t2",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "emulator_pin",
+   "target": "t3",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_cpu_isolation",
+   "target": "t1",
+   "status": "unsupported",
+   "detail": "'guest_cpu_isolation is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "guest_cpu_isolation",
+   "target": "t2",
+   "status": "unsupported",
+   "detail": "'guest_cpu_isolation is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "guest_cpu_isolation",
+   "target": "t3",
+   "status": "unsupported",
+   "detail": "'guest_cpu_isolation is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "guest_irq_affinity",
+   "target": "t1",
+   "value": "0,1",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_irq_affinity",
+   "target": "t2",
+   "value": "0",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_irq_affinity",
+   "target": "t3",
+   "value": "0",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_swappiness",
+   "target": "t1",
+   "value": 50,
+   "status": "ok"
+  },
+  {
+   "knob": "guest_swappiness",
+   "target": "t2",
+   "value": 50,
+   "status": "ok"
+  },
+  {
+   "knob": "guest_swappiness",
+   "target": "t3",
+   "value": 50,
+   "status": "ok"
+  },
+  {
+   "knob": "guest_thp_enabled",
+   "target": "t1",
+   "value": "madvise",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_thp_enabled",
+   "target": "t2",
+   "value": "madvise",
+   "status": "ok"
+  },
+  {
+   "knob": "guest_thp_enabled",
+   "target": "t3",
+   "value": "madvise",
+   "status": "ok"
+  },
+  {
+   "knob": "halt_poll_ns",
+   "target": "host",
+   "value": 200000,
+   "status": "ok"
+  },
+  {
+   "knob": "host_irq_affinity",
+   "target": "host",
+   "value": "0,1,2,3",
+   "status": "ok"
+  },
+  {
+   "knob": "host_sched_base_slice_ns",
+   "target": "host",
+   "value": 2100000,
+   "status": "ok"
+  },
+  {
+   "knob": "host_sched_migration_cost_ns",
+   "target": "host",
+   "value": 500000,
+   "status": "ok"
+  },
+  {
+   "knob": "host_swappiness",
+   "target": "host",
+   "value": 50,
+   "status": "ok"
+  },
+  {
+   "knob": "host_thp_defrag",
+   "target": "host",
+   "value": "madvise",
+   "status": "ok"
+  },
+  {
+   "knob": "host_thp_enabled",
+   "target": "host",
+   "value": "madvise",
+   "status": "ok"
+  },
+  {
+   "knob": "hugepage_backing",
+   "target": "t1",
+   "status": "unsupported",
+   "detail": "'hugepage_backing is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "hugepage_backing",
+   "target": "t2",
+   "status": "unsupported",
+   "detail": "'hugepage_backing is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "hugepage_backing",
+   "target": "t3",
+   "status": "unsupported",
+   "detail": "'hugepage_backing is not supported by the KVM backend yet'"
+  },
+  {
+   "knob": "ksm_pages_to_scan",
+   "target": "host",
+   "value": 150,
+   "status": "ok"
+  },
+  {
+   "knob": "ksm_run",
+   "target": "host",
+   "value": "off",
+   "status": "ok"
+  },
+  {
+   "knob": "ksm_sleep_millisecs",
+   "target": "host",
+   "value": 30,
+   "status": "ok"
+  },
+  {
+   "knob": "memcached_max_conns",
+   "target": "t1",
+   "value": 1024,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "memcached_max_conns",
+   "target": "t2",
+   "value": 1024,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "memcached_max_conns",
+   "target": "t3",
+   "value": 1024,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "memcached_threads",
+   "target": "t1",
+   "value": 4,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "memcached_threads",
+   "target": "t2",
+   "value": 4,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "memcached_threads",
+   "target": "t3",
+   "value": 4,
+   "status": "read_ok_not_written",
+   "detail": "restart-only knob; write skipped"
+  },
+  {
+   "knob": "net_busy_poll",
+   "target": "t1",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_busy_poll",
+   "target": "t2",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_busy_poll",
+   "target": "t3",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_busy_read",
+   "target": "t1",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_busy_read",
+   "target": "t2",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_busy_read",
+   "target": "t3",
+   "value": 0,
+   "status": "ok"
+  },
+  {
+   "knob": "net_netdev_max_backlog",
+   "target": "t1",
+   "value": 2000,
+   "status": "ok"
+  },
+  {
+   "knob": "net_netdev_max_backlog",
+   "target": "t2",
+   "value": 2000,
+   "status": "ok"
+  },
+  {
+   "knob": "net_netdev_max_backlog",
+   "target": "t3",
+   "value": 2000,
+   "status": "ok"
+  },
+  {
+   "knob": "net_rmem_max",
+   "target": "t1",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "net_rmem_max",
+   "target": "t2",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "net_rmem_max",
+   "target": "t3",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "net_somaxconn",
+   "target": "t1",
+   "value": 4096,
+   "status": "ok"
+  },
+  {
+   "knob": "net_somaxconn",
+   "target": "t2",
+   "value": 4096,
+   "status": "ok"
+  },
+  {
+   "knob": "net_somaxconn",
+   "target": "t3",
+   "value": 4096,
+   "status": "ok"
+  },
+  {
+   "knob": "net_wmem_max",
+   "target": "t1",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "net_wmem_max",
+   "target": "t2",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "net_wmem_max",
+   "target": "t3",
+   "value": 212992,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_latency_ns",
+   "target": "t1",
+   "value": 12000000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_latency_ns",
+   "target": "t2",
+   "value": 6000000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_latency_ns",
+   "target": "t3",
+   "value": 6000000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_migration_cost_ns",
+   "target": "t1",
+   "value": 400000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_migration_cost_ns",
+   "target": "t2",
+   "value": 400000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_migration_cost_ns",
+   "target": "t3",
+   "value": 400000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_min_granularity_ns",
+   "target": "t1",
+   "value": 1500000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_min_granularity_ns",
+   "target": "t2",
+   "value": 750000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_min_granularity_ns",
+   "target": "t3",
+   "value": 750000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_wakeup_granularity_ns",
+   "target": "t1",
+   "value": 2000000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_wakeup_granularity_ns",
+   "target": "t2",
+   "value": 1000000,
+   "status": "ok"
+  },
+  {
+   "knob": "sched_wakeup_granularity_ns",
+   "target": "t3",
+   "value": 1000000,
+   "status": "ok"
+  },
+  {
+   "knob": "tcp_autocorking",
+   "target": "t1",
+   "value": "on",
+   "status": "ok"
+  },
+  {
+   "knob": "tcp_autocorking",
+   "target": "t2",
+   "value": "on",
+   "status": "ok"
+  },
+  {
+   "knob": "tcp_autocorking",
+   "target": "t3",
+   "value": "on",
+   "status": "ok"
+  },
+  {
+   "knob": "vcpu_pin",
+   "target": "t1",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vcpu_pin",
+   "target": "t3",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vhost_pin",
+   "target": "t1",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vhost_pin",
+   "target": "t2",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vhost_pin",
+   "target": "t3",
+   "value": "1-3",
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_background_ratio",
+   "target": "t1",
+   "value": 10,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_background_ratio",
+   "target": "t2",
+   "value": 10,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_background_ratio",
+   "target": "t3",
+   "value": 10,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t1",
+   "value": 2500,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t2",
+   "value": 2500,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t3",
+   "value": 2500,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_ratio",
+   "target": "t1",
+   "value": 20,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_ratio",
+   "target": "t2",
+   "value": 20,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_dirty_ratio",
+   "target": "t3",
+   "value": 20,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_memory_mib",
+   "target": "t1",
+   "value": 4096,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_memory_mib",
+   "target": "t2",
+   "value": 2048,
+   "status": "ok"
+  },
+  {
+   "knob": "vm_memory_mib",
+   "target": "t3",
+   "value": 2048,
+   "status": "ok"
+  }
+ ],
+ "probes": [
+  {
+   "probe": "app_stats",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "memcached"
+   ],
+   "chars": 221
+  },
+  {
+   "probe": "cgroup_cpu_stats",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "chars": 352
+  },
+  {
+   "probe": "disk_stats",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "devices",
+    "nr_dirty",
+    "nr_writeback"
+   ],
+   "chars": 108
+  },
+  {
+   "probe": "disk_stats",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "devices",
+    "nr_dirty",
+    "nr_writeback"
+   ],
+   "chars": 103
+  },
+  {
+   "probe": "interrupts_per_cpu",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "interval_s",
+    "per_cpu",
+    "top_sources"
+   ],
+   "chars": 538
+  },
+  {
+   "probe": "interrupts_per_cpu",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "interval_s",
+    "per_cpu",
+    "top_sources"
+   ],
+   "chars": 540
+  },
+  {
+   "probe": "kernel_log",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "lines"
+   ],
+   "chars": 1031
+  },
+  {
+   "probe": "kernel_log",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "lines"
+   ],
+   "chars": 516
+  },
+  {
+   "probe": "memory_stats",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "ksm",
+    "meminfo_kb",
+    "vmstat"
+   ],
+   "chars": 416
+  },
+  {
+   "probe": "memory_stats",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "meminfo_kb",
+    "vmstat"
+   ],
+   "chars": 349
+  },
+  {
+   "probe": "network_stats",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "interfaces",
+    "listen_overflows",
+    "tcp_retrans_segs"
+   ],
+   "chars": 452
+  },
+  {
+   "probe": "network_stats",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "interfaces",
+    "listen_overflows",
+    "tcp_retrans_segs"
+   ],
+   "chars": 144
+  },
+  {
+   "probe": "perf_counters",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "counters",
+    "scope"
+   ],
+   "chars": 95
+  },
+  {
+   "probe": "perf_counters",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "counters",
+    "scope"
+   ],
+   "chars": 104
+  },
+  {
+   "probe": "process_list",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "top"
+   ],
+   "chars": 782
+  },
+  {
+   "probe": "runqueue_delay",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "wait_ms_per_cpu"
+   ],
+   "chars": 72
+  },
+  {
+   "probe": "runqueue_delay",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "wait_ms_per_cpu"
+   ],
+   "chars": 47
+  },
+  {
+   "probe": "swap_stats",
+   "target": "host",
+   "status": "ok",
+   "fields": [
+    "pswpin_per_s",
+    "pswpout_per_s",
+    "swap_free_kb",
+    "swap_total_kb"
+   ],
+   "chars": 82
+  },
+  {
+   "probe": "swap_stats",
+   "target": "t1",
+   "status": "ok",
+   "fields": [
+    "pswpin_per_s",
+    "pswpout_per_s",
+    "swap_free_kb",
+    "swap_total_kb"
+   ],
+   "chars": 94
+  },
+  {
+   "probe": "thread_placement",
+   "target": "host",
+   "status": "error",
+   "detail": "CommandError: /usr/bin/lscpu exited 1: /usr/bin/lscpu: unrecognized option '--noheadings'\nTry 'lscpu --help' for more information."
+  }
+ ]
+}

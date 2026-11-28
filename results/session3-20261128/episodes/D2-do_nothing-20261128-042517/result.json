@@ -1,0 +1,47 @@
+{
+ "episode_id": "D2-do_nothing-20261128-042517",
+ "scenario_id": "D2",
+ "tuner": "do_nothing",
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 19.51,
+   "ci_low_pct": -10.67,
+   "ci_high_pct": 47.74,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2266.44,
+    "after": 1824.32
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99
+   },
+   "t3.throughput": {
+    "before": 0.14,
+    "after": 2.2
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 160.0
+ }
+}
