@@ -1,0 +1,11 @@
+6.8.0-1070-aws
+Compiled against library: libvirt 8.0.0
+Using library: libvirt 8.0.0
+Using API: QEMU 8.0.0
+5e0fc8c Merge feat/session2-evidence: evidence snapshots and results push
+running
+
+running
+
+running
+

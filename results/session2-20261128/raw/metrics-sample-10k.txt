@@ -1,0 +1,1 @@
+{"window":18,"tenants":{"t1":{"p50_us":40837.9,"p99_us":239961.3,"p999_us":275105.9,"rps":10017.0,"steal_pct":7.8,"cpu_pct":86.13},"t2":{"throughput":99.86,"steal_pct":0.17,"cpu_pct":99.86},"t3":{"throughput":0.17,"steal_pct":0.16,"cpu_pct":0.17}},"host":{"runq":3.0,"cpu_pct":93.42}}

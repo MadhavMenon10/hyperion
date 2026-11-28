@@ -1,0 +1,6 @@
+[23:06:00] t1 (2 vCPUs) and t2 (1 vCPU) both busy on host CPU 3; each case takes about 35 s
+equal weight: t1 CPU share         got 0.50 want 0.50 +/- 0.10  PASS
+t1 weight 4x: t1 CPU share         got 0.80 want 0.80 +/- 0.10  PASS
+t2 cpu.max 20%: t2 CPUs used       got 0.20 want 0.20 +/- 0.05  PASS
+t2 cpu.max 20%: t1 CPUs used       got 0.80 want 0.80 +/- 0.10  PASS
+[23:07:58] cgroup validation done; testbed reset

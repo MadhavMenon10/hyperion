@@ -1,0 +1,6 @@
+[23:08:58] stopping the workload so it does not skew the measurement; this takes about 4 minutes
+measure                                                L1             t1   overhead
+cpu matrixprod bogo-ops/s                             0.0            0.0       0.0%
+disk 4k randwrite IOPS                             3093.2        64119.0   -1972.9%
+network Gbit/s (L1 loopback vs L1->t1)               30.5           27.5       9.5%
+[23:11:40] overhead measured; testbed reset
