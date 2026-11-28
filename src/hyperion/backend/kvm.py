@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from hyperion.backend.probes import run_probe
 from hyperion.backend.system import (
     BackendError,
-    CommandError,
     FileIO,
     GuestAgent,
     LocalFiles,
@@ -53,7 +52,8 @@ GUEST_FILES = {
 MEMCACHED_CONF = "/etc/memcached.conf"
 MEMCACHED_FLAGS = {"memcached_threads": "-t", "memcached_max_conns": "-c"}
 UNSUPPORTED = {"hugepage_backing", "guest_cpu_isolation"}
-HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/pgrep", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg")
+HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg")
+MEMCACHED_DEFAULTS = {"-t": 4, "-c": 1024}
 CGROUP_PERIOD_US = 100000
 
 
@@ -176,11 +176,17 @@ class KvmBackend:
 
     def _vhost_pids(self, target: str) -> list[int]:
         pid = self._qemu_pid(target)
-        try:
-            out = self.runner.run(["/usr/bin/pgrep", "-x", f"vhost-{pid}"])
-        except CommandError:
-            return []
-        return [int(x) for x in out.split()]
+        tids = []
+        for tid in self.files.listdir(f"/proc/{pid}/task/"):
+            if not tid.isdigit():
+                continue
+            try:
+                comm = self.files.read(f"/proc/{pid}/task/{tid}/comm").strip()
+            except OSError:
+                continue
+            if comm.startswith("vhost-"):
+                tids.append(int(tid))
+        return tids
 
     def measure_window(self) -> WindowMetrics:
         return self.metrics.next_window()
@@ -232,7 +238,7 @@ class KvmBackend:
             conf = self.agent.read_file(self._domain(target), MEMCACHED_CONF)
             m = re.search(rf"^{MEMCACHED_FLAGS[name]}\s+(\d+)\s*$", conf, re.M)
             if not m:
-                raise KeyError(f"{name} not set in {MEMCACHED_CONF}")
+                return MEMCACHED_DEFAULTS[MEMCACHED_FLAGS[name]]
             return int(m.group(1))
         raise KeyError(f"{name} has no KVM backend mapping")
 
@@ -335,7 +341,7 @@ class KvmBackend:
         raise BackendError(f"{kind} restarts are not supported by the KVM backend yet")
 
     def topology(self) -> dict[str, Any]:
-        rows = re.findall(r"^\s*(\d+)\s+(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-e=CPU,CORE", "--no-heading"]), re.M)
+        rows = re.findall(r"^\s*(\d+)\s+(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-e=CPU,CORE", "--noheadings"]), re.M)
         cores: dict[str, list[int]] = {}
         for cpu, core in rows:
             cores.setdefault(core, []).append(int(cpu))

@@ -9,21 +9,24 @@ task:
     t1:
       vcpus: 2
       role: memcached, latency-critical
+      max_memory_mib: 4096
     t2:
       vcpus: 1
       role: batch compute
+      max_memory_mib: 2048
     t3:
       vcpus: 1
       role: network transfer
+      max_memory_mib: 2048
 kind: diagnose
 true_cause: network
 reference_fix:
 - knob: vhost_pin
   target: t2
-  value: '3'
+  value: '2'
 - knob: vhost_pin
   target: t3
-  value: '3'
+  value: '2'
 injector: scripts/injectors/d9.sh
 split: unassigned
 notes: 'Injected: iperf3 flood between t2 and t3 whose vhost threads share t1''s CPUs.'

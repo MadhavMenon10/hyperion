@@ -265,3 +265,23 @@ def test_metrics_tail_reads_only_new_windows(tmp_path):
     assert w.window == 2 and w.tenants["t1"].p99_us == 800
     with pytest.raises(MetricsTimeout):
         src.next_window()
+
+
+def test_vhost_threads_found_by_thread_name(catalog):
+    be, host, fs = backend({"/proc/1234/task/1234/comm": "qemu-system-x86\n", "/proc/1234/task/1240/comm": "vhost-1234\n", "/proc/1234/task/1241/comm": "CPU 0/KVM\n"})
+    assert be._vhost_pids("t1") == [1240]
+    be.write_knob(catalog.get("vhost_pin"), "t1", "2")
+    assert ["/usr/bin/taskset", "-pc", "2", "1240"] in host.calls
+
+
+def test_memcached_conn_limit_defaults_when_absent(catalog):
+    be, host, _ = backend()
+    host.guest["dom-t1"]["/etc/memcached.conf"] = "-m 64\n-t 4\n"
+    assert be.read_knob(catalog.get("memcached_max_conns"), "t1") == 1024
+
+
+def test_topology_uses_valid_lscpu_flag():
+    be, host, _ = backend()
+    host.virsh = {}
+    be.topology()
+    assert ["/usr/bin/lscpu", "-e=CPU,CORE", "--noheadings"] in host.calls

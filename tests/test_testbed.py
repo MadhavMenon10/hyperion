@@ -150,6 +150,7 @@ def test_qualify_scripted_d2():
 def test_qualify_rejects_placeholder_fix():
     d3 = load_scenario(ROOT / "scenarios" / "d3.yaml")
     d3.system = load_scenario(D2).system
+    d3.reference_fix = [{"knob": "vcpu_pin", "target": "t2", "value": "non-sibling CPU from the recorded map"}]
     out = qualify(d3, load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=4)
     assert out["reference_fix_problems"] and out["qualified"] is False
 
@@ -259,3 +260,23 @@ def test_results_script_never_targets_main():
     assert 'git push -q origin "results/$name"' in text
     assert "origin main" not in text and "push origin main" not in text
     assert "PRIVATE KEY" in text
+
+
+def test_memory_ceiling_blocks_oversized_balloon(catalog, task):
+    from hyperion.gate import check_changes_safety
+    from hyperion.models import Change
+    from hyperion.space import candidates
+    from hyperion.state import EpisodeState
+
+    task.tenants["t2"].max_memory_mib = 2048
+    state = EpisodeState(task)
+    reasons, _ = check_changes_safety([Change(knob="vm_memory_mib", target="t2", value=3072)], catalog, state, {}, enforce_step=False)
+    assert any("maximum of 2048" in r for r in reasons)
+    assert max(candidates(catalog.get("vm_memory_mib"), "t2", 2048, task)) == 2048
+
+
+def test_scenarios_carry_memory_ceilings_and_new_layout_fixes():
+    for path in sorted((ROOT / "scenarios").glob("*.yaml")):
+        sc = load_scenario(path)
+        assert {t: s.max_memory_mib for t, s in sc.task.tenants.items()} == {"t1": 4096, "t2": 2048, "t3": 2048}
+    assert load_scenario(ROOT / "scenarios" / "d2.yaml").reference_fix == [{"knob": "vcpu_pin", "target": "t2", "value": "2"}]

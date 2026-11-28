@@ -11,6 +11,10 @@ from hyperion.stats import judge
 INTERLEAVED = ("old", "new", "new", "old")
 
 
+class RunnerError(Exception):
+    pass
+
+
 class ExperimentRunner:
     def __init__(
         self,
@@ -56,6 +60,25 @@ class ExperimentRunner:
             self.backend.restart(target, kind)
 
     def run(self, exp: Experiment, restart: bool = False) -> Verdict:
+        try:
+            return self._run(exp, restart)
+        except Exception as exc:
+            restored = self._restore_after_failure(exp)
+            self.audit.write("experiment_error", experiment=exp.id, error=f"{type(exc).__name__}: {exc}", restored=restored)
+            raise RunnerError(f"{exp.id} failed and was rolled back: {type(exc).__name__}: {exc}") from exc
+
+    def _restore_after_failure(self, exp: Experiment) -> bool:
+        ok = True
+        for cid in exp.change_ids:
+            ch = self.state.changes[cid]
+            try:
+                self.backend.write_knob(self.catalog.get(ch.knob), ch.target, ch.old)
+            except Exception:
+                ok = False
+            self.state.current[(ch.knob, ch.target)] = ch.old
+        return ok
+
+    def _run(self, exp: Experiment, restart: bool) -> Verdict:
         old = {(c.knob, c.target): self.current_value(c.knob, c.target) for c in exp.change_set.changes}
         new = {(c.knob, c.target): c.value for c in exp.change_set.changes}
         for (knob, target), value in new.items():

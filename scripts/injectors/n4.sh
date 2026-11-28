@@ -2,8 +2,6 @@
 set -euo pipefail
 source "$(dirname "$0")/../testbed/common.sh"
 require_root
-pin_vm t1 1-2
-pin_vm t2 3
-pin_vm t3 3
+standard_pins
 gssh t2 'nohup stress-ng --cpu 1 --timeout 0 >/dev/null 2>&1 &'
 log "N4: busy t2, pinned away from t1"

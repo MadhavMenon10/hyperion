@@ -332,7 +332,7 @@ def test_large_tool_output_is_capped(tmp_path):
     assert len(json.dumps(out)) < 25000
 
 
-@pytest.mark.parametrize("fail_at,status", [(11, "error"), (20, "error"), (22, "reported")])
+@pytest.mark.parametrize("fail_at,status", [(11, "reported"), (20, "error"), (22, "reported")])
 def test_unexpected_error_still_restores(tmp_path, fail_at, status):
     turns = opening() + [experiment(3, "vcpu_pin", "t2", "3"), turn(tu(4, "commit", {"experiment_id": "X1"})), turn(tu(5, "snapshot_metrics", {})), report(6)]
     ep, backend = build(turns, [approve()], tmp_path=tmp_path)
@@ -348,7 +348,8 @@ def test_unexpected_error_still_restores(tmp_path, fail_at, status):
     backend.measure_window = flaky
     result = ep.run()
     assert result["status"] == status
-    assert "host unreachable" in result["error"]
+    reasons = " ".join(r for e in result["experiments"] for r in e["gate_reasons"])
+    assert "host unreachable" in (result["error"] or "") + reasons
     assert backend.values[("vcpu_pin", "t2")] == "2"
     assert (tmp_path / "result.json").exists()
 

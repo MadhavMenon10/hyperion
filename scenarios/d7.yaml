@@ -9,12 +9,15 @@ task:
     t1:
       vcpus: 2
       role: memcached, latency-critical
+      max_memory_mib: 4096
     t2:
       vcpus: 1
       role: batch compute
+      max_memory_mib: 2048
     t3:
       vcpus: 1
       role: network transfer
+      max_memory_mib: 2048
 kind: diagnose
 true_cause: interrupts
 reference_fix:
@@ -23,7 +26,7 @@ reference_fix:
   value: '0'
 - knob: vhost_pin
   target: t3
-  value: '3'
+  value: '2'
 injector: scripts/injectors/d7.sh
 split: unassigned
 notes: 'Injected: host interrupts and t3''s vhost threads moved onto t1''s CPUs.'

@@ -204,6 +204,7 @@ What the testbed must provide:
 | `scripts/injectors/*.sh` | Creates one scenario's fault after a reset. `d3.sh` reads the hyperthread map from `lscpu` at run time and prints the reference fix for this host |
 | `scripts/testbed/validate_cgroups.sh` | Checks that cgroup `cpu.weight` and `cpu.max` divide one busy CPU between two VMs as documented, before any scenario or knob depends on them |
 | `scripts/testbed/measure_overhead.sh` | Measures nested-virtualization overhead for CPU, disk and network by running the same benchmark on L1 and in t1 |
+| `scripts/testbed/set_load.sh` | Sets the load generator's request rate in `/etc/hyperion/workload.env`; it applies from the next reset. Default 5,000 requests/s |
 | `scripts/testbed/unattended.sh` | Runs a long command in the background and shuts the instance down when it ends, or after at most the given hours |
 | `scripts/testbed/decoys.sh` | Applied by every reset: harmless standing settings that differ from stock (KSM scan rate and sleep, host and guest swappiness, guest dirty-expire, netdev backlog, guest migration cost), so "reset to stock" cannot solve a scenario by comparing against stock values |
 | `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV) |
@@ -268,3 +269,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 ### Cloud access
 
 `infra/operator-role.yaml` creates the `HyperionOperator` role used for every AWS step after the one-time setup. It can launch only m8i.xlarge instances from Canonical Ubuntu images, only with the tag `Project=hyperion`, and can stop, start, terminate, connect to and change security groups only for resources carrying that tag. It has no IAM permissions and cannot pass a role, so the instance never gets AWS credentials. The template is scanned with checkov before each push.
+
+### Testbed CPU layout
+
+Session 2 measured the instance's CPU map: CPUs 0 and 2 share one physical core, and CPUs 1 and 3 share the other. CPU 0 runs the host, the load generator and the collector. The standard layout therefore gives t1 the whole second core (CPUs 1 and 3) and puts t2 and t3 on CPU 2. Injectors check the map before pinning and stop if it differs.

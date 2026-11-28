@@ -18,6 +18,7 @@ from hyperion.models import (
     Report,
 )
 from hyperion.prompts import ONE_SHOT_SYSTEM
+from hyperion.runner import RunnerError
 from hyperion.space import load_profile, resolve_profile, search_space
 from hyperion.state import Experiment
 
@@ -93,7 +94,11 @@ class SearchTuner(Harness):
             self.audit.write("gate_reject", experiment=exp.id, reasons=reasons)
             return exp
         self.governor.take_experiment()
-        exp.verdict = self.runner.run(exp)
+        try:
+            exp.verdict = self.runner.run(exp)
+        except RunnerError as exc:
+            exp.gate_reasons = [str(exc)]
+            return exp
         exp.status = "guard_reverted" if exp.verdict.design == "guard_stopped" else "measured"
         self.audit.write("verdict", experiment=exp.id, verdict=exp.verdict.model_dump())
         return exp

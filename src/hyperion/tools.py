@@ -17,6 +17,7 @@ from hyperion.models import (
     Report,
     metric_value,
 )
+from hyperion.runner import RunnerError
 from hyperion.untrusted import wrap_untrusted
 
 if TYPE_CHECKING:
@@ -396,7 +397,11 @@ class Toolbox:
         if review.decision != "approve":
             return {"experiment_id": exp.id, "status": "rejected_by_reviewer", "review": exp.review}
         self.ep.governor.take_experiment()
-        verdict = self.ep.runner.run(exp, restart=restart)
+        try:
+            verdict = self.ep.runner.run(exp, restart=restart)
+        except RunnerError as exc:
+            exp.gate_reasons = [str(exc)]
+            raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
         exp.verdict = verdict
         exp.status = "guard_reverted" if verdict.design == "guard_stopped" else "measured"
         self.ep.audit.write("verdict", experiment=exp.id, verdict=verdict.model_dump())

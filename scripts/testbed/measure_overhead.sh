@@ -7,13 +7,16 @@ systemctl stop hyperion-loadgen hyperion-collector >/dev/null 2>&1 || true
 pin_vm t1 1-2
 t1_ip="$(guest_ip t1)"
 
+bogo_rate() {
+    awk '{for (i = 1; i < NF; i++) if ($i == "cpu" && $(i + 1) ~ /^[0-9]+$/) {print $(i + 1) / 20; exit}}'
+}
+
 cpu_host() {
-    taskset -c 3 stress-ng --cpu 1 --cpu-method matrixprod --timeout 20s --yaml /tmp/hyp-cpu.yaml >/dev/null 2>&1
-    awk '/bogo-ops-per-second-real-time/ {print $2; exit}' /tmp/hyp-cpu.yaml
+    taskset -c 3 stress-ng --cpu 1 --cpu-method matrixprod --timeout 20s --metrics-brief 2>&1 | bogo_rate
 }
 
 cpu_guest() {
-    gssh t1 'stress-ng --cpu 1 --cpu-method matrixprod --timeout 20s --yaml /tmp/hyp-cpu.yaml >/dev/null 2>&1; awk "/bogo-ops-per-second-real-time/ {print \$2; exit}" /tmp/hyp-cpu.yaml'
+    gssh t1 'stress-ng --cpu 1 --cpu-method matrixprod --timeout 20s --metrics-brief 2>&1' | bogo_rate
 }
 
 fio_args=(--name=hyp --rw=randwrite --bs=4k --size=512M --direct=1 --ioengine=libaio --iodepth=16 --runtime=30 --time_based --output-format=json)
@@ -41,7 +44,7 @@ net_guest() {
 
 rows=()
 a="$(cpu_host)"; b="$(cpu_guest)"; rows+=("cpu matrixprod bogo-ops/s|$a|$b")
-a="$(disk_host)"; b="$(disk_guest)"; rows+=("disk 4k randwrite IOPS|$a|$b")
+a="$(disk_host)"; b="$(disk_guest)"; rows+=("disk 4k randwrite IOPS (t1 hits host page cache)|$a|$b")
 a="$(net_host)"; b="$(net_guest)"; rows+=("network Gbit/s (L1 loopback vs L1->t1)|$a|$b")
 printf '%-42s %14s %14s %10s\n' measure L1 t1 overhead
 for r in "${rows[@]}"; do

@@ -110,6 +110,9 @@ def check_changes_safety(
             continue
         seen.add(key)
         reasons.extend(check_value(spec, change, state))
+        tenant = task.tenants.get(change.target)
+        if spec.name == "vm_memory_mib" and tenant and tenant.max_memory_mib and isinstance(change.value, int) and change.value > tenant.max_memory_mib:
+            reasons.append(f"vm_memory_mib: {change.value} is above {change.target}'s maximum of {tenant.max_memory_mib} MiB")
         if enforce_step:
             reasons.extend(check_step(spec, current_values.get(key), change.value))
         if spec.restart != "none":
