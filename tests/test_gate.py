@@ -137,3 +137,30 @@ def test_parse_cpuset(text, expected):
 def test_parse_cpuset_rejects(text):
     with pytest.raises(ValueError):
         parse_cpuset(text)
+
+
+def test_vhost_pin_outside_emulator_pin_refused(catalog, state):
+    current = {("emulator_pin", "t2"): "3", ("vhost_pin", "t2"): "3"}
+    res = check_change_set(make([{"knob": "vhost_pin", "target": "t2", "value": "2"}]), catalog, state, current)
+    assert any("inside its emulator_pin" in r for r in res.reasons)
+
+
+def test_vhost_pin_allowed_when_emulator_pin_widens_with_it(catalog, state):
+    current = {("emulator_pin", "t2"): "3", ("vhost_pin", "t2"): "3"}
+    cs = make([{"knob": "emulator_pin", "target": "t2", "value": "2-3"}, {"knob": "vhost_pin", "target": "t2", "value": "2"}])
+    assert check_change_set(cs, catalog, state, current).ok
+
+
+def test_narrowing_emulator_pin_below_vhost_pin_refused(catalog, state):
+    current = {("emulator_pin", "t2"): "1-3", ("vhost_pin", "t2"): "1"}
+    res = check_change_set(make([{"knob": "emulator_pin", "target": "t2", "value": "2"}]), catalog, state, current)
+    assert any("inside its emulator_pin" in r for r in res.reasons)
+
+
+def test_change_cap_applies_to_every_caller(catalog, state):
+    from hyperion.gate import check_changes_safety
+
+    changes = [Change(knob="net_busy_poll", target=t, value=25) for t in ("t1", "t2", "t3")]
+    changes.append(Change(knob="halt_poll_ns", target="host", value=100000))
+    reasons, _ = check_changes_safety(changes, catalog, state, {})
+    assert any("1 to 3 knobs, got 4" in r for r in reasons)

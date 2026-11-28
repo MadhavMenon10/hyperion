@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from hyperion.backend.probes import run_probe
 from hyperion.backend.system import (
     BackendError,
+    CommandError,
     FileIO,
     GuestAgent,
     LocalFiles,
@@ -52,6 +53,8 @@ GUEST_FILES = {
 MEMCACHED_CONF = "/etc/memcached.conf"
 MEMCACHED_FLAGS = {"memcached_threads": "-t", "memcached_max_conns": "-c"}
 UNSUPPORTED = {"hugepage_backing", "guest_cpu_isolation"}
+KSM_UNMERGE = "2"
+SWAPOFF_POLLS = 600
 HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg")
 MEMCACHED_DEFAULTS = {"-t": 4, "-c": 1024}
 CGROUP_PERIOD_US = 100000
@@ -246,6 +249,9 @@ class KvmBackend:
         name = spec.name
         if name in UNSUPPORTED:
             raise BackendError(f"{name} is not supported by the KVM backend yet")
+        if name == "ksm_run" and value == "off":
+            self.files.write(HOST_FILES[name][0], KSM_UNMERGE)
+            return
         if name in HOST_FILES:
             path, kind = HOST_FILES[name]
             self.files.write(path, self._encode(value, kind))
@@ -275,7 +281,10 @@ class KvmBackend:
             self.files.write(self._cgroup_dir(target) + "/cpu.max", f"{quota} {CGROUP_PERIOD_US}")
             return
         if name == "vm_memory_mib":
+            before = self.read_knob(spec, target)
             self._virsh("setmem", self._domain(target), f"{int(value) * 1024}", "--live")
+            if int(value) > before:
+                self._refresh_swap(target)
             return
         if name == "host_irq_affinity":
             self._write_host_irqs(str(value))
@@ -290,6 +299,14 @@ class KvmBackend:
             self._write_memcached(target, MEMCACHED_FLAGS[name], int(value))
             return
         raise BackendError(f"{name} has no KVM backend mapping")
+
+    def _refresh_swap(self, target: str) -> None:
+        dom = self._domain(target)
+        try:
+            self.agent.exec(dom, ["/usr/sbin/swapoff", "-a"], timeout_polls=SWAPOFF_POLLS)
+        except CommandError:
+            pass
+        self.agent.exec(dom, ["/usr/sbin/swapon", "-a"])
 
     def _write_host_irqs(self, cpuset: str) -> None:
         cpus = [int(c) for part in cpuset.split(",") for c in self._expand(part)]
@@ -323,7 +340,7 @@ class KvmBackend:
         if kind == "int":
             return int(text.strip())
         if kind == "onoff":
-            return "on" if text.strip() not in ("0", "") else "off"
+            return "on" if text.strip() == "1" else "off"
         return parse_bracket(text)
 
     @staticmethod
@@ -341,7 +358,7 @@ class KvmBackend:
         raise BackendError(f"{kind} restarts are not supported by the KVM backend yet")
 
     def topology(self) -> dict[str, Any]:
-        rows = re.findall(r"^\s*(\d+)\s+(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-e=CPU,CORE", "--noheadings"]), re.M)
+        rows = re.findall(r"^(\d+),(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-p=CPU,CORE"]), re.M)
         cores: dict[str, list[int]] = {}
         for cpu, core in rows:
             cores.setdefault(core, []).append(int(cpu))

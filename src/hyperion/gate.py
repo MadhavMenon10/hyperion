@@ -82,9 +82,12 @@ def check_changes_safety(
     state: EpisodeState,
     current_values: dict[tuple[str, str], KnobValue],
     enforce_step: bool = True,
+    max_changes: int | None = MAX_CHANGES_PER_EXPERIMENT,
 ) -> tuple[list[str], set[str]]:
     reasons: list[str] = []
     task = state.task
+    if max_changes is not None and (not changes or len(changes) > max_changes):
+        reasons.append(f"an experiment must change 1 to {max_changes} knobs, got {len(changes)}")
     seen: set[tuple[str, str]] = set()
     restart_kinds: set[str] = set()
     for change in changes:
@@ -117,7 +120,30 @@ def check_changes_safety(
             reasons.extend(check_step(spec, current_values.get(key), change.value))
         if spec.restart != "none":
             restart_kinds.add(spec.restart)
+    reasons.extend(check_vhost_within_emulator(changes, current_values))
     return reasons, restart_kinds
+
+
+def check_vhost_within_emulator(changes: list[Change], current_values: dict[tuple[str, str], KnobValue]) -> list[str]:
+    proposed = {(c.knob, c.target): c.value for c in changes}
+    reasons = []
+    for c in changes:
+        if c.knob not in ("vhost_pin", "emulator_pin"):
+            continue
+        vhost = proposed.get(("vhost_pin", c.target), current_values.get(("vhost_pin", c.target)))
+        emulator = proposed.get(("emulator_pin", c.target), current_values.get(("emulator_pin", c.target)))
+        if vhost is None or emulator is None:
+            continue
+        try:
+            outside = sorted(set(parse_cpuset(str(vhost))) - set(parse_cpuset(str(emulator))))
+        except ValueError:
+            continue
+        if outside and (c.knob == "vhost_pin" or ("vhost_pin", c.target) not in proposed):
+            reasons.append(
+                f"vhost_pin for {c.target} ({vhost}) must stay inside its emulator_pin ({emulator}); "
+                f"vhost threads live in the emulator cgroup, so CPUs {outside} would be refused. Change emulator_pin in the same experiment"
+            )
+    return reasons
 
 
 def check_change_set(
@@ -129,9 +155,6 @@ def check_change_set(
 ) -> GateResult:
     reasons: list[str] = []
     task = state.task
-    n = len(change_set.changes)
-    if n == 0 or n > MAX_CHANGES_PER_EXPERIMENT:
-        reasons.append(f"an experiment must change 1 to {MAX_CHANGES_PER_EXPERIMENT} knobs, got {n}")
     if not change_set.evidence_ids:
         reasons.append("cite at least one evidence id")
     missing = state.missing_evidence(change_set.evidence_ids)

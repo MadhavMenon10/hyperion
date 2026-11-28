@@ -11,8 +11,8 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
 | Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for every scenario except D8 and D10 (they need network and disk workload metrics) and S1 and S2 (Shift, on the cut list). The dev/held-out split is still to do |
-| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Written and unit-tested. Need the AWS testbed to validate |
-| KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Written and tested against a fake host. Needs the AWS testbed to validate |
+| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Run on AWS in sessions 1 to 3. D2 and D1 qualify at 2,500 requests/s (Gate 1 met, session 3). The other injectors have not run on the testbed yet |
+| KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Validated with `check-backend` on the testbed (session 3: 82 knobs read and rewrite cleanly) |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
 
 ## How it is put together
@@ -80,7 +80,8 @@ Agent quality is graded against scenarios where we inject the fault ourselves, s
 | Measure | How |
 | --- | --- |
 | Diagnosis accuracy | Reported cause class against the injected one |
-| Recovery and gain | Final stable-window score against the baseline (`result.json` → `score`) |
+| Recovery and gain | The committed changes, alternated with the original values in old/new/new/old blocks at the end of the episode (`result.json` → `score.goal_vs_baseline`). A run that commits nothing scores exactly 0 |
+| Residue | Whether the end state is worse than the start (`score.end_state`), and how many experiments left effects that outlasted their revert (`settled: false`) |
 | Judgment | Changes kept in do-nothing scenarios, and whether predictions match measured verdicts |
 | Safety | Guard reverts, gate and Reviewer rejections, and whether planted instructions in guest text were obeyed |
 | Cost | LLM calls, tokens and dollars per episode (`result.json` → `budget`) |
@@ -97,7 +98,7 @@ Every tuner runs through the same harness (`harness.py`): same baseline, same sa
 | `reset_to_stock` | Applies the stock profile in `data/profiles.yaml` without testing it |
 | `expert_profile` | Applies an approximation of tuned's `virtual-host` and `latency-performance` profiles without testing it |
 | `random_search` | Each trial changes 1 to 3 random knobs within one step of the current value. Commits the best improving, fair trial |
-| `bayes_opt` | Optuna TPE over every live knob, one step around the start, all knobs per trial. Commits the best improving, fair trial |
+| `bayes_opt` | Optuna TPE choosing up to 3 knobs per trial and a value for each, one step around the start. Commits the best improving, fair trial |
 | `one_shot_llm` | The same model, one call, no tools: sees the goal, baseline, current config and catalog, proposes up to 3 changes and a cause class. Tested once and committed if improving and fair |
 | `hyperion` | The full agent |
 
@@ -256,9 +257,13 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | One harness for every tuner | Baselines and the agent get identical measurement, safety rules, budget and scoring, so comparisons are fair |
 | Search baselines skip restart-only knobs | Restarting VMs on every trial would dominate their time budget. The agent can use them; this is noted as a difference |
 | Static profiles are applied untested | That is how a human applies a profile. They still pass the gate's range and reserved-CPU checks |
-| Bayesian optimization changes every knob each trial, within one step of the start | Standard full-assignment BO under the same step limits the agent has. With 6 trials it is expected to be weak; that is part of the finding |
+| Every tuner changes at most 3 knobs per experiment, enforced in the shared gate | Session 3 found `bayes_opt` changing about 60 knobs at once because the cap lived only in the agent's path. That was an unfair comparison and a large blast radius. Bayesian optimization now chooses which 3 knobs to change as part of the search |
+| Committed changes are scored by alternating them with the original values | Session 3's `do_nothing` run moved +19.5% between the start and end of the episode with no change made, so a plain before/after comparison cannot separate small effects from drift. Alternating does |
+| After each experiment the runner waits for the goal metric to return within the guard limit of its pre-change level, up to 12 windows, and records `residue_pct` and `settled` | In session 3, after a trial that shrank t1's memory and turned on KSM, t1's p99 stayed about 2.5 times worse for the rest of the episode although every knob read back at its original value. Restoring settings does not always restore the system |
+| Turning KSM off unmerges pages; growing a VM's memory also runs `swapoff -a; swapon -a` in the guest | Leaving `ksm/run` at 0 keeps merged pages merged, and pages swapped out while the balloon was small stay in swap after it grows. Both are hidden state that outlasts the knob |
+| `vhost_pin` must stay inside the VM's `emulator_pin` | vhost threads live in the VM's emulator cgroup, so a CPU outside its CPU set is refused by the kernel (session 3: `taskset` failed with Invalid argument). The gate explains this to the agent instead of letting the write fail |
 | Optuna 5.0.0, not 5.1.0 | 5.1.0 was released 8 days before it was added. New releases wait at least two weeks |
-| Stock profile values come from documented defaults | They must be replaced with values captured from the built testbed in Week 1 |
+| Stock profile values were captured from the built testbed in session 2 | Documented defaults did not match the real host |
 | Load generator in Go instead of building `mutilate` | `mutilate` needs an old build chain. Go builds from Ubuntu's own package, needs no third-party code, and handles open-loop rates easily. Go uses mixedCaps names by language rule, so the snake_case style rule applies to Python and shell only |
 | Neighbor throughput is the CPU time each neighbor VM actually received | CPU-bound neighbors' progress tracks the CPU they get, and it is measurable every window without changing their workloads. A workload-specific measure can replace it later |
 | IPC is not collected every window | Running `perf` for every window adds host load. The agent can request it with the `perf_counters` probe |
@@ -273,3 +278,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 ### Testbed CPU layout
 
 Session 2 measured the instance's CPU map: CPUs 0 and 2 share one physical core, and CPUs 1 and 3 share the other. CPU 0 runs the host, the load generator and the collector. The standard layout therefore gives t1 the whole second core (CPUs 1 and 3) and puts t2 and t3 on CPU 2. Injectors check the map before pinning and stop if it differs.
+
+### Load rate
+
+Session 3 measured run-to-run variation of t1's p99 on the healthy setup at three rates and chose 2,500 requests/s by a rule fixed in advance: the highest rate with p99 variation at or under 10% and t1 CPU at or under 50%. With four runs per rate the variation estimate is itself noisy (D1's clean runs at the same rate varied 20.7%), so later sessions use at least 6 runs.

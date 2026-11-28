@@ -378,6 +378,11 @@ class Toolbox:
                 self.ep.runner.current_value(c.knob, c.target)
             except KeyError:
                 continue
+            if c.knob == "vhost_pin":
+                try:
+                    self.ep.runner.current_value("emulator_pin", c.target)
+                except KeyError:
+                    pass
 
     def _experiment(self, args: ExperimentIn, restart: bool) -> dict[str, Any]:
         cs = self._change_set(args)

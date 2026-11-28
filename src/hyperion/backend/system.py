@@ -38,6 +38,8 @@ GUEST_EXEC_ALLOW: tuple[tuple[tuple[str, ...], re.Pattern | None], ...] = (
     (("/usr/bin/systemctl", "restart", "memcached"), None),
     (("/usr/share/memcached/scripts/memcached-tool", "127.0.0.1:11211", "stats"), None),
     (("/usr/bin/dmesg", "--level=err,warn"), None),
+    (("/usr/sbin/swapoff", "-a"), None),
+    (("/usr/sbin/swapon", "-a"), None),
     (("/usr/local/sbin/hyperion-irq-affinity",), CPUSET_ARG),
 )
 

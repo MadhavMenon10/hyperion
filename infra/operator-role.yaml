@@ -173,10 +173,13 @@ Resources:
                   StringEquals:
                     aws:ResourceTag/Project: hyperion
                     ec2:osuser: ubuntu
+              - Sid: CloudShellCreateEnvironment
+                Effect: Allow
+                Action: cloudshell:CreateEnvironment
+                Resource: "*"
               - Sid: CloudShellForThisRole
                 Effect: Allow
                 Action:
-                  - cloudshell:CreateEnvironment
                   - cloudshell:DescribeEnvironments
                   - cloudshell:GetEnvironmentStatus
                   - cloudshell:StartEnvironment

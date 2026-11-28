@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 require_root
 source "$CONF_DIR/workload.env"
+"$(dirname "$0")/prewarm.sh"
 systemctl stop hyperion-loadgen hyperion-collector hyperion-fragment >/dev/null 2>&1 || true
 systemctl reset-failed hyperion-loadgen hyperion-collector hyperion-fragment >/dev/null 2>&1 || true
 for vm in "${VMS[@]}"; do
