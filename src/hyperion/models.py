@@ -101,6 +101,15 @@ class ChangeSet(Strict):
     rationale: str
 
 
+class LatencyHist(Strict):
+    """Sparse per-window latency histogram from the load generator. See hyperion.latency_hist for the bucket rule."""
+
+    v: int = 1
+    base_us: float = 1.0
+    growth: float = 1.01
+    counts: dict[int, int]
+
+
 class TenantMetrics(Strict):
     p50_us: float | None = None
     p99_us: float | None = None
@@ -121,6 +130,7 @@ class WindowMetrics(Strict):
     window: int
     tenants: dict[str, TenantMetrics]
     host: HostMetrics
+    latency_hist: LatencyHist | None = None  # request latencies of the collector's latency tenant, absent in older files
 
 
 class Verdict(Strict):

@@ -19,16 +19,58 @@ import (
 
 const spin = 200 * time.Microsecond
 
+// Latency histogram: fixed log-spaced buckets, so histograms from different windows can be merged by adding counts.
+// Bucket i covers [histBase * histGrowth^i, histBase * histGrowth^(i+1)) microseconds. Values below histBase fall in
+// bucket 0 and values at or above histMaxUS fall in the last bucket.
+const (
+	histVersion = 1
+	histBase    = 1.0
+	histGrowth  = 1.01
+	histMaxUS   = 60e6
+)
+
+var (
+	histLogGrowth = math.Log(histGrowth)
+	histBuckets   = int(math.Ceil(math.Log(histMaxUS/histBase) / histLogGrowth))
+)
+
+type histJSON struct {
+	V      int           `json:"v"`
+	BaseUS float64       `json:"base_us"`
+	Growth float64       `json:"growth"`
+	Counts map[int]int64 `json:"counts"`
+}
+
+func bucketIndex(us float64) int {
+	if !(us > histBase) {
+		return 0
+	}
+	i := int(math.Log(us/histBase) / histLogGrowth)
+	if i >= histBuckets {
+		i = histBuckets - 1
+	}
+	return i
+}
+
+func buildHist(lat []float64) *histJSON {
+	counts := make(map[int]int64)
+	for _, us := range lat {
+		counts[bucketIndex(us)]++
+	}
+	return &histJSON{V: histVersion, BaseUS: histBase, Growth: histGrowth, Counts: counts}
+}
+
 type window struct {
-	End     int64   `json:"window_end"`
-	P50     float64 `json:"p50_us"`
-	P99     float64 `json:"p99_us"`
-	P999    float64 `json:"p999_us"`
-	Rps     float64 `json:"rps"`
-	Sent    int64   `json:"sent"`
-	Done    int64   `json:"done"`
-	Errors  int64   `json:"errors"`
-	Dropped int64   `json:"dropped"`
+	End     int64     `json:"window_end"`
+	P50     float64   `json:"p50_us"`
+	P99     float64   `json:"p99_us"`
+	P999    float64   `json:"p999_us"`
+	Rps     float64   `json:"rps"`
+	Sent    int64     `json:"sent"`
+	Done    int64     `json:"done"`
+	Errors  int64     `json:"errors"`
+	Dropped int64     `json:"dropped"`
+	Hist    *histJSON `json:"hist"`
 }
 
 type stats struct {
@@ -87,6 +129,7 @@ func summarize(lat []float64, sent, errs, dropped int64, span time.Duration, end
 		Done:    int64(len(lat)),
 		Errors:  errs,
 		Dropped: dropped,
+		Hist:    buildHist(lat),
 	}
 }
 

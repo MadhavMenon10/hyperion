@@ -14,6 +14,7 @@ from hyperion.collector import (
     host_busy_pct,
     procs_running,
 )
+from hyperion.models import WindowMetrics
 from hyperion.qualify import qualify
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.testbed import INJECTOR, prepare, script_path
@@ -443,3 +444,26 @@ def test_push_results_refuses_a_wrong_checksum(tmp_path):
 def test_results_record_the_code_that_produced_them():
     text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
     assert 'rev-parse HEAD' in text and "code-version.json" in text and "dirty" in text
+
+
+def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path):
+    from hyperion import latency_hist as lh
+
+    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    files = HostFiles()
+    be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
+    lg = tmp_path / "lg.jsonl"
+    lg.write_text("")
+    tail = LoadgenTail(lg)
+    hist = lh.from_values([500.0, 600.0, 700.0, 9000.0])
+    line = {"p50_us": 600, "p99_us": 9000, "p999_us": 9000, "rps": 2500, "hist": json.loads(hist.model_dump_json())}
+    with lg.open("a") as fh:
+        fh.write(json.dumps(line) + "\n")
+    clock = iter([0.0, 0.0, 5.0])
+    col = Collector(be, tail, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col.run(cfg.metrics_file, windows=1)
+    raw = json.loads(cfg.metrics_file.read_text().strip())
+    assert raw["tenants"]["t1"]["p99_us"] == 9000 and "latency_hist" in raw
+    assert "latency_hist" not in raw["tenants"]["t1"]
+    back = WindowMetrics.model_validate(raw)
+    assert back.latency_hist.counts == hist.counts

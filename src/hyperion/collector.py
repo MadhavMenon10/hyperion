@@ -124,6 +124,7 @@ class Collector:
             window=self.window,
             tenants={k: TenantMetrics(**v) for k, v in tenants.items()},
             host=HostMetrics(runq=float(after["runq"]), cpu_pct=host_busy_pct(before["host"], after["host"])),
+            latency_hist=lg.get("hist") if lg is not None else None,
         )
 
     def step(self) -> WindowMetrics:
