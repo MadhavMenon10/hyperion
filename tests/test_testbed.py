@@ -455,10 +455,10 @@ def test_reset_sets_guest_clocks_and_logs_how_far_behind_they_were():
     assert line.rstrip().endswith('|| true)"')
 
 
-def test_d1_cap_is_below_what_t1_uses_at_the_standard_load():
+def test_d1_cap_binds_without_overloading_t1_at_the_standard_load():
     text = (ROOT / "scripts" / "injectors" / "d1.sh").read_text()
     quota, period = text.split('echo "')[1].split('"')[0].split()
-    assert int(quota) / int(period) < 0.44
+    assert 0.44 < int(quota) / int(period) < 0.6
 
 
 def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():

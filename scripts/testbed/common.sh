@@ -148,13 +148,15 @@ start_loadgen() {
 }
 
 sync_guest_clock() {
-    local vm="$1" guest
+    local vm="$1" guest sync
     mkdir -p "$STATE_DIR/raw"
     guest="$(virsh domtime "$vm" 2>/dev/null | awk '/Time:/ {print $2}' || true)"
     if [[ "$guest" =~ ^[0-9]+$ ]]; then
         echo "$(date -u +%FT%TZ) $vm guest_clock_behind_s $(( $(date +%s) - guest ))" >> "$STATE_DIR/raw/clock-offsets.txt"
     fi
     virsh domtime "$vm" --now >/dev/null 2>&1 || echo "warning: could not set the clock of $vm" >&2
+    sync="$(gssh "$vm" 'timedatectl show -p NTPSynchronized -p NTP --value | tr "\n" " "' 2>/dev/null || echo unknown)"
+    echo "$(date -u +%FT%TZ) $vm guest_time_sync ntp_synchronized_then_ntp_enabled: $sync" >> "$STATE_DIR/raw/clock-offsets.txt"
 }
 
 wait_for_guest() {
