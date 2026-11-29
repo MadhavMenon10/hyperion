@@ -443,3 +443,73 @@ def test_push_results_refuses_a_wrong_checksum(tmp_path):
 def test_results_record_the_code_that_produced_them():
     text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
     assert 'rev-parse HEAD' in text and "code-version.json" in text and "dirty" in text
+
+
+def test_calibration_recording_skips_the_start_and_brackets_the_idle_stretch(tmp_path, catalog):
+    import json
+
+    from hyperion.backend.replay import ReplayBackend
+    from hyperion.record_calibration import record_calibration
+
+    sc = load_scenario(D2)
+    backend = scripted_backend(sc)
+    before = dict(backend.values)
+    out = tmp_path / "calib-d2.jsonl"
+    summary = record_calibration(backend, catalog, sc, out, idle_windows=10, aa_pieces=4, block_windows=2, skip_windows=5, baseline_windows=3)
+    assert backend.values == before
+    assert summary["skipped_windows"] == {"count": 5, "first": 1, "last": 5}
+    assert summary["baseline_windows"] == {"count": 3, "first": 6, "last": 8}
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    windows = [r["data"]["window"] for r in rows if r["op"] == "window"]
+    assert min(windows) == 6 and len(windows) == 3 + 10 + 4 * 8
+    first_piece = summary["aa_pieces"][0]["windows"]["old"]
+    assert min(first_piece) == summary["baseline_windows"]["last"] + 1
+    writes = [r for r in rows if r["op"] == "write"]
+    reads = {(r["knob"], r["target"]): r["value"] for r in rows if r["op"] == "read"}
+    assert len(writes) == 8 and all(w["value"] == reads[(w["knob"], w["target"])] for w in writes)
+    early = [p for p in summary["aa_pieces"] if p["when"] == "early"]
+    late = [p for p in summary["aa_pieces"] if p["when"] == "late"]
+    assert len(early) == 2 and len(late) == 2
+    assert max(early[-1]["windows"]["old"]) < summary["idle_windows"]["first"] < summary["idle_windows"]["last"] < min(late[0]["windows"]["old"])
+    for piece in summary["aa_pieces"]:
+        assert len(piece["windows"]["old"]) == 4 and len(piece["windows"]["new"]) == 4
+        assert piece["current_verdict"]["outcome"] in ("improved", "no_change", "worse")
+    assert len(ReplayBackend(out).windows) == 45
+
+
+def test_calibration_recording_refuses_negative_sizes_and_has_the_agreed_defaults(tmp_path, catalog):
+    from hyperion.cli import _parser
+    from hyperion.record_calibration import record_calibration
+
+    sc = load_scenario(D2)
+    with pytest.raises(ValueError):
+        record_calibration(scripted_backend(sc), catalog, sc, tmp_path / "x.jsonl", skip_windows=-1)
+    args = _parser().parse_args(["record-calibration", "--scenario", "a.yaml", "--out", "b.jsonl"])
+    assert (args.skip_windows, args.baseline_windows, args.idle_windows, args.aa_pieces) == (20, 12, 500, 6)
+
+
+def test_results_bring_back_calibration_files_and_the_metrics_file():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert '"$STATE_DIR"/calibration/*.jsonl' in text and '"$STATE_DIR/metrics.jsonl"' in text
+
+
+def test_reset_sets_guest_clocks_and_logs_how_far_behind_they_were():
+    reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
+    common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
+    assert 'sync_guest_clock "$vm"' in reset
+    assert reset.index("wait_for_guest") < reset.index("sync_guest_clock")
+    assert 'virsh domtime "$vm" --now' in common and "clock-offsets.txt" in common
+    line = next(x for x in common.splitlines() if 'guest="$(virsh domtime' in x)
+    assert line.rstrip().endswith('|| true)"')
+
+
+def test_d1_cap_binds_without_overloading_t1_at_the_standard_load():
+    text = (ROOT / "scripts" / "injectors" / "d1.sh").read_text()
+    quota, period = text.split('echo "')[1].split('"')[0].split()
+    assert 0.44 < int(quota) / int(period) < 0.6
+
+
+def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():
+    text = (ROOT / "scripts" / "testbed" / "measure_overhead.sh").read_text()
+    args = text.split("fio_args=(")[1].split(")")[0]
+    assert "--fsync=1" in args and "--direct=1" in args and "page cache" not in text
