@@ -4,6 +4,7 @@ import random
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 from hyperion import latency_hist as lh
 from hyperion.models import HostMetrics, LatencyHist, TenantMetrics, WindowMetrics
@@ -16,7 +17,6 @@ def exact_percentile(values, q):
 
 
 def synthetic_windows(seed, n_windows=10, requests=12500):
-    """Lognormal service times; window 4 has a stall that slows 3% of its requests tenfold."""
     rng = random.Random(seed)
     windows = []
     for w in range(n_windows):
@@ -49,8 +49,9 @@ def test_merge_adds_counts_and_rejects_different_buckets():
     b = LatencyHist(counts={5: 1, 7: 4})
     assert lh.merge([a, b]).counts == {5: 3, 7: 4, 9: 1}
     assert lh.merge([]).counts == {}
+    other = LatencyHist.model_construct(v=1, base_us=1.0, growth=1.02, counts={1: 1})
     with pytest.raises(ValueError):
-        lh.merge([a, LatencyHist(growth=1.02, counts={1: 1})])
+        lh.merge([a, other])
 
 
 def test_empty_histogram_has_no_percentile():
@@ -92,3 +93,43 @@ def test_snapshot_tool_does_not_show_the_histogram_to_the_model(state):
     assert "latency_hist" not in json.dumps(result)
     assert result["result"]["window"]["tenants"]["t1"]["p99_us"] == 700.0
     assert ep.history[0].latency_hist is not None
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_latencies_are_rejected(bad):
+    with pytest.raises(ValueError, match="finite"):
+        lh.from_values([500.0, bad])
+    with pytest.raises(ValueError, match="finite"):
+        lh.bucket_index(bad)
+
+
+def test_negative_and_tiny_latencies_still_clamp_into_bucket_zero():
+    assert lh.from_values([-3.0, 0.0, 0.5, 1.0]).counts == {0: 4}
+
+
+@pytest.mark.parametrize(
+    "data,message",
+    [
+        ({"v": 2, "counts": {}}, "unknown latency histogram parameters"),
+        ({"base_us": 2.0, "counts": {}}, "unknown latency histogram parameters"),
+        ({"growth": 1.02, "counts": {}}, "unknown latency histogram parameters"),
+        ({"counts": {"-1": 3}}, "outside 0 to"),
+        ({"counts": {str(lh.BUCKETS): 3}}, "outside 0 to"),
+        ({"counts": {"5": -2}}, "negative count"),
+        ({"counts": {"5": 1.5}}, "valid integer"),
+        ({"counts": {"x": 1}}, "valid integer"),
+        ({"counts": {"5": "many"}}, "valid integer"),
+    ],
+)
+def test_a_histogram_it_cannot_read_is_refused_with_a_clear_error(data, message):
+    with pytest.raises(ValidationError, match=message):
+        LatencyHist.model_validate(data)
+
+
+def test_a_bad_histogram_in_a_window_is_refused_when_the_window_loads():
+    bad = {"window": 1, "tenants": {}, "host": {}, "latency_hist": {"counts": {"3": -1}}}
+    with pytest.raises(ValidationError, match="negative count"):
+        WindowMetrics.model_validate(bad)
+    good = {"window": 1, "tenants": {}, "host": {}, "latency_hist": {"v": 1, "base_us": 1, "growth": 1.01, "counts": {"3": 7, "0": 1}}}
+    assert WindowMetrics.model_validate(good).latency_hist.counts == {3: 7, 0: 1}
+    assert lh.BUCKETS - 1 in LatencyHist(counts={lh.BUCKETS - 1: 1}).counts
