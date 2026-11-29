@@ -222,6 +222,193 @@ class Experiment:
 KAPPA_DEFAULT = 1.5
 
 
+# --- request-level model: per-window latency histograms ---------------------------------------------------------
+
+BUCKETS = 1801
+GROWTH = 1.01
+LOG_GROWTH = math.log(GROWTH)
+EDGES = GROWTH ** np.arange(BUCKETS + 1)
+MIDS = GROWTH ** (np.arange(BUCKETS) + 0.5)
+REQUESTS = 12500
+
+
+def lognormal_probs(median, sigma_ln):
+    z = (np.log(EDGES) - math.log(median)) / sigma_ln
+    cdf = 0.5 * (1.0 + np.vectorize(math.erf)(z / math.sqrt(2.0)))
+    p = np.diff(cdf)
+    return p / p.sum()
+
+
+def shift(p, buckets):
+    """Move a bucket distribution by a possibly fractional number of buckets (linear interpolation)."""
+    lo = math.floor(buckets)
+    a = buckets - lo
+    def roll(k):
+        out = np.zeros_like(p)
+        if k >= 0:
+            out[k:] = p[:BUCKETS - k] if k else p
+        else:
+            out[:k] = p[-k:]
+        return out
+    q = (1 - a) * roll(lo) + a * roll(lo + 1)
+    return q / q.sum()
+
+
+class State:
+    """A scenario state: base latency distribution and stall episodes.
+
+    A stall episode in a window slows a fraction f of that window's requests by a factor k.
+    p_stall, f and k are matched by eye to the recorded D2 episode for the rare state, and made frequent for the bursty one.
+    """
+
+    def __init__(self, name, median, sigma_ln, p_stall, f_median, f_sigma, f_range, k_median, k_sigma, k_range):
+        self.name, self.p_stall = name, p_stall
+        self.f = (f_median, f_sigma, f_range)
+        self.k = (k_median, k_sigma, k_range)
+        self.base = lognormal_probs(median, sigma_ln)
+
+
+STATES = {
+    "N1 (healthy)": State("N1", 600.0, 0.35, 0.0, 0.015, 0.8, (0.002, 0.2), 8.0, 0.6, (2.0, 40.0)),
+    "D2 (rare spikes)": State("D2", 766.0, 0.35, 0.12, 0.015, 0.8, (0.002, 0.2), 8.0, 0.6, (2.0, 40.0)),
+    "D4 (bursty stalls)": State("D4", 900.0, 0.35, 0.30, 0.08, 0.6, (0.01, 0.4), 5.0, 0.5, (1.5, 20.0)),
+}
+
+
+def window_counts(rng, st, n_windows, uniform=0.0, stall_scale=1.0):
+    """Counts (n_windows, BUCKETS): multinomial draws of REQUESTS requests per window."""
+    base = shift(st.base, math.log(1.0 - uniform / 100.0) / LOG_GROWTH) if uniform else st.base
+    counts = np.empty((n_windows, BUCKETS), dtype=np.int32)
+    stalled = rng.random(n_windows) < st.p_stall * stall_scale
+    plain = np.flatnonzero(~stalled)
+    if len(plain):
+        counts[plain] = rng.multinomial(REQUESTS, base, size=len(plain))
+    for w in np.flatnonzero(stalled):
+        f = float(np.clip(st.f[0] * math.exp(st.f[1] * rng.normal()), *st.f[2]))
+        k = float(np.clip(st.k[0] * math.exp(st.k[1] * rng.normal()), *st.k[2]))
+        mix = (1 - f) * base + f * shift(base, math.log(k) / LOG_GROWTH)
+        counts[w] = rng.multinomial(REQUESTS, mix / mix.sum())
+    return counts
+
+
+def quantile_counts(counts, q):
+    """Percentile of the requests in each row (or of a single 1-D histogram): the geometric midpoint of the bucket
+    holding the ceil(q n)-th smallest request, as in hyperion.latency_hist.percentile."""
+    c = np.atleast_2d(counts)
+    n = c.sum(axis=1)
+    rank = np.maximum(np.ceil(q * n), 1)
+    idx = (np.cumsum(c, axis=1) >= rank[:, None]).argmax(axis=1)
+    out = MIDS[idx]
+    return out[0] if counts.ndim == 1 else out
+
+
+def experiment_stats(rng, st, n, effect="none", amount=0.0, half=3):
+    """n independent experiments of 12 baseline windows plus an ABBA design with blocks of `half` windows (3 is the
+    runner's design: 12 windows, washout 1). Returns {statistic: contrast array} and the SD of the baseline window p99s and p999s as a percent of their mean."""
+    old = np.array([i for lo, hi in ((0, half), (3 * half, 4 * half)) for i in range(lo + 1, hi)])
+    new = np.arange(half + 1, 3 * half)
+    out = {k: np.empty(n) for k in ("req-p99", "median-p99", "mean-p99", "req-p999", "median-p999", "mean-p999")}
+    sd99, sd999 = np.empty(n), np.empty(n)
+    for i in range(n):
+        base = window_counts(rng, st, BASELINE_WINDOWS)
+        exp = np.empty((4 * half, BUCKETS), dtype=np.int32)
+        exp[old] = window_counts(rng, st, len(old))
+        uniform = amount if effect == "uniform" else 0.0
+        scale = 0.5 if effect == "stalls" else 1.0
+        exp[new] = window_counts(rng, st, len(new), uniform=uniform, stall_scale=scale)
+        for q, tag in ((0.99, "p99"), (0.999, "p999")):
+            wo, wn = quantile_counts(exp[old], q), quantile_counts(exp[new], q)
+            ro, rn = quantile_counts(exp[old].sum(axis=0), q), quantile_counts(exp[new].sum(axis=0), q)
+            out[f"req-{tag}"][i] = -(rn - ro) / ro * 100.0
+            out[f"median-{tag}"][i] = -(np.median(wn) - np.median(wo)) / np.median(wo) * 100.0
+            out[f"mean-{tag}"][i] = -(wn.mean() - wo.mean()) / wo.mean() * 100.0
+        b99, b999 = quantile_counts(base, 0.99), quantile_counts(base, 0.999)
+        sd99[i], sd999[i] = b99.std(ddof=1) / b99.mean() * 100.0, b999.std(ddof=1) / b999.mean() * 100.0
+    return out, sd99, sd999
+
+
+REQUEST_STATS = ("req-p99", "median-p99", "mean-p99", "req-p999", "median-p999", "mean-p999")
+
+
+def requests_tables(seed, reps, tests):
+    """Request-level model. Per repetition, per state: 39 no-change experiments for calibration, then `tests` experiments
+    for each condition. Rank rule with m = 39 (one-sided FP 1/40). Pooled calibration uses 13 experiments from each state."""
+    rng = np.random.default_rng(seed + 99)
+    conditions = [("none", 0.0), ("uniform", 10.0), ("uniform", 30.0), ("stalls", 0.0)]
+    methods = ("per-state", "pooled", "default")
+    hit = {}
+    total = {}
+    for _ in range(reps):
+        cal, test = {}, {}
+        for name, st in STATES.items():
+            cal[name] = experiment_stats(rng, st, 39)
+            for cond in conditions:
+                if cond[0] == "stalls" and st.p_stall == 0:
+                    continue
+                test[(name, cond)] = experiment_stats(rng, st, tests, *cond)
+        for stat in REQUEST_STATS:
+            sdi = 1 if stat.endswith("p99") else 2
+            pooled = np.concatenate([cal[n][0][stat][:13] / cal[n][sdi][:13] for n in STATES])
+            for (name, cond), res in test.items():
+                e, sd = res[0][stat], res[sdi]
+                got = {"per-state": e > cal[name][0][stat].max(), "pooled": e / sd > pooled.max(), "default": e - 2.2 * 1.5 * sd > 0}
+                for m in methods:
+                    key = (stat, m, name, cond)
+                    hit[key] = hit.get(key, 0) + int(got[m].sum())
+                    total[key] = total.get(key, 0) + len(e)
+    names = list(STATES)
+
+    def cell(stat, m, name, cond):
+        k = (stat, m, name, cond)
+        return rate(hit[k] / total[k]) if k in hit else "n/a"
+
+    print(f"\nRequest-level model: {reps} repetitions x {tests} experiments per cell, rank rule m = 39 (nominal 2.5%), runner_abba, washout 1, floor 0")
+    for m, label in (("per-state", "calibrated on 39 no-change experiments of the same state"), ("pooled", "calibrated on the ratio contrast / baseline SD, 13 experiments from each state pooled"), ("default", "tier 0 default: contrast minus 2.2 x 1.5 x baseline SD")):
+        table(f"False positives with no change, {label}", ["statistic"] + names, [[stat] + [cell(stat, m, n, ("none", 0.0)) for n in names] for stat in REQUEST_STATS])
+    cols = [(n, c) for n in names for c in conditions[1:] if not (c[0] == "stalls" and STATES[n].p_stall == 0)]
+    head = ["statistic"] + [f"{n.split()[0]} {'uniform ' + format(c[1], 'g') + '%' if c[0] == 'uniform' else 'half the stalls'}" for n, c in cols]
+    for m, label in (("per-state", "calibrated per state"), ("pooled", "pooled ratio calibration"), ("default", "tier 0 default")):
+        table(f"Power: improved rate with a true change, {label}", head, [[stat] + [cell(stat, m, n, c) for n, c in cols] for stat in REQUEST_STATS])
+
+
+def length_table(seed, tests=400, nulls=600):
+    """Power at a fixed 2.5% false-positive rate (the true 97.5th percentile of the no-change contrasts, an oracle that
+    no calibration can beat) as the experiment gets longer. Arms keep about 2 x half windows each."""
+    rng = np.random.default_rng(seed + 123)
+    rows = []
+    for name in ("D2 (rare spikes)", "D4 (bursty stalls)"):
+        st = STATES[name]
+        for half in (3, 10, 30, 90):
+            null, _, _ = experiment_stats(rng, st, nulls, half=half)
+            thr = {k: np.quantile(null[k], 0.975) for k in ("req-p99", "median-p99", "mean-p99")}
+            for label, effect, amount in (("uniform 10%", "uniform", 10.0), ("uniform 30%", "uniform", 30.0), ("half the stalls", "stalls", 0.0)):
+                res, _, _ = experiment_stats(rng, st, tests, effect, amount, half=half)
+                rows.append([name.split()[0], f"{2 * half - 1} ({4 * half} total)", label] + [f"{100 * np.mean(res[k] > thr[k]):.0f}% (needs {thr[k]:.0f}%)" for k in thr])
+    table("Power at an oracle 2.5% false-positive threshold, by arm length (request-level model, no calibration noise)",
+          ["state", "windows per new arm", "true change", "req-p99", "median-p99", "mean-p99"], rows)
+
+
+def request_check(seed):
+    """Compare the request-level model with the one recorded no-change episode (D2 do_nothing, session 3)."""
+    rng = np.random.default_rng(seed + 7)
+    x = np.array(RECORDED)
+    core = np.median(x)
+    rec_core = x[x < 1.05 * core]
+    st = STATES["D2 (rare spikes)"]
+    p99 = quantile_counts(window_counts(rng, st, 20000), 0.99)
+    m_core = np.median(p99)
+    m_core_w = p99[p99 < 1.05 * m_core]
+    rows = [
+        ["median window p99 (us)", f"{m_core:.0f}", f"{core:.0f}"],
+        ["SD of the core windows", f"{m_core_w.std() / m_core_w.mean() * 100:.2f}%", f"{rec_core.std() / rec_core.mean() * 100:.2f}%"],
+        ["windows above 1.05 x core", f"{np.mean(p99 > 1.05 * m_core) * 100:.1f}%", f"{np.mean(x > 1.05 * core) * 100:.1f}% (4 of 32)"],
+        ["windows above 1.9 x core", f"{np.mean(p99 > 1.9 * m_core) * 100:.1f}%", f"{np.mean(x > 1.9 * core) * 100:.1f}% (2 of 32)"],
+        ["windows above 4 x core", f"{np.mean(p99 > 4 * m_core) * 100:.1f}%", f"{np.mean(x > 4 * core) * 100:.1f}% (1 of 32)"],
+    ]
+    table("Request-level model (12,500 requests per window, D2 state) against the recorded episode",
+          ["quantity", "model", "recorded"], rows)
+
+
 def rate(x):
     return f"{100 * float(np.mean(x)):.1f}%"
 
@@ -315,6 +502,15 @@ def main():
             rows.append(line)
         table("runner_abba, spiky noise (flat core plus rare spikes), floor 0: improved rate at effect 0 (FP), 5%, 10%, 30%",
               ["method", "FP", "5%", "10%", "30%"], rows)
+
+    if run("reqcheck"):
+        request_check(args.seed)
+
+    if run("requests"):
+        requests_tables(args.seed, reps=40, tests=60)
+
+    if run("length"):
+        length_table(args.seed)
 
     if run("check"):
         from hyperion.stats import judge
