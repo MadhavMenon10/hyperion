@@ -67,10 +67,10 @@ Decided by / date: Najam, 2026-11-28
 Question: raise the rule to 75% recovery and at least 6 runs per noise estimate?
 Why it matters: the code requires only 50% recovery, where the plan says "most". A noise estimate from few runs is unreliable.
 Options: (a) 75% and 6 runs; (b) another threshold.
-Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor.
+Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor. The old code ran all clean runs, then all faulted runs, then all fixed runs, so slow drift was confounded with the effect.
 Recommendation: (a). It costs no current scenario.
-Decision: (a) 75% recovery, at least 6 runs per noise estimate.
-Decided by / date: Najam, 2026-11-28
+Decision: Amended. Qualification uses 6 blocks; each block runs one clean, one faulted and one fixed run, and the 6 possible orders of the three are each used once, assigned to blocks by a recorded seed. Every run gets the same reset, settle and first-window drop. Noise = sample SD of the clean runs' log values (5 df). Signal: the one-sided 95% lower bound of the mean within-block log loss must be at least 3 x max(noise, the scenario's noise floor). Recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - 0.75 x (faulted - clean), in direction-signed raw values, is above zero. Both must pass. A sign-flip permutation test and a carryover check are reported, not used to decide. One attempt per scenario per testbed; re-runs only after a documented fix, with all attempts reported. D1 and D2 must be re-qualified under this rule.
+Decided by / date: Najam, 2026-11-28 (amended)
 
 ## 8. Criterion 2, goal types absent from the scored set
 
