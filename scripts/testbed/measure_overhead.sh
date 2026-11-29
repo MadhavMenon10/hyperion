@@ -21,7 +21,7 @@ cpu_guest() {
     gssh t1 'stress-ng --cpu 1 --cpu-method matrixprod --timeout 20s --metrics-brief 2>&1' | bogo_rate
 }
 
-fio_args=(--name=hyp --rw=randwrite --bs=4k --size=512M --direct=1 --ioengine=libaio --iodepth=16 --runtime=30 --time_based --output-format=json)
+fio_args=(--name=hyp --rw=randwrite --bs=4k --size=512M --direct=1 --fsync=1 --ioengine=psync --iodepth=1 --runtime=30 --time_based --output-format=json)
 
 disk_host() {
     fio "${fio_args[@]}" --filename="$STATE_DIR/fio.test" | jq '.jobs[0].write.iops'
@@ -52,7 +52,7 @@ trap resume_neighbours EXIT
 
 rows=()
 a="$(cpu_host)"; b="$(cpu_guest)"; rows+=("cpu matrixprod bogo-ops/s|$a|$b")
-a="$(disk_host)"; b="$(disk_guest)"; rows+=("disk 4k randwrite IOPS (t1 hits host page cache)|$a|$b")
+a="$(disk_host)"; b="$(disk_guest)"; rows+=("disk 4k randwrite IOPS, fsync each write|$a|$b")
 a="$(net_host)"; b="$(net_guest)"; rows+=("network Gbit/s (L1 loopback vs L1->t1)|$a|$b")
 printf '%-42s %14s %14s %10s\n' measure L1 t1 overhead
 for r in "${rows[@]}"; do

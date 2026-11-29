@@ -256,12 +256,12 @@ eic && scp -i ~/eic -o StrictHostKeyChecking=accept-new ~/hyperion-main.bundle u
 3. **On the instance, as root**, update from the bundle. The last line removes the GitHub remote so nothing on the host points at GitHub:
 
 ```bash
-cd /opt/hyperion && git bundle verify /home/ubuntu/hyperion-main.bundle
+cd /opt/hyperion && git bundle verify -q /home/ubuntu/hyperion-main.bundle && echo bundle-ok
 git fetch -q /home/ubuntu/hyperion-main.bundle main:refs/remotes/bundle/main && git checkout -q -f -B main refs/remotes/bundle/main
 python3 -m uv sync --frozen --no-dev && git remote remove origin 2>/dev/null; true
 ```
 
-On a new testbed, clone from the bundle instead: `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion`.
+On a new testbed, run only `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion` here. `uv` does not exist yet; `scripts/testbed/setup_host.sh` installs it and runs the sync.
 
 4. **Results:** on the instance run `scripts/testbed/collect_results.sh <session-name>`. It writes `code-version.json` (the commit that ran and any locally changed files) next to the results, and packs everything into `/home/ubuntu/hyperion-results-<session-name>.tar.gz` plus a `.sha256` file. In CloudShell, run `eic && scp -i ~/eic ubuntu@"$IP":'/home/ubuntu/hyperion-results-*' ~/`, then download the archive with **Actions**, **Download file**. On your laptop:
 
