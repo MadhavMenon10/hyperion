@@ -97,11 +97,14 @@ def test_drift_across_the_runs_does_not_create_a_loss():
 def test_a_clear_fault_with_a_good_fix_qualifies_and_reports_every_key():
     out, _ = run_qualify(make_factory(1000, 2000, 1100, sigma=0.03, seed=5), runs=6)
     assert out["qualified"] is True and out["signal_ok"] and out["fix_ok"]
+    assert out["rule"].startswith("screening rule") and "decisions.md entry 7" in out["rule"]
     assert out["loss_pct"] > 90 and out["recovery"] == pytest.approx(0.9, abs=0.1)
-    for key in ("clean_mean", "clean_run_means", "noise_pct", "faulted_mean", "fixed_mean", "loss_pct", "recovery", "qualified", "rule",
+    for key in ("clean_mean", "clean_run_means", "noise_log_sd_pct", "faulted_mean", "fixed_mean", "loss_pct", "recovery", "qualified", "rule",
                 "reference_fix_problems", "design", "runs", "noise_log_sd", "noise_sd_ci", "loss_log_mean", "loss_lcb",
                 "recovery_contrast_mean", "recovery_contrast_lcb", "recovery_fieller_ci", "permutation_p", "carryover"):
         assert key in out
+    assert "noise_pct" not in out
+    assert out["noise_log_sd_pct"] == pytest.approx(100 * out["noise_log_sd"], abs=0.01)
     assert set(out["design"]) >= {"blocks", "seed", "attempt", "orders"}
     assert len(out["runs"]) == 18 and set(out["runs"][0]) == {"block", "position", "condition", "value"}
     assert set(out["permutation_p"]) == {"loss", "recovery"}

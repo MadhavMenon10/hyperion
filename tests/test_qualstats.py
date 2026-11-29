@@ -23,13 +23,13 @@ def simulate_blocks(rng, n_blocks, loss_log, recovery, sigma=SIGMA):
     return [{"clean": CLEAN * noise(), "faulted": faulted * noise(), "fixed": fixed * noise()} for _ in range(n_blocks)]
 
 
-def rate(predicate, loss_log, recovery, seed, n_blocks=6):
+def rate(predicate, loss_log, recovery, seed, n_blocks=6, sims=SIMS):
     rng = random.Random(seed)
     hits = 0
-    for _ in range(SIMS):
+    for _ in range(sims):
         blocks = simulate_blocks(rng, n_blocks, loss_log, recovery)
         hits += bool(predicate(blocks))
-    return hits / SIMS
+    return hits / sims
 
 
 def test_critical_values_match_published_tables():
@@ -48,6 +48,19 @@ def test_critical_values_match_published_tables():
 def test_signal_rule_false_positive_rate_without_a_fault():
     fp = rate(lambda b: analyze(b, "minimize", 3.0)["signal_ok"], loss_log=0.0, recovery=0.9, seed=11)
     assert fp <= 0.05
+
+
+def test_signal_rule_operating_characteristics_are_pinned():
+    # The threshold uses the estimated noise, so the rule is a screening rule, not a 95% statement.
+    # Pass rate by true loss as a multiple of the noise SD, 6 blocks, equal noise in all runs.
+    # 20,000-trial values: 2x 5%, 3x 23%, 4x 53%, 6x 94%, 10x 100%. Here 1,000 seeded trials and wider ranges.
+    # A change that makes the rule stricter or looser moves these and fails this test.
+    def pass_rate(multiple, seed):
+        return rate(lambda b: analyze(b, "minimize", 3.0)["signal_ok"], multiple * SIGMA, 0.9, seed, sims=1000)
+
+    assert pass_rate(2, 201) <= 0.08
+    assert 0.18 <= pass_rate(3, 202) <= 0.29
+    assert pass_rate(6, 203) >= 0.90
 
 
 def test_signal_rule_detects_a_large_fault():

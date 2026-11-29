@@ -98,7 +98,6 @@ def qualify(
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "clean_mean": round(base, 2),
         "clean_run_means": [round(m, 2) for m in clean_values],
-        "noise_pct": round(stats["noise_log_sd"] * 100, 2),
         "faulted_mean": round(faulted, 2),
         "fixed_mean": _round(fixed, 2),
         "loss_pct": round(loss, 2),
@@ -106,10 +105,11 @@ def qualify(
         "reference_fix_problems": problems,
         "qualified": bool(stats["signal_ok"] and stats["fix_ok"]) if expects_loss else None,
         "rule": (
-            f"signal: the one-sided 95% lower bound of the mean within-block log loss is at least {MIN_SIGNAL_TO_NOISE} x "
-            f"max(sample SD of the clean runs' log values, log(1 + {scenario.task.noise_floor_pct}%)); "
+            f"screening rule: the one-sided 95% lower bound of the mean log loss is at least {MIN_SIGNAL_TO_NOISE} x the estimated noise "
+            f"(the larger of the sample SD of the clean runs' log values and log(1 + {scenario.task.noise_floor_pct}%)); "
+            f"see docs/decisions.md entry 7 for its operating characteristics. "
             f"recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - {MIN_RECOVERY} x (faulted - clean) "
-            f"is above zero; both must pass"
+            f"is above zero. Both must pass"
         ),
         "design": {
             "blocks": runs,
@@ -125,6 +125,7 @@ def qualify(
         "fix_ok": stats["fix_ok"],
         "signal_threshold_log": round(stats["signal_threshold"], 4),
         "noise_log_sd": round(stats["noise_log_sd"], 4),
+        "noise_log_sd_pct": round(stats["noise_log_sd"] * 100, 2),
         "noise_sd_ci": [round(x, 4) for x in stats["noise_sd_ci"]],
         "loss_log_mean": round(stats["loss_log_mean"], 4),
         "loss_lcb": round(stats["loss_lcb"], 4),

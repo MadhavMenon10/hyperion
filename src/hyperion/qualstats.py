@@ -151,6 +151,10 @@ def analyze(
     """Qualification statistics from per-block run values: {"clean": x, "faulted": x, "fixed": x}.
 
     Without "fixed" values the recovery fields are None and fix_ok is False.
+
+    signal_ok is a screening rule, not a 95% confidence statement about loss against noise: its threshold uses
+    the estimated noise, so its pass rate depends on the true loss as a multiple of the noise (see the operating
+    characteristics in docs/decisions.md entry 7). The recovery test is an ordinary one-sided t-test.
     """
     n = len(blocks)
     if n < 2:
