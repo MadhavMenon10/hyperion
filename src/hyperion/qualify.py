@@ -2,12 +2,12 @@ from collections.abc import Callable
 from statistics import fmean
 from typing import Any
 
-from hyperion import qualstats
+from hyperion import latency_hist, qualstats
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
 from hyperion.gate import check_value
 from hyperion.guard import harm_pct
-from hyperion.models import Change, KnobSpec, metric_value
+from hyperion.models import Change, Goal, KnobSpec, WindowMetrics, metric_value
 from hyperion.scenario import Scenario
 from hyperion.state import EpisodeState
 
@@ -17,15 +17,33 @@ MIN_BLOCKS = 6
 MAX_BLOCKS = qualstats.MAX_DF + 1
 DROPPED_WINDOWS = 1
 DEFAULT_WINDOWS = 24
+DEFAULT_SKIP_WINDOWS = 20
+STUCK_AFTER_EXTRA_WINDOWS = 50
 
 
-def _run_mean(backend: Backend, scenario: Scenario, windows: int) -> float:
-    goal = scenario.task.goal
-    measured = [metric_value(backend.measure_window(), goal.tenant, goal.metric) for _ in range(windows + DROPPED_WINDOWS)]
-    vals = [v for v in measured[DROPPED_WINDOWS:] if v is not None]
-    if not vals:
-        raise ValueError(f"no {goal.tenant}.{goal.metric} values in {windows} windows")
-    return fmean(vals)
+def _measure_run(backend: Backend, windows: int, skip_windows: int) -> list[WindowMetrics]:
+    for _ in range(skip_windows + STUCK_AFTER_EXTRA_WINDOWS):
+        if backend.measure_window().window > skip_windows:
+            break
+    else:
+        raise ValueError(f"the backend's windows never passed window {skip_windows}")
+    return [backend.measure_window() for _ in range(windows)]
+
+
+def _run_values(runs: list[list[WindowMetrics]], goal: Goal) -> tuple[list[float], str]:
+    quantile = latency_hist.QUANTILES.get(goal.metric)
+    every = [w for run in runs for w in run]
+    use_hist = quantile is not None and all(w.latency_hist is not None and latency_hist.total(w.latency_hist) > 0 for w in every)
+    values: list[float] = []
+    for run in runs:
+        if use_hist and quantile is not None:
+            found = latency_hist.percentile(latency_hist.merge(w.latency_hist for w in run if w.latency_hist is not None), quantile)
+        else:
+            found = fmean(v for v in (metric_value(w, goal.tenant, goal.metric) for w in run) if v is not None) if any(metric_value(w, goal.tenant, goal.metric) is not None for w in run) else None
+        if found is None:
+            raise ValueError(f"no {goal.tenant}.{goal.metric} values in a run's {len(run)} measured windows")
+        values.append(found)
+    return values, "request_percentile" if use_hist else "window_mean"
 
 
 def _round(x: float | None, digits: int) -> float | None:
@@ -42,11 +60,14 @@ def qualify(
     settle: Callable[[], None] = lambda: None,
     attempt: int = 1,
     seed: int | None = None,
+    skip_windows: int = DEFAULT_SKIP_WINDOWS,
 ) -> dict[str, Any]:
     if runs < MIN_BLOCKS:
         raise ValueError(f"--runs counts blocks and must be at least {MIN_BLOCKS}, got {runs}: fewer blocks cannot give a trustworthy noise estimate")
     if runs > MAX_BLOCKS:
         raise ValueError(f"--runs must be at most {MAX_BLOCKS} blocks, got {runs}")
+    if skip_windows < 0:
+        raise ValueError(f"--skip-windows must be 0 or more, got {skip_windows}")
     goal = scenario.task.goal
     state = EpisodeState(scenario.task)
     fix = [Change(**f) for f in scenario.reference_fix]
@@ -64,26 +85,33 @@ def qualify(
     used_seed = qualstats.default_seed(scenario.task.scenario_id, attempt) if seed is None else seed
     orders = qualstats.block_orders(conditions, runs, used_seed)
 
-    def one_run(condition: str) -> float:
+    def one_run(condition: str) -> list[WindowMetrics]:
         if condition == "clean":
-            backend, source = backend_for(clean), clean
+            backend = backend_for(clean)
         else:
-            backend, source = backend_for(scenario), scenario
+            backend = backend_for(scenario)
         if condition == "fixed":
             for c in fix:
                 backend.write_knob(knobs[c.knob], c.target, c.value)
         settle()
-        return _run_mean(backend, source, windows)
+        return _measure_run(backend, windows, skip_windows)
 
-    log: list[dict[str, Any]] = []
-    blocks: list[dict[str, float]] = []
+    records: list[dict[str, Any]] = []
     for b, order in enumerate(orders, start=1):
-        block: dict[str, float] = {}
         for position, condition in enumerate(order, start=1):
-            value = one_run(condition)
-            block[condition] = value
-            log.append({"block": b, "position": position, "condition": condition, "value": round(value, 2)})
-        blocks.append(block)
+            records.append({"block": b, "position": position, "condition": condition, "windows": one_run(condition)})
+    values, statistic = _run_values([r["windows"] for r in records], goal)
+    blocks: list[dict[str, float]] = [{} for _ in orders]
+    log: list[dict[str, Any]] = []
+    for r, value in zip(records, values, strict=True):
+        blocks[r["block"] - 1][r["condition"]] = value
+        log.append({
+            "block": r["block"],
+            "position": r["position"],
+            "condition": r["condition"],
+            "value": round(value, 2),
+            "windows": [w.model_dump(exclude_none=True) for w in r["windows"]],
+        })
 
     stats = qualstats.analyze(blocks, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
     clean_values = [b["clean"] for b in blocks]
@@ -112,6 +140,7 @@ def qualify(
             f"recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - {MIN_RECOVERY} x (faulted - clean) "
             f"is above zero. Both must pass"
         ),
+        "statistic": statistic,
         "design": {
             "blocks": runs,
             "seed": used_seed,
@@ -119,7 +148,9 @@ def qualify(
             "conditions": conditions,
             "orders": [list(o) for o in orders],
             "windows": windows,
+            "skip_windows": skip_windows,
             "dropped_windows": DROPPED_WINDOWS,
+            "measured_window_numbers": [skip_windows + DROPPED_WINDOWS + 1, skip_windows + DROPPED_WINDOWS + windows],
         },
         "runs": log,
         "signal_ok": stats["signal_ok"],
@@ -135,6 +166,7 @@ def qualify(
         "recovery_fieller_ci": None if interval is None else [round(x, 3) for x in interval],
         "permutation_p": {"loss": _round(perm["loss"], 4), "recovery": _round(perm["recovery"], 4)},
         "carryover": {
-            k: {"n": v["n"], "mean": _round(v["mean"], 2)} for k, v in qualstats.carryover(log).items()
+            k: {"n": v["n"], "mean": _round(v["mean"], 2)}
+            for k, v in qualstats.carryover([{"condition": r["condition"], "value": r["value"]} for r in log]).items()
         },
     }

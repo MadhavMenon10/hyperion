@@ -8,6 +8,9 @@ Non-finite latencies (NaN, infinity) are rejected with a ValueError. A latency t
 bug, and counting it in any bucket would move a percentile, in the old arm toward a false improvement. The load
 generator never sees one (a duration is finite); if it did, tools/loadgen counts it as an error and leaves it out.
 LatencyHist refuses data it cannot read: unknown parameters, bucket indices outside the range, negative counts.
+
+QUANTILES maps the latency percentile goal metrics to their quantile. For these goals the arm or run statistic is the
+percentile over all requests in the kept windows (decision 10); every other goal uses the mean of the kept windows.
 """
 
 import math
@@ -21,6 +24,7 @@ from hyperion.models import (
     LatencyHist,
 )
 
+QUANTILES = {"p50_us": 0.5, "p99_us": 0.99, "p999_us": 0.999}
 BASE_US = HIST_BASE_US
 GROWTH = HIST_GROWTH
 MAX_US = HIST_MAX_US
