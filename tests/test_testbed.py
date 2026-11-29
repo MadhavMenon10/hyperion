@@ -443,3 +443,25 @@ def test_push_results_refuses_a_wrong_checksum(tmp_path):
 def test_results_record_the_code_that_produced_them():
     text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
     assert 'rev-parse HEAD' in text and "code-version.json" in text and "dirty" in text
+
+
+def test_reset_sets_guest_clocks_and_logs_how_far_behind_they_were():
+    reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
+    common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
+    assert 'sync_guest_clock "$vm"' in reset
+    assert reset.index("wait_for_guest") < reset.index("sync_guest_clock")
+    assert 'virsh domtime "$vm" --now' in common and "clock-offsets.txt" in common
+    line = next(x for x in common.splitlines() if 'guest="$(virsh domtime' in x)
+    assert line.rstrip().endswith('|| true)"')
+
+
+def test_d1_cap_binds_without_overloading_t1_at_the_standard_load():
+    text = (ROOT / "scripts" / "injectors" / "d1.sh").read_text()
+    quota, period = text.split('echo "')[1].split('"')[0].split()
+    assert 0.44 < int(quota) / int(period) < 0.6
+
+
+def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():
+    text = (ROOT / "scripts" / "testbed" / "measure_overhead.sh").read_text()
+    args = text.split("fio_args=(")[1].split(")")[0]
+    assert "--fsync=1" in args and "--direct=1" in args and "page cache" not in text

@@ -24,6 +24,7 @@ for vm in "${VMS[@]}"; do
 done
 for vm in "${VMS[@]}"; do
     wait_for_guest "$vm"
+    sync_guest_clock "$vm"
     ensure_dhcp_reservation "$vm"
     renew_dhcp "$vm"
 done
