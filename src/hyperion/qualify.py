@@ -16,6 +16,7 @@ MIN_RECOVERY = 0.75
 MIN_BLOCKS = 6
 MAX_BLOCKS = qualstats.MAX_DF + 1
 DROPPED_WINDOWS = 1
+DEFAULT_WINDOWS = 24
 
 
 def _run_mean(backend: Backend, scenario: Scenario, windows: int) -> float:
@@ -37,7 +38,7 @@ def qualify(
     catalog: Catalog,
     backend_for: Callable[[Scenario], Backend],
     runs: int = MIN_BLOCKS,
-    windows: int = 12,
+    windows: int = DEFAULT_WINDOWS,
     settle: Callable[[], None] = lambda: None,
     attempt: int = 1,
     seed: int | None = None,

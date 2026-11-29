@@ -120,3 +120,14 @@ def test_the_output_is_json_serialisable():
 
     out, _ = run_qualify(make_factory(1000, 2000, 1100, sigma=0.03, seed=7), runs=6)
     json.dumps(out)
+
+
+def test_default_windows_are_24_for_qualify_and_noise():
+    import inspect
+
+    from hyperion.cli import _parser
+
+    args = _parser().parse_args(["qualify", "--scenario", "a.yaml", "--clean", "b.yaml"])
+    assert args.windows == 24 and args.runs == 6
+    assert _parser().parse_args(["noise", "--scenario", "a.yaml"]).windows == 24
+    assert inspect.signature(qualify).parameters["windows"].default == 24
