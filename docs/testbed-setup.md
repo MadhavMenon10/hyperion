@@ -252,17 +252,19 @@ Both commands below average 24 windows per run by default, as Madhav's session 3
 Then qualify D2 with 6 runs:
 
 ```bash
-.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 | tee /var/lib/hyperion/qualify-d2.json
+.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 | tee /var/lib/hyperion/qualify-d2-a1.json
 ```
 
 Under the new qualification rule, which needs PR #9, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused.
+
+Name each output file `qualify-<scenario>-a<attempt>.json` with the same number as `--attempt`, so a second attempt never overwrites the first. `collect_results.sh` picks up every `qualify-*.json`.
 
 Compare the printed `loss_pct`, `recovery` and `noise_log_sd_pct` with Madhav's reference: loss 106%, recovery 0.915 (same meaning as before), and noise about 6.8% under the new estimator (the sample SD of log values, recomputed from session 3's 4 clean runs, which were run in the old sequential order, so treat it as a rough guide). If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
 
 For a long run you will not watch, use `unattended.sh`. It runs the command in the background and shuts the instance down when it ends, or after the hours you give, so a forgotten run cannot cost much. Output goes to its own log, so redirect inside a shell:
 
 ```bash
-scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 > /var/lib/hyperion/qualify-d2.json'
+scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 > /var/lib/hyperion/qualify-d2-a1.json'
 ```
 
 Run time for the 18-run qualify at 24 windows (25 measured per run, one is dropped): measuring is 18 x 25 x 5 s = 37.5 minutes. Each run also sleeps the testbed's `warmup_s` twice (30 s each, once after the reset and once in `settle`), which is 18 minutes. Add 18 resets. At the 2 to 3 minute reset target, the total is about 1.5 to 1.8 hours. If a reset still takes 13 minutes, as the first one did, it is about 4.8 hours. Six hours covers both. Change it once Session 4 has measured the reset time. After it shuts down, start the instance again (section 11) to collect results.
@@ -340,7 +342,7 @@ Last, check nothing is still billing: `aws ec2 describe-instances` and `describe
 - [ ] `validate_cgroups.sh`, all cases PASS
 - [ ] `check-backend`
 - [ ] 6 noise runs on N1
-- [ ] `qualify` D2 with `--runs 6`, compared with loss 106%, recovery 0.915, noise about 6.8% (rough guide)
+- [ ] `qualify` D2 with `--runs 6 --attempt 1`, compared with loss 106%, recovery 0.915, noise about 6.8% (rough guide)
 - [ ] `collect_results.sh`, copy out, rule revoked, `push_results.sh`
 - [ ] Instance stopped, state `stopped`, rules print `[]`
 
