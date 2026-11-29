@@ -70,15 +70,17 @@ def _parser() -> argparse.ArgumentParser:
     qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
     qual.add_argument("--scenario", type=Path, required=True)
     qual.add_argument("--clean", type=Path, required=True, help="the healthy scenario used for the noise floor")
-    qual.add_argument("--runs", type=int, default=3)
-    qual.add_argument("--windows", type=int, default=12)
+    qual.add_argument("--runs", type=int, default=6, help="number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
+    qual.add_argument("--attempt", type=int, default=1, help="attempt number for this scenario on this testbed; it sets the default seed and is recorded")
+    qual.add_argument("--seed", type=int, help="seed for the block orders; default is derived from the scenario id and --attempt")
+    qual.add_argument("--windows", type=int, default=24, help="windows averaged per run, after one extra window is measured and dropped (24 matches the session 3 references)")
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
     noi.add_argument("--runs", type=int, default=10)
-    noi.add_argument("--windows", type=int, default=12)
+    noi.add_argument("--windows", type=int, default=24, help="windows averaged per run (24 matches the session 3 references)")
     noi.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     noi.add_argument("--testbed", type=Path)
     noi.add_argument("--out", type=Path)
@@ -215,7 +217,10 @@ def cmd_qualify(args) -> int:
             raise SystemExit("--backend kvm needs --testbed")
         testbed = load_testbed(args.testbed)
         settle = lambda: time.sleep(testbed.warmup_s)
-    outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle)
+    try:
+        outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle, args.attempt, args.seed)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(json.dumps(outcome, indent=1))
     return 0 if outcome["qualified"] is not False else 1
 

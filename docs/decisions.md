@@ -67,10 +67,12 @@ Decided by / date: Najam, 2026-11-28
 Question: raise the rule to 75% recovery and at least 6 runs per noise estimate?
 Why it matters: the code requires only 50% recovery, where the plan says "most". A noise estimate from few runs is unreliable.
 Options: (a) 75% and 6 runs; (b) another threshold.
-Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor.
+Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor. The old code ran all clean runs, then all faulted runs, then all fixed runs, so slow drift was confounded with the effect.
+Operating characteristics: the signal test is a screening rule, not a 95% confidence statement about loss against noise, because its threshold uses the estimated noise. Pass rate by true loss as a multiple of the noise SD (6 blocks, equal noise in faulted and clean runs, 20,000 simulated scenarios per row): 2x 5%, 3x 23%, 4x 53%, 6x 94%, 10x 100%. Qualification filters scenarios before any tuner runs and applies to all tuners alike, so it cannot bias tuner comparisons; the valid inference lives in the analysis (T5, T6). The benchmark covers faults large enough to detect. The recovery test is an ordinary one-sided t-test.
 Recommendation: (a). It costs no current scenario.
-Decision: (a) 75% recovery, at least 6 runs per noise estimate.
-Decided by / date: Najam, 2026-11-28
+Decision: Amended. Qualification uses 6 blocks; each block runs one clean, one faulted and one fixed run, and the 6 possible orders of the three are each used once, assigned to blocks by a recorded seed. Every run gets the same reset, settle and first-window drop. Noise = sample SD of the clean runs' log values (5 df). Signal: the one-sided 95% lower bound of the mean within-block log loss must be at least 3 x max(noise, the scenario's noise floor). Recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - 0.75 x (faulted - clean), in direction-signed raw values, is above zero. Both must pass. A sign-flip permutation test and a carryover check are reported, not used to decide. One attempt per scenario per testbed; re-runs only after a documented fix, with all attempts reported. D1 and D2 must be re-qualified under this rule.
+Every run, of every type, gets the same reset, settle and first-window drop. That costs about 7.5 extra minutes per scenario at the default 30 s warmup (12 more settles, 6 minutes, and 18 dropped windows, 1.5 minutes), on purpose: the three conditions must be measured the same way.
+Decided by / date: Najam, 2026-11-28 (amended); wording corrected 2026-11-28
 
 ## 8. Criterion 2, goal types absent from the scored set
 
@@ -111,3 +113,13 @@ Facts: session 4 measured t1 at about 0.44 CPU at 2,500 requests/s (`cpu_pct` 19
 Recommendation: (c). Check the first run for a rising p99 across windows and for loadgen `dropped` counts; if either appears, raise the cap.
 Decision: (c) 0.5 CPU (`50000 100000`). D1 is re-qualified under the new rule.
 Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29
+
+## 13. Code comments
+
+Question: do code comments and docstrings belong in the repository?
+Why it matters: the team's style is no comments or docstrings, and the statistics modules define numbers that a reviewer needs to be able to check.
+Options: (a) none anywhere; (b) none, with an exception for the statistics modules; (c) allow them freely.
+Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a number means, which tests and thresholds were used, and where hardcoded tables came from. The rest of the code carries none.
+Recommendation: (b).
+Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
+Decided by / date: Najam, 2026-11-29

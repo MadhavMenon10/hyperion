@@ -143,7 +143,7 @@ def test_every_scenario_has_an_injector_or_a_reason():
 
 
 def test_qualify_scripted_d2():
-    out = qualify(load_scenario(D2), load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=6)
+    out = qualify(load_scenario(D2), load_scenario(N1), load_catalog(), scripted_backend, runs=6, windows=6)
     assert out["qualified"] is True
     assert out["loss_pct"] > 100 and out["recovery"] == pytest.approx(1.0, abs=0.05)
 
@@ -152,7 +152,7 @@ def test_qualify_rejects_placeholder_fix():
     d3 = load_scenario(ROOT / "scenarios" / "d3.yaml")
     d3.system = load_scenario(D2).system
     d3.reference_fix = [{"knob": "vcpu_pin", "target": "t2", "value": "non-sibling CPU from the recorded map"}]
-    out = qualify(d3, load_scenario(N1), load_catalog(), scripted_backend, runs=2, windows=4)
+    out = qualify(d3, load_scenario(N1), load_catalog(), scripted_backend, runs=6, windows=4)
     assert out["reference_fix_problems"] and out["qualified"] is False
 
 
