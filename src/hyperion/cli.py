@@ -13,7 +13,7 @@ from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
-from hyperion.checks import check_backend
+from hyperion.checks import check_backend, restart_test
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig
@@ -96,6 +96,7 @@ def _parser() -> argparse.ArgumentParser:
     chk.add_argument("--testbed", type=Path, required=True)
     chk.add_argument("--probe-vm", default="t1")
     chk.add_argument("--out", type=Path, help="write the full JSON report here")
+    chk.add_argument("--restart-test", action="append", default=[], metavar="KNOB=VALUE", help="also write a restart-only knob on --probe-vm, restart the service, verify it, then restore it")
 
     ana = sub.add_parser("analyze", help="evaluate the four success criteria from benchmark results")
     ana.add_argument("--results", type=Path, nargs="+", required=True, help="results.jsonl files written by bench")
@@ -241,15 +242,28 @@ def cmd_capture_stock(args) -> int:
 
 def cmd_check_backend(args) -> int:
     testbed = load_testbed(args.testbed)
-    report = check_backend(KvmBackend(testbed, metrics=NullMetrics()), load_catalog(), sorted(testbed.domains), args.probe_vm)
+    backend = KvmBackend(testbed, metrics=NullMetrics())
+    catalog = load_catalog()
+    tests = []
+    for item in args.restart_test:
+        knob, _, value = item.partition("=")
+        if not value.isdigit():
+            print(f"--restart-test needs KNOB=INTEGER, got {item!r}", file=sys.stderr)
+            return 2
+        tests.append((knob, int(value)))
+    report = check_backend(backend, catalog, sorted(testbed.domains), args.probe_vm)
+    report["restart_tests"] = [restart_test(backend, catalog, args.probe_vm, k, v) for k, v in tests]
+    for row in report["restart_tests"]:
+        key = f"restart_test {row['status']}"
+        report["summary"][key] = report["summary"].get(key, 0) + 1
     if args.out:
         args.out.write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     print(json.dumps(report["summary"], indent=1))
-    for row in report["knobs"] + report["probes"]:
+    for row in report["knobs"] + report["probes"] + report["restart_tests"]:
         if row["status"] not in ("ok", "read_ok_not_written"):
             name = row.get("knob") or row.get("probe")
             print(f"{row['status']:<12} {name}@{row['target']}: {row.get('detail', '')}")
-    bad = [r for r in report["knobs"] + report["probes"] if r["status"] in ("read_error", "write_error", "mismatch", "error")]
+    bad = [r for r in report["knobs"] + report["probes"] + report["restart_tests"] if r["status"] in ("read_error", "write_error", "mismatch", "error", "failed")]
     return 1 if bad else 0
 
 

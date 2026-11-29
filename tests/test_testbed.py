@@ -255,11 +255,11 @@ def test_snapshot_evidence_replays(tmp_path):
     assert "run_probe" not in out.read_text()
 
 
-def test_results_script_never_targets_main():
-    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+def test_results_push_never_targets_main():
+    text = (ROOT / "scripts" / "push_results.sh").read_text()
     assert 'git push -q origin "results/$name"' in text
-    assert "origin main" not in text and "push origin main" not in text
-    assert "PRIVATE KEY" in text
+    assert "origin main" not in text.replace("git fetch -q origin main", "").replace("origin/main", "")
+    assert "PRIVATE KEY" in (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
 
 
 def test_memory_ceiling_blocks_oversized_balloon(catalog, task):
@@ -280,3 +280,166 @@ def test_scenarios_carry_memory_ceilings_and_new_layout_fixes():
         sc = load_scenario(path)
         assert {t: s.max_memory_mib for t, s in sc.task.tenants.items()} == {"t1": 4096, "t2": 2048, "t3": 2048}
     assert load_scenario(ROOT / "scenarios" / "d2.yaml").reference_fix == [{"knob": "vcpu_pin", "target": "t2", "value": "2"}]
+
+
+class RestartFake:
+    def __init__(self, threads=4, broken=False):
+        self.conf = threads
+        self.running = threads
+        self.broken = broken
+        self.restarts = 0
+
+    def read_knob(self, spec, target):
+        return self.conf
+
+    def write_knob(self, spec, target, value):
+        self.conf = value
+
+    def restart(self, target, kind):
+        self.restarts += 1
+        if not self.broken:
+            self.running = self.conf
+
+    def run_probe(self, probe, target):
+        return {"memcached": {"threads": str(self.running)}}
+
+
+def test_restart_test_changes_verifies_and_restores():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    fake = RestartFake()
+    row = restart_test(fake, load_catalog(), "t1", "memcached_threads", 2, sleep=lambda s: None)
+    assert row["status"] == "ok"
+    assert row["changed"]["service_threads"] == 2 and row["restored"]["service_threads"] == 4
+    assert fake.conf == 4 and fake.restarts == 2
+
+
+def test_restart_test_catches_a_service_that_ignores_the_new_value():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    row = restart_test(RestartFake(broken=True), load_catalog(), "t1", "memcached_threads", 2, sleep=lambda s: None)
+    assert row["status"] == "failed" and "runs 4 threads, expected 2" in row["detail"]
+
+
+def test_restart_test_keeps_the_probe_error_and_says_to_reset():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    class Silent(RestartFake):
+        def run_probe(self, probe, target):
+            raise RuntimeError("guest agent timed out")
+
+    row = restart_test(Silent(), load_catalog(), "t1", "memcached_threads", 2, tries=2, sleep=lambda s: None)
+    assert row["status"] == "failed"
+    assert "guest agent timed out" in row["detail"] and "run scripts/testbed/reset.sh" in row["detail"]
+
+
+def test_restart_test_refuses_live_knobs_and_out_of_range_values():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    assert restart_test(RestartFake(), load_catalog(), "t1", "net_busy_poll", 50)["status"] == "error"
+    assert restart_test(RestartFake(), load_catalog(), "t1", "memcached_threads", 99)["status"] == "error"
+
+
+def test_results_leave_the_host_without_git_credentials():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    for word in ("git push", "git commit", "git fetch", "git clone", "ssh", "GIT_SSH"):
+        assert word not in text
+    assert "tar -C" in text
+    push = (ROOT / "scripts" / "push_results.sh").read_text()
+    assert "sha256" in push and "gitleaks dir" in push and "outside" in push
+
+
+def _push_env(tmp_path, gitleaks_exit):
+    import os
+
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "gitleaks").write_text(f"#!/bin/sh\nexit {gitleaks_exit}\n")
+    (stub / "gitleaks").chmod(0o755)
+    env = dict(os.environ)
+    env.update({
+        "PATH": f"{stub}:{env['PATH']}",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+    })
+    return env
+
+
+def _push_setup(tmp_path):
+    import hashlib
+    import subprocess
+    import tarfile
+
+    origin = tmp_path / "origin.git"
+    work = tmp_path / "work"
+    env = _push_env(tmp_path, 0)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, env=env, capture_output=True)
+    (work / "docs").mkdir()
+    (work / "docs" / "a.txt").write_text("x\n")
+    subprocess.run(["git", "-C", str(work), "checkout", "-q", "-b", "main"], env=env, capture_output=True)
+    subprocess.run(["git", "-C", str(work), "add", "."], check=True, env=env)
+    subprocess.run(["git", "-C", str(work), "commit", "-q", "-m", "init"], check=True, env=env)
+    subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "main"], check=True, env=env, capture_output=True)
+    src = tmp_path / "pack" / "session9-test"
+    (src / "raw").mkdir(parents=True)
+    (src / "raw" / "x.txt").write_text("rate 2500\n")
+    (src / "code-version.json").write_text('{"commit": "abcdef0123456789", "dirty": false}\n')
+    tarball = tmp_path / "hyperion-results-session9-test.tar.gz"
+    with tarfile.open(tarball, "w:gz") as tf:
+        tf.add(src, arcname="session9-test")
+    return origin, work, tarball, hashlib.sha256(tarball.read_bytes()).hexdigest()
+
+
+def _git(work, *args):
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(work), *args], capture_output=True, text=True).stdout.strip()
+
+
+def test_push_results_pushes_only_the_results_branch(tmp_path):
+    import subprocess
+
+    origin, work, tarball, sha = _push_setup(tmp_path)
+    rel = "../../" + tarball.name
+    r = subprocess.run(["bash", str(ROOT / "scripts" / "push_results.sh"), rel, sha], cwd=work / "docs", env=_push_env(tmp_path, 0), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "results/session9-test" in _git(origin, "branch")
+    assert _git(origin, "log", "-1", "--format=%s", "main") == "init"
+    assert "(code abcdef0)" in _git(origin, "log", "-1", "--format=%s", "results/session9-test")
+    assert _git(work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert _git(work, "status", "--porcelain") == ""
+
+
+def test_push_results_cleans_up_after_a_failed_scan(tmp_path):
+    import subprocess
+
+    origin, work, tarball, sha = _push_setup(tmp_path)
+    script = str(ROOT / "scripts" / "push_results.sh")
+    r = subprocess.run(["bash", script, str(tarball), sha], cwd=work, env=_push_env(tmp_path, 1), capture_output=True, text=True)
+    assert r.returncode != 0 and "nothing left behind" in r.stderr
+    assert _git(work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert _git(work, "status", "--porcelain") == ""
+    assert "results/" not in _git(work, "branch") and "results/" not in _git(origin, "branch")
+    again = subprocess.run(["bash", script, str(tarball), sha], cwd=work, env=_push_env(tmp_path, 0), capture_output=True, text=True)
+    assert again.returncode == 0, again.stderr
+
+
+def test_push_results_refuses_a_wrong_checksum(tmp_path):
+    import subprocess
+
+    origin, work, tarball, _ = _push_setup(tmp_path)
+    r = subprocess.run(["bash", str(ROOT / "scripts" / "push_results.sh"), str(tarball), "0" * 64], cwd=work, env=_push_env(tmp_path, 0), capture_output=True, text=True)
+    assert r.returncode != 0 and "does not match" in r.stderr
+    assert "results/" not in _git(origin, "branch")
+
+
+def test_results_record_the_code_that_produced_them():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert 'rev-parse HEAD' in text and "code-version.json" in text and "dirty" in text

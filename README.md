@@ -211,8 +211,9 @@ What the testbed must provide:
 | `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV) |
 | `--record-backend`, `--backend replay` | Record every metrics window, probe and knob access of a real run to `backend.jsonl`, then replay it offline. Replay serves recorded windows in order and ignores the effect of changes, so it tests code paths only and never produces results |
 | `hyperion snapshot-evidence` | Resets, injects a scenario, then records metrics windows, every probe and every setting to a replayable file. Used to compare models' diagnoses offline on real evidence |
-| `scripts/testbed/collect_results.sh` | Copies a session's result files (no keys), checks them for anything credential-like, and pushes them to a `results/<session>` branch for review. Never pushes to `main` |
-| `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing |
+| `scripts/testbed/collect_results.sh` | Copies a session's result files, refuses anything over 10 MB or credential-like, and packs them into `/home/ubuntu/hyperion-results-<session>.tar.gz` with a SHA-256 file. It holds no Git credentials and pushes nothing |
+| `scripts/push_results.sh` | Run on a laptop. Checks the archive's SHA-256, refuses paths outside the session folder and links, extracts it onto a fresh `results/<session>` branch from `main`, scans it with gitleaks and pushes that branch. Never pushes to `main` |
+| `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing. `--restart-test memcached_threads=2` also writes a restart-only knob, restarts memcached, checks the config and the running thread count, then restores the old value the same way |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
@@ -227,6 +228,49 @@ Go load generator tests:
 ```bash
 cd tools/loadgen && go test ./...
 ```
+
+### Moving code and results without credentials
+
+The testbed never holds a GitHub credential. Code goes in as a `git bundle`, a single file holding the repository, and results come out as a checksummed archive. Both travel through CloudShell, using an EC2 Instance Connect key that the instance accepts for 60 seconds. These are the same steps as the Session 4 handout; it has the expected output for each.
+
+1. **On your laptop**, make the bundle, then upload `~/hyperion-main.bundle` with CloudShell's **Actions**, **Upload file**:
+
+```bash
+cd ~/hyperion && git checkout main && git pull --ff-only origin main && git bundle create ~/hyperion-main.bundle main && shasum -a 256 ~/hyperion-main.bundle
+```
+
+2. **In CloudShell** (with the `hyperion` role profile), allow SSH from CloudShell's own address and copy the bundle:
+
+```bash
+P="--profile hyperion"
+IID=$(aws ec2 describe-instances $P --filters Name=tag:Project,Values=hyperion Name=instance-state-name,Values=running --query 'Reservations[].Instances[].InstanceId' --output text)
+SG=$(aws ec2 describe-security-groups $P --filters Name=group-name,Values=hyperion-testbed --query 'SecurityGroups[].GroupId' --output text)
+IP=$(aws ec2 describe-instances $P --instance-ids "$IID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text); MYIP=$(curl -s https://checkip.amazonaws.com)
+aws ec2 authorize-security-group-ingress $P --group-id "$SG" --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$MYIP/32,Description=cloudshell-copy}]"
+rm -f ~/eic ~/eic.pub && ssh-keygen -t ed25519 -N "" -f ~/eic -q -C cloudshell-copy
+eic() { aws ec2-instance-connect send-ssh-public-key $P --instance-id "$IID" --instance-os-user ubuntu --ssh-public-key "file://$HOME/eic.pub" --query Success --output text; }
+eic && scp -i ~/eic -o StrictHostKeyChecking=accept-new ~/hyperion-main.bundle ubuntu@"$IP":/home/ubuntu/
+```
+
+3. **On the instance, as root**, update from the bundle. The last line removes the GitHub remote so nothing on the host points at GitHub:
+
+```bash
+cd /opt/hyperion && git bundle verify /home/ubuntu/hyperion-main.bundle
+git fetch -q /home/ubuntu/hyperion-main.bundle main:refs/remotes/bundle/main && git checkout -q -f -B main refs/remotes/bundle/main
+python3 -m uv sync --frozen --no-dev && git remote remove origin 2>/dev/null; true
+```
+
+On a new testbed, clone from the bundle instead: `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion`.
+
+4. **Results:** on the instance run `scripts/testbed/collect_results.sh <session-name>`. It writes `code-version.json` (the commit that ran and any locally changed files) next to the results, and packs everything into `/home/ubuntu/hyperion-results-<session-name>.tar.gz` plus a `.sha256` file. In CloudShell, run `eic && scp -i ~/eic ubuntu@"$IP":'/home/ubuntu/hyperion-results-*' ~/`, then download the archive with **Actions**, **Download file**. On your laptop:
+
+```bash
+scripts/push_results.sh ~/Downloads/hyperion-results-<session-name>.tar.gz <sha256 from the .sha256 file>
+```
+
+It pushes only `results/<session-name>`. If anything fails, it puts your checkout back where it was.
+
+5. **Cleanup:** the CloudShell rule goes away when the security group is deleted at teardown. Remove `~/eic*`, the bundle and the archives from CloudShell and your laptop.
 
 ### API key
 
@@ -269,6 +313,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | IPC is not collected every window | Running `perf` for every window adds host load. The agent can request it with the `perf_counters` probe |
 | Each VM is built from the cloud image directly, not cloned from a golden VM | Clones of one booted VM share machine IDs and get the same DHCP address. Building three takes a few minutes longer and avoids that |
 | Guests accept SSH keys only, no passwords | The key is generated on L1 and never leaves it |
+| No Git credentials on a testbed | The agent runs as root there, and saved images keep whatever was on disk. Code goes in as a `git bundle` and results come out as an archive, both copied through CloudShell with a one-minute EC2 Instance Connect key |
 | `uv` installed from a hash-pinned wheel; the cloud image checked against Ubuntu's SHA256SUMS over HTTPS | No `curl \| sh` installers. The image checksum is not GPG-verified yet |
 
 ### Cloud access

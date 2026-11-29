@@ -7,9 +7,13 @@ if [[ $# -ne 1 || ! "$1" =~ ^[a-z0-9-]{3,40}$ ]]; then
     exit 2
 fi
 name="$1"
-key=/root/.ssh/hyperion_deploy
 dest="$REPO_DIR/results/$name"
+commit="$(git -C "$REPO_DIR" rev-parse HEAD)"
+changed="$(git -C "$REPO_DIR" status --porcelain --untracked-files=no -- . ':!results' | awk '{print $NF}')"
 mkdir -p "$dest/episodes" "$dest/evidence" "$dest/raw"
+jq -n --arg commit "$commit" --arg changed "$changed" --arg host "$(hostname)" --arg packed "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{commit: $commit, dirty: ($changed != ""), changed_files: ($changed | split("\n") | map(select(. != ""))), host: $host, packed_utc: $packed}' \
+    > "$dest/code-version.json"
 for f in "$STATE_DIR"/qualify-*.json "$STATE_DIR"/check-backend.json "$STATE_DIR"/stock-captured.yaml "$STATE_DIR"/cpu_topology.txt "$STATE_DIR"/noise-*.json; do
     [[ -f "$f" ]] && cp "$f" "$dest/"
 done
@@ -38,13 +42,9 @@ if grep -rlE 'PRIVATE KEY|sk-ant-|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|ghp_[A-Za-z0
     exit 1
 fi
 count="$(find "$dest" -type f | wc -l)"
-size="$(du -sh "$dest" | cut -f1)"
-cd "$REPO_DIR"
-export GIT_SSH_COMMAND="ssh -i $key -o UserKnownHostsFile=/root/.ssh/known_hosts -o IdentitiesOnly=yes"
-git checkout -q -B "results/$name"
-git add "results/$name"
-git -c user.name="Madhav Anand Menon" -c user.email="136590874+MadhavMenon10@users.noreply.github.com" -c commit.gpgsign=false \
-    commit -q -m "Testbed results: $name"
-git push -q origin "results/$name"
-git checkout -q main
-log "pushed $count files ($size) to branch results/$name"
+out=/home/ubuntu/hyperion-results-$name.tar.gz
+tar -C "$REPO_DIR/results" -czf "$out" "$name"
+sha256sum "$out" | awk '{print $1}' > "$out.sha256"
+chown ubuntu:ubuntu "$out" "$out.sha256"
+rm -rf "$dest"
+log "packed $count files into $out (sha256 $(cat "$out.sha256")); copy it off the host and push it with scripts/push_results.sh"
