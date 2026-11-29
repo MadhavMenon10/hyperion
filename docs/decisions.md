@@ -94,7 +94,7 @@ Recommendation: none. This needs the course rules, and Madhav changes the settin
 Decision: (a) Keep the repo public.
 Decided by / date: Najam, 2026-11-28
 
-## 12. Code comments
+## 13. Code comments
 
 Question: do code comments and docstrings belong in the repository?
 Why it matters: the team's style is no comments or docstrings, and the statistics modules define numbers that a reviewer needs to be able to check.
