@@ -9,7 +9,7 @@ Cost while the instance runs is about $0.21 an hour for the m8i.xlarge, plus the
 Each block says where it runs.
 
 - Laptop: your own machine, in the repo checkout.
-- CloudShell (admin): AWS CloudShell, logged in to the console as your admin user. Used only for one-time account work.
+- CloudShell (admin): AWS CloudShell, logged in to the console as your admin IAM user (section 0). Used only for one-time account work.
 - CloudShell (hyperion): AWS CloudShell using the `hyperion` profile, which assumes the `HyperionOperator` role. Used for everything after section 2.
 - Instance: a root shell on the testbed.
 
@@ -20,12 +20,16 @@ Placeholders. Set each one yourself, and never paste real values into the repo, 
 | `$REGION` | The AWS region you chose |
 | `$ACCOUNT_ID` | Your account ID, read at run time with `aws sts get-caller-identity` |
 | `$ALERT_EMAIL` | Where budget alerts go |
-| `$BUDGET_USD` | Monthly budget amount, your decision |
+| `$BUDGET_USD` | Monthly budget amount, set to 30 where it is used |
 | `$VPC`, `$SUBNET`, `$SG` | Network IDs, looked up by the commands below |
 | `$AMI` | The Ubuntu 22.04 image ID, looked up in section 4 |
-| `$VOLUME_GIB` | Root disk size (see section 5) |
+| `$VOLUME_GIB` | Root disk size, set to 60 where it is used |
 | `$IID`, `$IP`, `$MYIP` | Instance ID, its public address, and CloudShell's own address |
 | `$SESSION` | A session name: lowercase letters, digits and dashes, 3 to 40 characters |
+
+## 0. Admin login
+
+Every "CloudShell (admin)" step uses an IAM user with MFA and the AdministratorAccess policy. Do not use the root user, except for tasks only root can do (such as turning on IAM access to billing). The root user cannot assume IAM roles, so it cannot create the `hyperion` profile in section 2 either.
 
 ## 1. Prechecks (CloudShell, admin)
 
@@ -45,9 +49,10 @@ aws service-quotas request-service-quota-increase --service-code ec2 --quota-cod
 
 The quota code is from memory. Check the name in the console's Service Quotas page if the output looks wrong.
 
-3. Budget alarm, before anything is launched. Pick `$BUDGET_USD` and `$ALERT_EMAIL`.
+3. Budget alarm, before anything is launched. The budget is $30 a month. Set `$ALERT_EMAIL` yourself.
 
 ```bash
+BUDGET_USD=30
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 cat > budget.json <<EOF
 {"BudgetName":"hyperion-monthly","BudgetLimit":{"Amount":"$BUDGET_USD","Unit":"USD"},"TimeUnit":"MONTHLY","BudgetType":"COST"}
@@ -121,17 +126,16 @@ AMI=$(aws ssm get-parameter $P --name /aws/service/canonical/ubuntu/server/22.04
 aws ec2 describe-images $P --image-ids "$AMI" --query 'Images[0].[OwnerId,ImageOwnerAlias,Name]' --output text
 ```
 
-If the `ebs-gp3` name does not exist, try the same path ending in `ebs-gp2`. The role can read a named parameter under that path but cannot list the path, so it cannot show you the choices.
-
-The role launches only images whose owner alias is `amazon`. The second command shows the alias. If it is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
+This is the image Madhav launched in sessions 1 to 3 with this role, so it worked there. The role launches only images whose owner alias is `amazon`, and the second command shows the alias. This check confirms it for your account and region. If the parameter is not found or the alias is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
 
 ## 5. Launch (CloudShell, hyperion)
 
 Run this only when you are ready to start paying. It creates one instance and one encrypted disk.
 
-The role cannot resize or attach volumes later (it has no volume-modify permission), so choose `$VOLUME_GIB` now. The repo does not record a size. Three 20 GiB thin VM disks, the base image and the results need room, and 60 is my estimate for the least that is comfortable. Ask Madhav what his instance used.
+The role cannot resize or attach volumes later (it has no volume-modify permission), so the size is fixed at launch. The root disk is 60 GiB.
 
 ```bash
+VOLUME_GIB=60
 aws ec2 run-instances $P \
   --image-id "$AMI" --instance-type m8i.xlarge --count 1 \
   --cpu-options "NestedVirtualization=enabled" \
@@ -175,7 +179,7 @@ Logging in is a separate access, so open the door again for it: run the README's
 eic && ssh -i ~/eic -o StrictHostKeyChecking=accept-new ubuntu@"$IP"
 ```
 
-An SSH session that is already open should survive the revoke, because security groups track established connections. This is from AWS documentation, not tested here. If your session drops, open the door again. When you leave the session, run the verify command above and check it prints `[]`.
+An SSH session that is already open should survive the revoke, because security groups track established connections. This is from AWS documentation, not tested here. If your session drops, open the door again. If the CloudShell tab closes within the 20 seconds, the background revoke never runs and the rule stays open. So always run the verify command after you log out, and check it prints `[]`.
 
 The instance uses a public address that changes every time it is stopped and started. Look up `$IP` again after each start, and wait for the instance to be running first.
 
@@ -190,7 +194,7 @@ tail -f /var/lib/hyperion-step.log
 
 ## 7. Check the kernel (Instance)
 
-Madhav's sessions ran kernel 6.8 (the session 2 record shows `6.8.0-1070-aws`). Confirm yours matches before building:
+Madhav's sessions 1 to 3 ran this image on kernel `6.8.0-1070-aws`. This check confirms yours matches before you build:
 
 ```bash
 uname -r
@@ -247,6 +251,8 @@ Then qualify D2 with 6 runs:
 ```bash
 .venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 | tee /var/lib/hyperion/qualify-d2.json
 ```
+
+Under the new qualification rule, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused. This needs the code from the qualification rule change (T4).
 
 Compare the printed `loss_pct`, `recovery` and `noise_pct` with Madhav's reference: loss 106%, recovery 0.915, noise 5.95%. If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
 
@@ -331,4 +337,4 @@ Things the role cannot do, which affect this runbook:
 - It cannot allocate an Elastic IP, so the public address changes on every start.
 - It cannot create a key pair or pass an instance profile, which is intended.
 
-Two things this check could not confirm without AWS access. Whether Canonical's current Ubuntu 22.04 image has the owner alias `amazon` (section 4 checks it at run time). Whether launching with an encrypted root volume needs any KMS permission the role lacks. The role has none, and the account's default EBS key normally does not need one. Madhav's sessions 1 to 3 launched with this role and an encrypted disk, per the project log.
+Madhav launched with this role, an encrypted gp3 root volume and the Canonical 22.04 image from the SSM path in section 4 in sessions 1 to 3, so the image alias and the encrypted disk worked there with no extra KMS permission. Sections 4 and 5 check the same things in your account. The CloudShell profile setting in section 2 is the one step not confirmed by his sessions.
