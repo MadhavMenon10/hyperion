@@ -23,6 +23,11 @@ done
 for f in "$STATE_DIR"/evidence/*.jsonl; do
     [[ -f "$f" ]] && cp "$f" "$dest/evidence/"
 done
+mkdir -p "$dest/calibration"
+for f in "$STATE_DIR"/calibration/*.jsonl "$STATE_DIR"/calibration/*.json; do
+    [[ -f "$f" ]] && cp "$f" "$dest/calibration/"
+done
+[[ -f "$STATE_DIR/metrics.jsonl" ]] && cp "$STATE_DIR/metrics.jsonl" "$dest/raw/metrics.jsonl"
 for run in "$STATE_DIR"/runs/*/; do
     [[ -d "$run" ]] || continue
     out="$dest/episodes/$(basename "$run")"

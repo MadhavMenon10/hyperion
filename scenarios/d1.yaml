@@ -26,4 +26,4 @@ reference_fix:
   value: 100
 injector: scripts/injectors/d1.sh
 split: unassigned
-notes: 'Injected: cgroup cpu.max cap on t1.'
+notes: 'Injected: cgroup cpu.max cap on t1 at 0.5 CPU, about 88% of its ~0.44 CPU use at 2,500 requests/s (session 4), so it queues heavily without overloading. See docs/decisions.md entry 12.'
