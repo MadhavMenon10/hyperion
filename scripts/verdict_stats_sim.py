@@ -409,6 +409,49 @@ def request_check(seed):
           ["quantity", "model", "recorded"], rows)
 
 
+def fixsize_table(seed, reps=40, tests=60):
+    """Rank rule m = 39 calibrated per state, request-level p99, 12 windows (runner design). Latency reductions of 40 and 50%,
+    the size of fixes on qualified faults (losses of 100% or more, recovery of at least 75%)."""
+    rng = np.random.default_rng(seed + 321)
+    hit, total = {}, {}
+    for _ in range(reps):
+        for name, st in STATES.items():
+            cal, _, _ = experiment_stats(rng, st, 39)
+            thr = {k: cal[k].max() for k in ("req-p99", "median-p99")}
+            for amt in (0.0, 40.0, 50.0):
+                res, _, _ = experiment_stats(rng, st, tests, "uniform", amt)
+                for k, limit in thr.items():
+                    key = (k, name, amt)
+                    hit[key] = hit.get(key, 0) + int(np.sum(res[k] > limit))
+                    total[key] = total.get(key, 0) + tests
+    rows = []
+    for k in ("req-p99", "median-p99"):
+        for name in STATES:
+            rows.append([k, name] + [rate(hit[(k, name, a)] / total[(k, name, a)]) for a in (0.0, 40.0, 50.0)])
+    table("Power at realistic fix sizes: improved rate, 12 windows, rank rule m = 39 calibrated per state",
+          ["statistic", "state", "no change (FP)", "40% reduction", "50% reduction"], rows)
+
+
+def stall_index_table(seed, runs=6, windows=24, draws=400):
+    """The state-assignment index: share of a scenario's qualification windows above 1.9 x the median of its run, pooled over
+    `runs` runs of `windows` windows (the first of each run dropped). Distribution over repeated qualifications."""
+    rng = np.random.default_rng(seed + 555)
+    rows = []
+    for name, st in STATES.items():
+        idx = []
+        for _ in range(draws):
+            over = tot = 0
+            for _ in range(runs):
+                w = quantile_counts(window_counts(rng, st, windows + 1)[1:], 0.99)
+                over += int(np.sum(w > 1.9 * np.median(w)))
+                tot += len(w)
+            idx.append(over / tot)
+        q = np.quantile(idx, [0.05, 0.5, 0.95])
+        rows.append([name, f"{100 * np.mean(idx):.1f}%", f"{100 * q[0]:.1f}%", f"{100 * q[1]:.1f}%", f"{100 * q[2]:.1f}%"])
+    table(f"Stall index (share of windows above 1.9 x the run median), {runs} runs of {windows} windows",
+          ["state", "mean", "5th percentile", "median", "95th percentile"], rows)
+
+
 def rate(x):
     return f"{100 * float(np.mean(x)):.1f}%"
 
@@ -511,6 +554,12 @@ def main():
 
     if run("length"):
         length_table(args.seed)
+
+    if run("fixsize"):
+        fixsize_table(args.seed)
+
+    if run("stallindex"):
+        stall_index_table(args.seed)
 
     if run("check"):
         from hyperion.stats import judge
