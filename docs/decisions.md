@@ -131,5 +131,5 @@ Why it matters: the team's style is no comments or docstrings, and the statistic
 Options: (a) none anywhere; (b) none, with an exception for the statistics modules; (c) allow them freely.
 Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a number means, which tests and thresholds were used, and where hardcoded tables came from. The rest of the code carries none.
 Recommendation: (b).
-Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
+Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. The simulation scripts scripts/verdict_stats_sim.py and scripts/verdict_grid_sim.py, which are the evidence behind the statistics, may keep their docstrings and comments. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29
