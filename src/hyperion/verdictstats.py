@@ -291,11 +291,7 @@ def piece_ratios(
         while start + baseline_windows + length <= len(run):
             base = run[start : start + baseline_windows]
             experiment = run[start + baseline_windows : start + baseline_windows + length]
-            segments: list[Segment] = []
-            cursor = 0
-            for arm, n in layout:
-                segments.append(Segment(arm, list(experiment[cursor : cursor + n])))
-                cursor += n
+            segments = split_layout(experiment, layout)
             arms = kept(segments)
             old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
             spread = baseline_spread_pct(base, goal)
@@ -303,6 +299,16 @@ def piece_ratios(
                 ratios.append(relative_effect(old, new, goal.direction) / spread)
             start += length
     return ratios
+
+
+def split_layout(windows: Sequence[WindowMetrics], layout: Sequence[tuple[Literal["old", "new"], int]]) -> list[Segment]:
+    """Cut consecutive windows into segments by a design layout of (arm, length) pairs."""
+    segments: list[Segment] = []
+    cursor = 0
+    for arm, n in layout:
+        segments.append(Segment(arm, list(windows[cursor : cursor + n])))
+        cursor += n
+    return segments
 
 
 def contiguous_runs(windows: Sequence[WindowMetrics]) -> list[list[WindowMetrics]]:
