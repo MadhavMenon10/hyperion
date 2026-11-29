@@ -1,0 +1,93 @@
+# Decisions
+
+This file is the project's decision record. Najam owns it and fills in each `Decision:` line. Every teammate's agent should read it before changing scope, thresholds, the held-out split or budgets, and should treat a blank `Decision:` as undecided, not as approval of the recommendation. Entries give the question, why it matters, the options, the facts with numbers, and a recommendation. Facts come from the project context file and the repo at commit `8bdbf34`.
+
+## 1. Held-out split
+
+Question: which scenarios are held out until the Gate 2 freeze (Dec 6)?
+Why it matters: until the split is locked, any prompt tuning can leak into the test set.
+Options: (a) approve Hamza's proposal; (b) change it.
+Facts: Hamza proposes D3, D5, D7, D9, D11, D12, G3, N4, plus D10 if it becomes injectable. One held-out Diagnose scenario per cause class needs 7, more than the plan's "about 6". D10 has no injector yet, so the disk class may go unrepresented. Today 22 scenario files say `split: unassigned` and 1 says `dev`. With N4 alone as a Do-nothing scenario at 3 repeats, criterion 3 would rest on 3 episodes.
+Recommendation: (a), with N3 added so criterion 3 has two Do-nothing scenarios. Run N3 and N4 for 5 repeats per tuner instead of 3, giving about 10 episodes. Then Hamza sets `split:` in every scenario file.
+Decision: Approved. Held-out: D3, D5, D7, D9, D11, D12, G3, N3, N4, plus D10 if it becomes injectable. Dev: D1, D2, D4, D6, D8, G1, G2, TR1, N1, N2, X1. N3 and N4 run 5 repeats per tuner. Hamza sets `split:` in the scenario files.
+Decided by / date: Najam, 2026-11-28
+
+## 2. LLM key, spending cap, who pays
+
+Question: who pays for LLM calls, and what are the caps?
+Why it matters: the agent has never made a live call, so the pilot (Dec 1) and Sessions 5 and 6 cannot run without a key.
+Options: (a) the team pays out of pocket through one Console organization with a spend limit; (b) wait for course or student credits; (c) both.
+Facts: no one on the team has a Max plan (Max includes monthly API credits, Pro does not). Prices in `budget.py`: Opus 5.5 $4 / $20 per million input / output tokens, Sonnet 5.5 $2 / $10. The default per-episode cap in `budget.py` is $3 and is being lowered to $1. Rough estimates, until the pilot reports real numbers: about $1.50 per episode on Opus 5.5, $0.75 on Sonnet 5.5, $0.05 on Haiku 5.5. For about 50 final Hyperion episodes that is about $75, $40 or under $5. Najam is applying for student credits through UIUC's Claude Builder Club and asking the professor about course credits. Keys go to the pilot runner as environment variables and never into git, logs or chat.
+Recommendation: (c). One Console organization with a workspace spend limit starting at $15, teammates added as members who create their own keys. Pilot cap $10, comparing Opus 5.5, Sonnet 5.5 and Haiku 5.5. Set the final-run budget on Dec 2 from the pilot's real cost per episode.
+Decision: (c) as recommended. The team pays out of pocket for now, with a workspace spend limit starting at $15. Pilot cap $10 across Opus 5.5, Sonnet 5.5 and Haiku 5.5. Per-episode cap lowered from $3 to $1. Final-run budget set on Dec 2.
+Decided by / date: Najam, 2026-11-28
+
+## 3. Sign-off on departures from the v2 plan
+
+Question: which of the seven departures do you accept?
+Why it matters: four of them change shared interfaces or rules.
+Options: accept, reject or change each one separately.
+Facts: (1) custom Go open-loop load generator instead of mutilate, keep; (2) Anthropic-only model interface, default `claude-opus-5-5`, a new adapter is needed if the pilot picks another provider; (3) IPC only through the `perf_counters` probe; (4) neighbor throughput measured as CPU time received, Nathan and Hamza agree; (5) qualification recovery 50% in code against "most" in the plan, being raised to 75% (see 7); (6) restart-only knobs for huge pages and isolation are unsupported, effectively cut; (7) playbook and change-point wake-up deferred.
+Recommendation: accept all seven. The pilot compares only Anthropic models, so the Anthropic-only interface (item 2) stands. Item 5 follows entry 7. Item 7 follows entry 4.
+Decision: Accepted all seven departures. The Anthropic-only interface stands.
+Decided by / date: Najam, 2026-11-28
+
+## 4. Cut S1 and S2
+
+Question: confirm the Shift scenarios S1 and S2 are cut?
+Why it matters: it sets the scenario count and the cut list.
+Options: (a) cut; (b) keep.
+Facts: S1 and S2 have no injectors. They need the change-point wake-up, which is deferred. Cutting leaves 21 scenarios. Gate 2 needs at least 12 qualified.
+Recommendation: (a).
+Decision: S1 and S2 are cut.
+Decided by / date: Najam, 2026-11-28
+
+## 5. Success thresholds: 70% and 80%
+
+Question: confirm the thresholds for criteria 1 and 3?
+Why it matters: they decide pass or fail for the project claim, and they must not move after results exist.
+Options: (a) keep 70% (diagnosis) and 80% (do-nothing); (b) change them.
+Facts: `DIAGNOSIS_TARGET = 0.70` and `DO_NOTHING_TARGET = 0.80` in `analysis.py`. Criterion 1 also needs Hyperion to beat the one-shot LLM.
+Recommendation: (a), and lock them before any held-out run.
+Decision: Keep 70% and 80%, locked before any held-out run.
+Decided by / date: Najam, 2026-11-28
+
+## 6. Pass rule for criteria 1 and 3
+
+Question: with about 10 episodes, what makes a rate pass?
+Why it matters: the context plan says a criterion passes only if its interval supports it, but at this sample size that is very hard to meet.
+Options: (a) pass on the point estimate and report the Wilson interval beside it; (b) require the interval's lower bound to clear the target.
+Facts: Wilson 95% lower bound for 9 of 10 is 0.596, and for 10 of 10 it is 0.722. So under (b) criterion 3 (target 0.80) cannot pass at 10 episodes even with a perfect score, and criterion 1 (target 0.70) passes only at 10 of 10. At 20 episodes, 18 of 20 gives 0.699 and 20 of 20 gives 0.839.
+Recommendation: (a), with the lower bound printed in the report and the limitation stated. This departs from the plan's wording. T6 implements (a) as the default and keeps (b) as an option behind a flag.
+Decision: (a) Pass on the point estimate, with the Wilson interval and the small-sample limitation reported beside it. (b) stays available behind a flag.
+Decided by / date: Najam, 2026-11-28
+
+## 7. Qualification rule
+
+Question: raise the rule to 75% recovery and at least 6 runs per noise estimate?
+Why it matters: the code requires only 50% recovery, where the plan says "most". A noise estimate from few runs is unreliable.
+Options: (a) 75% and 6 runs; (b) another threshold.
+Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor.
+Recommendation: (a). It costs no current scenario.
+Decision: (a) 75% recovery, at least 6 runs per noise estimate.
+Decided by / date: Najam, 2026-11-28
+
+## 8. Criterion 2, goal types absent from the scored set
+
+Question: how should a goal type with no scored scenario count in criterion 2?
+Why it matters: the current code requires a win in every goal type (latency, throughput, efficiency). If a type has no scenario, the criterion fails without saying why.
+Options: (a) exclude the type and report it as "not covered"; (b) exclude it, but cap the criterion at "partial"; (c) count it as a fail.
+Facts: in the held-out proposal, G3 is the only efficiency scenario, so efficiency has one held-out episode set and nothing else behind it. Throughput is covered by D12. G2 (an Improve scenario on batch compute) needs a stress-ng metric that does not exist yet. Criterion 2 will compare Hyperion against both `bayes_opt` and `random_search`.
+Recommendation: (b). It does not punish the design for a gap in the scenario set, and it does not let a "pass" claim more than the data covers. The supervisor also recommends (b).
+Decision: (b) A goal type with no scored scenario caps criterion 2 at "partial".
+Decided by / date: Najam, 2026-11-28
+
+## 9. Repo visibility
+
+Question: keep the repo public, or make it private again, and does the course allow it?
+Why it matters: the repo holds results branches, recorded backend data and the audit trail, and a public repo exposes them.
+Options: (a) keep public; (b) make private again; (c) keep public only after a check of the course rules and a review of what is exposed.
+Facts: the repo became public on Nov 28; it was private earlier that evening. The context file describes it as private. The audit found no secrets in git history. Madhav owns the setting. Whether the course allows a public repo is not recorded anywhere in the repo.
+Recommendation: none. This needs the course rules, and Madhav changes the setting.
+Decision: (a) Keep the repo public.
+Decided by / date: Najam, 2026-11-28
