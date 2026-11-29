@@ -254,7 +254,7 @@ Then qualify D2 with 6 runs:
 
 Under the new qualification rule, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused. This needs the code from the qualification rule change (T4).
 
-Compare the printed `loss_pct`, `recovery` and `noise_pct` with Madhav's reference: loss 106%, recovery 0.915, noise 5.95%. If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
+Compare the printed `loss_pct`, `recovery` and `noise_log_sd_pct` with Madhav's reference: loss 106%, recovery 0.915, noise 5.95%. If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
 
 For a long run you will not watch, use `unattended.sh`. It runs the command in the background and shuts the instance down when it ends, or after the hours you give, so a forgotten run cannot cost much. Output goes to its own log, so redirect inside a shell:
 
