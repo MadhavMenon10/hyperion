@@ -122,20 +122,20 @@ def test_default_rule_is_conservative_with_no_effect_and_detects_a_large_effect(
 
 
 def test_calibrated_rule_holds_its_false_positive_rate_and_detects_three_sigma():
-    """Tier 1 on window values, AR(1) phi 0.8 and a drift: false positives at most 5%, power at least 70% for an
-    effect of three times the window noise (the design note's simulation gives about 76 to 80% for the scaled rank rule)."""
+    """Tier 1 on window values, AR(1) phi 0.8 and a drift: false positives at most 5%, power at least 80% for an
+    effect of three times the window noise (the packet's spec; about 89% measured over 30 calibrations)."""
     fp, power = [], []
-    for rep in range(5):
+    for rep in range(20):  # the calibration is itself random, so average over many of them
         rng = np.random.default_rng(100 + rep)
         stretch = ar1_series(rng, 1, 12 + 39 * 12, 0.8, 10.0, 0.1)[0]
         windows = [window(i, float(v)) for i, v in enumerate(stretch)]
         cal = vs.build_calibration("t", GOAL, {"healthy": windows}, ["interleaved_b3"], {"S": "healthy"})
         assert len(cal.data["shapes"]["interleaved_b3"]["states"]["healthy"]["ratios"]) == 39
-        fp += [v.outcome == "improved" for v in verdicts(ar1_series(rng, 300, 24, 0.8, 10.0, 0.1), cal, "S")]
-        hit = verdicts(ar1_series(rng, 200, 24, 0.8, 10.0, 0.1, effect=30.0, new_idx=NEW_IDX_24), cal, "S")
+        fp += [v.outcome == "improved" for v in verdicts(ar1_series(rng, 150, 24, 0.8, 10.0, 0.1), cal, "S")]
+        hit = verdicts(ar1_series(rng, 150, 24, 0.8, 10.0, 0.1, effect=30.0, new_idx=NEW_IDX_24), cal, "S")
         power += [v.outcome == "improved" and v.calibration == "testbed" for v in hit]
     assert np.mean(fp) <= 0.05
-    assert np.mean(power) >= 0.70  # 79.7% measured; the baseline-scaled ratio costs power against the raw contrast
+    assert np.mean(power) >= 0.80
 
 
 # --- request-level statistic ---------------------------------------------------------------------------------
