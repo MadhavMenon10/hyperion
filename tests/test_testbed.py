@@ -443,3 +443,41 @@ def test_push_results_refuses_a_wrong_checksum(tmp_path):
 def test_results_record_the_code_that_produced_them():
     text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
     assert 'rev-parse HEAD' in text and "code-version.json" in text and "dirty" in text
+
+
+def test_calibration_records_idle_windows_and_aa_pieces_that_change_nothing(tmp_path, catalog):
+    import json
+
+    from hyperion.backend.replay import ReplayBackend
+    from hyperion.calibrate import calibrate
+
+    sc = load_scenario(D2)
+    backend = scripted_backend(sc)
+    before = dict(backend.values)
+    out = tmp_path / "calib-d2.jsonl"
+    summary = calibrate(backend, catalog, sc, out, idle_windows=10, aa_pieces=3, block_windows=2)
+    assert backend.values == before
+    assert summary["idle_windows"]["count"] == 10 and len(summary["aa_pieces"]) == 3
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    writes = [r for r in rows if r["op"] == "write"]
+    reads = {(r["knob"], r["target"]): r["value"] for r in rows if r["op"] == "read"}
+    assert len(writes) == 6
+    assert all(w["value"] == reads[(w["knob"], w["target"])] for w in writes)
+    assert sum(1 for r in rows if r["op"] == "window") == 10 + 3 * 8
+    for piece in summary["aa_pieces"]:
+        assert len(piece["windows"]["old"]) == 4 and len(piece["windows"]["new"]) == 4
+        assert piece["current_verdict"]["outcome"] in ("improved", "no_change", "worse")
+    assert len(ReplayBackend(out).windows) == 34
+
+
+def test_calibration_refuses_negative_sizes(tmp_path, catalog):
+    from hyperion.calibrate import calibrate
+
+    sc = load_scenario(D2)
+    with pytest.raises(ValueError):
+        calibrate(scripted_backend(sc), catalog, sc, tmp_path / "x.jsonl", idle_windows=-1)
+
+
+def test_results_bring_back_calibration_files_and_the_metrics_file():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert '"$STATE_DIR"/calibration/*.jsonl' in text and '"$STATE_DIR/metrics.jsonl"' in text

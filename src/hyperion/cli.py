@@ -11,6 +11,7 @@ from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.backend.replay import RecordingBackend, ReplayBackend
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
+from hyperion.calibrate import calibrate
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
@@ -109,6 +110,15 @@ def _parser() -> argparse.ArgumentParser:
     snap.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     snap.add_argument("--testbed", type=Path)
     snap.add_argument("--out", type=Path, required=True)
+
+    cal = sub.add_parser("calibrate", help="reset and inject a scenario, record idle windows, then A/A pieces that rewrite a knob with the value it already has")
+    cal.add_argument("--scenario", type=Path, required=True)
+    cal.add_argument("--idle-windows", type=int, default=264, help="windows recorded with nothing changed (264 = 22 minutes)")
+    cal.add_argument("--aa-pieces", type=int, default=4, help="old/new/new/old pieces where 'new' is the same value as 'old'")
+    cal.add_argument("--block-windows", type=int, default=3)
+    cal.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    cal.add_argument("--testbed", type=Path)
+    cal.add_argument("--out", type=Path, required=True, help="recording file (.jsonl); a summary is written next to it as .json")
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -288,6 +298,18 @@ def cmd_snapshot_evidence(args) -> int:
     return 0
 
 
+def cmd_calibrate(args) -> int:
+    scenario = load_scenario(args.scenario)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        summary = calibrate(_backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    args.out.with_suffix(".json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
+    print(json.dumps({k: v for k, v in summary.items() if k != "aa_pieces"}, indent=1, default=str))
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -313,6 +335,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_analyze(args)
     if args.command == "snapshot-evidence":
         return cmd_snapshot_evidence(args)
+    if args.command == "calibrate":
+        return cmd_calibrate(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":
