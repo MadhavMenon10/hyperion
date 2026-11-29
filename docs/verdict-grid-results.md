@@ -308,3 +308,108 @@ Repetitions per cell: 60, tests per repetition and cell: 30 (the sensitivity gri
 | b=12 | 48 | 4.0 | 5.0 | 5 | 5 |
 
 elapsed 167 s
+
+## Exploratory: a longer baseline (decided after Session 4b data existed; simulation only)
+
+Output of `uv run python scripts/verdict_grid_sim.py --only baseline` (60 repetitions, 30 tests per cell and repetition, 83 seconds). Section 14.8 of the design note discusses it.
+
+### Exploratory: power (%), fix type uniform, true reduction 40%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 19 ±2 | 26 ±2 | 28 ±2 | 32 ±1 |
+| rare-spike | ratio, 24-window baseline | 16 ±2 | 22 ±3 | 22 ±3 | 26 ±3 |
+| rare-spike | ratio, 36-window baseline | 17 ±3 | 31 ±4 | 33 ±4 | 40 ±5 |
+| rare-spike | raw contrast | 16 ±4 | 58 ±6 | 74 ±5 | 91 ±4 |
+| bursty | ratio, 12-window baseline | 5 ±1 | 6 ±1 | 9 ±1 | 8 ±1 |
+| bursty | ratio, 24-window baseline | 6 ±1 | 8 ±1 | 11 ±1 | 11 ±1 |
+| bursty | ratio, 36-window baseline | 7 ±1 | 9 ±1 | 12 ±1 | 12 ±1 |
+| bursty | raw contrast | 10 ±1 | 12 ±1 | 16 ±2 | 16 ±1 |
+
+### Exploratory: power (%), fix type uniform, true reduction 50%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 24 ±2 | 26 ±2 | 31 ±1 | 35 ±1 |
+| rare-spike | ratio, 24-window baseline | 21 ±2 | 26 ±3 | 28 ±3 | 31 ±4 |
+| rare-spike | ratio, 36-window baseline | 20 ±3 | 35 ±4 | 41 ±5 | 47 ±5 |
+| rare-spike | raw contrast | 19 ±4 | 62 ±6 | 75 ±5 | 96 ±2 |
+| bursty | ratio, 12-window baseline | 6 ±1 | 9 ±1 | 11 ±1 | 11 ±2 |
+| bursty | ratio, 24-window baseline | 7 ±1 | 9 ±1 | 14 ±2 | 17 ±2 |
+| bursty | ratio, 36-window baseline | 8 ±1 | 10 ±1 | 16 ±2 | 18 ±2 |
+| bursty | raw contrast | 14 ±1 | 16 ±1 | 21 ±2 | 24 ±2 |
+
+### Exploratory: power (%), fix type uniform, true reduction 60%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 24 ±2 | 30 ±2 | 35 ±2 | 39 ±1 |
+| rare-spike | ratio, 24-window baseline | 22 ±3 | 30 ±4 | 31 ±3 | 37 ±4 |
+| rare-spike | ratio, 36-window baseline | 25 ±3 | 42 ±4 | 46 ±5 | 51 ±5 |
+| rare-spike | raw contrast | 23 ±5 | 71 ±6 | 88 ±4 | 100 ±0 |
+| bursty | ratio, 12-window baseline | 7 ±1 | 11 ±2 | 13 ±2 | 15 ±2 |
+| bursty | ratio, 24-window baseline | 11 ±1 | 14 ±2 | 22 ±2 | 26 ±2 |
+| bursty | ratio, 36-window baseline | 13 ±2 | 16 ±2 | 25 ±2 | 30 ±2 |
+| bursty | raw contrast | 19 ±1 | 27 ±2 | 36 ±2 | 38 ±2 |
+
+### Exploratory: power (%), fix type stalls_removed, true reduction 40%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 18 ±2 | 26 ±2 | 30 ±2 | 33 ±1 |
+| rare-spike | ratio, 24-window baseline | 16 ±2 | 22 ±3 | 24 ±3 | 29 ±3 |
+| rare-spike | ratio, 36-window baseline | 17 ±3 | 28 ±4 | 35 ±4 | 41 ±5 |
+| rare-spike | raw contrast | 16 ±4 | 59 ±6 | 75 ±6 | 92 ±3 |
+| bursty | ratio, 12-window baseline | 2 ±0 | 3 ±1 | 4 ±1 | 5 ±1 |
+| bursty | ratio, 24-window baseline | 1 ±0 | 2 ±0 | 3 ±1 | 4 ±1 |
+| bursty | ratio, 36-window baseline | 2 ±0 | 2 ±0 | 3 ±1 | 4 ±1 |
+| bursty | raw contrast | 0 ±0 | 2 ±0 | 3 ±1 | 2 ±1 |
+
+### Exploratory: power (%), fix type stalls_removed, true reduction 50%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 21 ±2 | 30 ±2 | 31 ±1 | 35 ±1 |
+| rare-spike | ratio, 24-window baseline | 19 ±2 | 26 ±3 | 28 ±3 | 32 ±3 |
+| rare-spike | ratio, 36-window baseline | 21 ±3 | 36 ±4 | 42 ±5 | 45 ±5 |
+| rare-spike | raw contrast | 20 ±5 | 64 ±6 | 76 ±6 | 97 ±2 |
+| bursty | ratio, 12-window baseline | 2 ±0 | 5 ±1 | 6 ±1 | 7 ±1 |
+| bursty | ratio, 24-window baseline | 3 ±0 | 4 ±1 | 8 ±1 | 8 ±1 |
+| bursty | ratio, 36-window baseline | 2 ±0 | 4 ±1 | 7 ±1 | 9 ±1 |
+| bursty | raw contrast | 2 ±0 | 3 ±1 | 8 ±1 | 8 ±1 |
+
+### Exploratory: power (%), fix type stalls_removed, true reduction 60%, m = 39, stride T
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 24 ±2 | 32 ±2 | 34 ±2 | 35 ±1 |
+| rare-spike | ratio, 24-window baseline | 24 ±3 | 31 ±4 | 31 ±3 | 35 ±4 |
+| rare-spike | ratio, 36-window baseline | 25 ±3 | 44 ±4 | 46 ±5 | 50 ±5 |
+| rare-spike | raw contrast | 24 ±5 | 73 ±6 | 89 ±4 | 100 ±0 |
+| bursty | ratio, 12-window baseline | 3 ±1 | 7 ±1 | 10 ±2 | 12 ±2 |
+| bursty | ratio, 24-window baseline | 4 ±1 | 7 ±1 | 14 ±2 | 18 ±2 |
+| bursty | ratio, 36-window baseline | 5 ±1 | 8 ±1 | 16 ±2 | 20 ±2 |
+| bursty | raw contrast | 5 ±1 | 8 ±1 | 18 ±2 | 22 ±2 |
+
+### Exploratory: false positives with no change (%), m = 39; the target is 2.5
+
+| state | scale | b=3 | b=6 | b=9 | b=12 |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 3.1 ±0.5 | 2.8 ±0.5 | 2.7 ±0.5 | 2.2 ±0.4 |
+| rare-spike | ratio, 24-window baseline | 2.7 ±0.5 | 2.3 ±0.4 | 2.6 ±0.4 | 1.7 ±0.3 |
+| rare-spike | ratio, 36-window baseline | 2.4 ±0.6 | 2.8 ±0.5 | 2.1 ±0.5 | 1.8 ±0.5 |
+| rare-spike | raw contrast | 2.8 ±0.5 | 2.6 ±0.4 | 1.9 ±0.3 | 2.3 ±0.4 |
+| bursty | ratio, 12-window baseline | 1.9 ±0.4 | 2.7 ±0.5 | 2.8 ±0.5 | 2.6 ±0.5 |
+| bursty | ratio, 24-window baseline | 2.4 ±0.5 | 1.8 ±0.5 | 2.2 ±0.4 | 2.1 ±0.4 |
+| bursty | ratio, 36-window baseline | 2.6 ±0.5 | 2.0 ±0.4 | 2.2 ±0.4 | 2.6 ±0.4 |
+| bursty | raw contrast | 2.5 ±0.4 | 2.3 ±0.4 | 2.5 ±0.4 | 2.7 ±0.6 |
+
+### Exploratory: cost of a longer baseline per episode (5 s windows)
+
+| baseline | minutes | extra minutes against 12 windows | extra share of the 30-minute cap |
+|---|---|---|---|
+| 12 windows | 1 | 0 | 0.0% |
+| 24 windows | 2 | 1 | 3.3% |
+| 36 windows | 3 | 2 | 6.7% |
+
+elapsed 83 s

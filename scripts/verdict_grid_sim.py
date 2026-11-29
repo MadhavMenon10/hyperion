@@ -217,6 +217,94 @@ def harness_task(task):
     return out
 
 
+BASELINE_LENGTHS = (12, 24, 36)
+
+
+def spread_sd(wp):
+    return max(wp.std(ddof=1) / wp.mean() * 100, SPREAD_FLOOR)
+
+
+def experiment_with_baseline(rng, prm, b, baseline_windows, shift_buckets=0.0, stall_scale=1.0):
+    """Contrast of one test experiment and the window p99s of its baseline of the given length."""
+    T, old, new = layout(b)
+    baseline = gen_windows(rng, baseline_windows, prm)
+    exp = np.empty((T, BUCKETS), dtype=np.int32)
+    exp[np.r_[0:b, 3 * b : 4 * b]] = gen_windows(rng, 2 * b, prm)
+    exp[b : 3 * b] = gen_windows(rng, 2 * b, prm, shift_buckets, stall_scale)
+    return contrast(exp, old, new), quantile_counts(baseline, 0.99)
+
+
+def baseline_task(task):
+    """The baseline-scaled ratio with a baseline of 12, 24 or 36 windows, against the raw contrast. The calibration pieces
+    use the baseline windows immediately before them (as hyperion calibrate does); a test experiment has one baseline,
+    measured once at the start of its episode after the skip."""
+    rng = np.random.default_rng(task["seed"])
+    prm, b, m = task["prm"], task["b"], 39
+    T, old, new = layout(b)
+    longest = max(BASELINE_LENGTHS)
+    shifts = {x: fix_shifts(prm, x / 100) for x in task["effects"]}
+    results: dict = {}
+    for _ in range(task["reps"]):
+        stretch = gen_windows(rng, longest + (m - 1) * T + T, prm)
+        wp = quantile_counts(stretch, 0.99)
+        cal = {("sd", bl): [] for bl in BASELINE_LENGTHS}
+        cal[("raw", 0)] = []
+        for j in range(m):
+            off = longest + j * T
+            e = contrast(stretch[off : off + T], old, new)
+            for bl in BASELINE_LENGTHS:
+                cal[("sd", bl)].append(e / spread_sd(wp[off - bl : off]))
+            cal[("raw", 0)].append(e)
+        thr = {k: max(v) for k, v in cal.items()}
+        cells = [("none", 0)] + [(f, x) for f in task["fixes"] for x in task["effects"]]
+        for kind, x in cells:
+            hits = {k: 0 for k in thr}
+            for _ in range(task["tests"]):
+                if kind == "none":
+                    e, bwp = experiment_with_baseline(rng, prm, b, longest)
+                elif kind == "stalls_removed":
+                    e, bwp = experiment_with_baseline(rng, prm, b, longest, shifts[x][kind], 0.0)
+                else:
+                    e, bwp = experiment_with_baseline(rng, prm, b, longest, shifts[x][kind], 1.0)
+                for bl in BASELINE_LENGTHS:
+                    hits[("sd", bl)] += e / spread_sd(bwp[-bl:]) > thr[("sd", bl)]
+                hits[("raw", 0)] += e > thr[("raw", 0)]
+            for k, h in hits.items():
+                results.setdefault((kind, x, k), []).append(h / task["tests"])
+    return {k: np.array(v) for k, v in results.items()}
+
+
+def baseline_grid(reps, tests):
+    tasks = []
+    for name in ("rare-spike", "bursty"):
+        for b in BLOCKS:
+            tasks.append(((name, b), {"prm": STATE_PARAMS[name], "b": b, "reps": reps, "tests": tests,
+                                      "fixes": ("uniform", "stalls_removed"), "effects": EFFECTS, "seed": seed_for("baseline", name, b)}))
+    res = {}
+    with cf.ProcessPoolExecutor() as pool:
+        futures = {pool.submit(baseline_task, t): key for key, t in tasks}
+        for fut in cf.as_completed(futures):
+            res[futures[fut]] = fut.result()
+    labels = [("sd", 12, "ratio, 12-window baseline"), ("sd", 24, "ratio, 24-window baseline"), ("sd", 36, "ratio, 36-window baseline"), ("raw", 0, "raw contrast")]
+    for fix in ("uniform", "stalls_removed"):
+        for x in (40, 50, 60):
+            rows = []
+            for name in ("rare-spike", "bursty"):
+                for kind, bl, label in labels:
+                    rows.append([name, label] + [fmt(res[(name, b)].get((fix, x, (kind, bl)))) for b in BLOCKS])
+            table(f"Exploratory: power (%), fix type {fix}, true reduction {x}%, m = 39, stride T", ["state", "scale"] + [f"b={b} ({4 * b} windows)" for b in BLOCKS], rows)
+    rows = []
+    for name in ("rare-spike", "bursty"):
+        for kind, bl, label in labels:
+            rows.append([name, label] + [fmt(res[(name, b)].get(("none", 0, (kind, bl))), digits=1) for b in BLOCKS])
+    table("Exploratory: false positives with no change (%), m = 39; the target is 2.5", ["state", "scale"] + [f"b={b}" for b in BLOCKS], rows)
+    rows = []
+    for bl in BASELINE_LENGTHS:
+        extra = (bl - 12) * 5
+        rows.append([f"{bl} windows", f"{bl * 5 / 60:.0f}", f"{extra / 60:.0f}", f"{(bl - 12) * 5 / 1800 * 100:.1f}%"])
+    table("Exploratory: cost of a longer baseline per episode (5 s windows)", ["baseline", "minutes", "extra minutes against 12 windows", "extra share of the 30-minute cap"], rows)
+
+
 def seed_for(*parts):
     return zlib.crc32(repr(parts).encode()) % (2**31)
 
@@ -491,7 +579,7 @@ def cost_table():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", default="data,main,stride,sens,harness,cost")
+    ap.add_argument("--only", default="data,main,stride,sens,harness,cost", help="comma list of sections; 'baseline' is the exploratory longer-baseline study and is not in the default list")
     ap.add_argument("--reps", type=int, default=60)
     ap.add_argument("--tests", type=int, default=30)
     args = ap.parse_args()
@@ -514,6 +602,8 @@ def main():
         harness_grid(300)
     if "cost" in only:
         cost_table()
+    if "baseline" in only:
+        baseline_grid(args.reps, args.tests)
     print(f"\nelapsed {time.time() - start:.0f} s")
 
 

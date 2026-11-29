@@ -793,3 +793,67 @@ Recommendation, in order:
 2. Keep tier 1 as it is for the healthy state, and choose the scale (ratio or raw contrast) and the length for stall-prone states by the rule in 14.6 from the Session 4b data, with the scale stored in the calibration file. Do not lengthen stall-prone experiments before then.
 3. Keep state assignment by the stall index, never by fault type.
 4. Record Session 4b with the stride T/3 stretch (176 windows, about 15 minutes per state at b = 3) as well as the long one, so that the stride and the m can be checked on real data.
+
+### 14.8 Exploratory: a longer baseline for the baseline-scaled ratio
+
+Labelled as decided after Session 4b data existed. Session 4b started on `main` at `6855d9c` before this analysis was asked for, and its recordings and qualification runs were not opened while doing it: the numbers below are simulation only, from `uv run python scripts/verdict_grid_sim.py --only baseline` (83 seconds), at the same Monte Carlo standard as the grid (60 repetitions, 30 tests per cell and repetition, a standard error after every number). It does not change the candidate order of section 14.6, which stays as committed at `b999686`.
+
+The question: section 14.2 found that the ratio's power plateaus because its scale is the SD of only 12 baseline windows, so a single spike in them decides it. Would a longer baseline, measured once per episode after the 20-window skip, remove the plateau? The ratio is compared with a 12, 24 and 36 window baseline, and with the raw contrast, in the rare-spike and bursty states, at b = 3, 6, 9 and 12 (m = 39, stride T). A calibration piece uses the baseline windows immediately before it, as `hyperion calibrate` does. A test experiment has one baseline, measured at the start of its episode.
+
+A uniform 50% reduction:
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 24 ±2 | 26 ±2 | 31 ±1 | 35 ±1 |
+| rare-spike | ratio, 24-window baseline | 21 ±2 | 26 ±3 | 28 ±3 | 31 ±4 |
+| rare-spike | ratio, 36-window baseline | 20 ±3 | 35 ±4 | 41 ±5 | 47 ±5 |
+| rare-spike | raw contrast | 19 ±4 | 62 ±6 | 75 ±5 | 96 ±2 |
+| bursty | ratio, 12-window baseline | 6 ±1 | 9 ±1 | 11 ±1 | 11 ±2 |
+| bursty | ratio, 24-window baseline | 7 ±1 | 9 ±1 | 14 ±2 | 17 ±2 |
+| bursty | ratio, 36-window baseline | 8 ±1 | 10 ±1 | 16 ±2 | 18 ±2 |
+| bursty | raw contrast | 14 ±1 | 16 ±1 | 21 ±2 | 24 ±2 |
+
+The stalls removed, 50% reduction:
+
+| state | scale | b=3 (12 windows) | b=6 (24 windows) | b=9 (36 windows) | b=12 (48 windows) |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 21 ±2 | 30 ±2 | 31 ±1 | 35 ±1 |
+| rare-spike | ratio, 24-window baseline | 19 ±2 | 26 ±3 | 28 ±3 | 32 ±3 |
+| rare-spike | ratio, 36-window baseline | 21 ±3 | 36 ±4 | 42 ±5 | 45 ±5 |
+| rare-spike | raw contrast | 20 ±5 | 64 ±6 | 76 ±6 | 97 ±2 |
+| bursty | ratio, 12-window baseline | 2 ±0 | 5 ±1 | 6 ±1 | 7 ±1 |
+| bursty | ratio, 24-window baseline | 3 ±0 | 4 ±1 | 8 ±1 | 8 ±1 |
+| bursty | ratio, 36-window baseline | 2 ±0 | 4 ±1 | 7 ±1 | 9 ±1 |
+| bursty | raw contrast | 2 ±0 | 3 ±1 | 8 ±1 | 8 ±1 |
+
+False positives with no change (the target is 2.5%):
+
+| state | scale | b=3 | b=6 | b=9 | b=12 |
+|---|---|---|---|---|---|
+| rare-spike | ratio, 12-window baseline | 3.1 ±0.5 | 2.8 ±0.5 | 2.7 ±0.5 | 2.2 ±0.4 |
+| rare-spike | ratio, 24-window baseline | 2.7 ±0.5 | 2.3 ±0.4 | 2.6 ±0.4 | 1.7 ±0.3 |
+| rare-spike | ratio, 36-window baseline | 2.4 ±0.6 | 2.8 ±0.5 | 2.1 ±0.5 | 1.8 ±0.5 |
+| rare-spike | raw contrast | 2.8 ±0.5 | 2.6 ±0.4 | 1.9 ±0.3 | 2.3 ±0.4 |
+| bursty | ratio, 12-window baseline | 1.9 ±0.4 | 2.7 ±0.5 | 2.8 ±0.5 | 2.6 ±0.5 |
+| bursty | ratio, 24-window baseline | 2.4 ±0.5 | 1.8 ±0.5 | 2.2 ±0.4 | 2.1 ±0.4 |
+| bursty | ratio, 36-window baseline | 2.6 ±0.5 | 2.0 ±0.4 | 2.2 ±0.4 | 2.6 ±0.4 |
+| bursty | raw contrast | 2.5 ±0.4 | 2.3 ±0.4 | 2.5 ±0.4 | 2.7 ±0.6 |
+
+Cost of the longer baseline:
+
+| baseline | minutes | extra minutes against 12 windows | extra share of the 30-minute cap |
+|---|---|---|---|
+| 12 windows | 1 | 0 | 0.0% |
+| 24 windows | 2 | 1 | 3.3% |
+| 36 windows | 3 | 2 | 6.7% |
+
+What it shows.
+
+- The false-positive rate holds for every scale and length (1.7 to 3.1%), so the comparison is about power only.
+- A 24-window baseline does not help in the rare-spike state: at a 50% uniform reduction it gives 21, 26, 28 and 31% at 12, 24, 36 and 48 windows, against 24, 26, 31 and 35% with 12 windows. In the bursty state it helps a little (7, 9, 14, 17% against 6, 9, 11, 11%).
+- A 36-window baseline helps more, in the rare-spike state by 9 to 12 points at 24 windows and above (35, 41, 47% against 26, 31, 35%), and in the bursty state by up to 7 points (18% against 11% at 48 windows). It costs 2 minutes of each episode (6.7% of the 30-minute cap).
+- The raw contrast is still far ahead in the rare-spike state from 24 windows on (62, 75, 96% against 26 to 47% for any baseline length). In the bursty state it is ahead for the uniform shift (24% against 11 to 18% at 48 windows) and level with the ratio when the stalls are removed (about 8% for every scale).
+- At 12 windows (b = 3) the four scales are within 5 points of each other in the rare-spike state (19 to 24%) and within 8 in the bursty state (6 to 14%), so no baseline length or scale rescues 12-window experiments in these states.
+- The gain from 36 windows in the rare-spike state is about 2 standard errors of the difference (for example 35 against 26% at 24 windows, standard errors 4 and 2), so it is real in this model but not large. The 24-window baseline shows neither a gain nor a loss beyond about one standard error of the difference, which this model does not explain.
+
+Reading. A longer baseline narrows the gap between the ratio and the raw contrast and does not close it. If the ratio is kept for its comparability across scenarios (section 14.7), a 36-window baseline is the version worth testing on Session 4b data, not 24. This is a lead for the real data and not a recommendation: the stall parameters are assumptions, and the exploratory analysis was decided after the data it would be judged against existed.
