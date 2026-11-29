@@ -220,8 +220,10 @@ What the testbed must provide:
 | `hyperion qualify` | Runs blocks of one clean, one faulted and one reference-fixed run in a seeded random order (`--runs` is the number of blocks, at least 6). It is a screening rule: a scenario qualifies only if the one-sided 95% lower bound of the mean log loss is at least 3 times the estimated noise (its pass rate rises with the true loss, see `docs/decisions.md` entry 7), and a one-sided 95% t-test shows the fix recovers more than 75% of the loss. Each run averages 24 windows by default (`--windows`) after dropping the first. It records the seed and the order of every run, and reports permutation p-values and a carryover check without using them to decide |
 
 ```bash
-uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6
+uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 | tee /var/lib/hyperion/qualify-d2-a1.json
 ```
+
+Save each attempt as `qualify-<scenario>-a<attempt>.json`, with the same number as `--attempt`, so a second attempt never overwrites the first. `collect_results.sh` copies every `qualify-*.json`.
 
 Go load generator tests:
 

@@ -8,8 +8,6 @@ import pytest
 from hyperion import qualstats
 from hyperion.qualstats import analyze
 
-# Monte Carlo error of a 2,000-trial rate near 5% is about 0.5 percentage points,
-# so "at most 5%" is checked as 5% plus two standard errors.
 FIVE_PERCENT_PLUS_MC = 0.05 + 2 * math.sqrt(0.05 * 0.95 / 2000)
 SIMS = 2000
 SIGMA = 0.05
@@ -51,10 +49,6 @@ def test_signal_rule_false_positive_rate_without_a_fault():
 
 
 def test_signal_rule_operating_characteristics_are_pinned():
-    # The threshold uses the estimated noise, so the rule is a screening rule, not a 95% statement.
-    # Pass rate by true loss as a multiple of the noise SD, 6 blocks, equal noise in all runs.
-    # 20,000-trial values: 2x 5%, 3x 23%, 4x 53%, 6x 94%, 10x 100%. Here 1,000 seeded trials and wider ranges.
-    # A change that makes the rule stricter or looser moves these and fails this test.
     def pass_rate(multiple, seed):
         return rate(lambda b: analyze(b, "minimize", 3.0)["signal_ok"], multiple * SIGMA, 0.9, seed, sims=1000)
 
@@ -102,7 +96,6 @@ def linear_drift(index, per_run=0.01):
 
 
 def test_randomized_blocks_cancel_linear_drift_and_the_old_sequential_order_does_not():
-    # No fault, no noise, value drifts upward by 1% per run across all 18 runs.
     seed = qualstats.default_seed("D2", 1)
     orders = qualstats.block_orders(qualstats.CONDITIONS, 6, seed)
     new_loss = []
@@ -111,7 +104,6 @@ def test_randomized_blocks_cancel_linear_drift_and_the_old_sequential_order_does
         new_loss.append(math.log(values["faulted"]) - math.log(values["clean"]))
     assert abs(fmean(new_loss)) < 1e-9
 
-    # Old design: 6 clean runs, then 6 faulted, then 6 fixed.
     clean = [CLEAN * linear_drift(i) for i in range(6)]
     faulted = [CLEAN * linear_drift(6 + i) for i in range(6)]
     old_loss = math.log(fmean(faulted)) - math.log(fmean(clean))

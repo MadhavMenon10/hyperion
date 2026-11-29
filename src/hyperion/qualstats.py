@@ -1,8 +1,8 @@
-"""Statistics for scenario qualification. Pure functions: no I/O, no backend.
+"""Statistics for scenario qualification: pure functions, no I/O.
 
-The critical values below were generated once with scipy 1.18.1
-(`uv run --with scipy python`, t.ppf and chi2.ppf for df 1 to 30) and are
-hardcoded so the runtime needs no new dependency.
+The critical values (t one-sided 95% and two-sided 97.5%, chi-square 2.5% and 97.5% quantiles, df 1 to 30) were generated
+once with scipy 1.18.1 (`uv run --with scipy python`, t.ppf and chi2.ppf) and hardcoded, so the runtime needs no new
+dependency. tests/test_qualstats.py spot-checks them.
 """
 
 import hashlib
@@ -52,10 +52,7 @@ def default_seed(scenario_id: str, attempt: int) -> int:
 
 
 def block_orders(conditions: tuple[str, ...] | list[str], blocks: int, seed: int) -> list[tuple[str, ...]]:
-    """Each full cycle uses every possible order of the conditions exactly once, in a seeded random sequence.
-
-    With 3 conditions and 6 blocks that is all 6 orders once. More blocks start a new shuffled cycle.
-    """
+    """Block orders for `blocks` blocks: each cycle uses every permutation of the conditions once (6 for three), in a seeded random sequence, and a new shuffled cycle starts after a full one."""
     rng = random.Random(seed)
     every = list(permutations(conditions))
     out: list[tuple[str, ...]] = []
@@ -73,7 +70,7 @@ def _logs(values: list[float], name: str) -> list[float]:
 
 
 def noise_log_sd(clean: list[float]) -> tuple[float, tuple[float, float]]:
-    """Sample SD (n - 1) of the log of the clean runs, with its 95% chi-square interval."""
+    """Sample SD (n - 1) of the log of the clean run values, and its 95% interval from the chi-square quantiles."""
     logs = _logs(clean, "clean")
     df = len(logs) - 1
     sd = stdev(logs)
@@ -82,7 +79,7 @@ def noise_log_sd(clean: list[float]) -> tuple[float, tuple[float, float]]:
 
 
 def mean_lcb(values: list[float]) -> tuple[float, float, float]:
-    """Mean, standard error and one-sided 95% lower confidence bound (t, n - 1 df)."""
+    """Mean, standard error and one-sided 95% lower confidence bound of the values (t, n - 1 df)."""
     n = len(values)
     mean = fmean(values)
     se = stdev(values) / math.sqrt(n)
@@ -90,10 +87,7 @@ def mean_lcb(values: list[float]) -> tuple[float, float, float]:
 
 
 def fieller_ci(num: list[float], den: list[float]) -> tuple[float, float] | None:
-    """95% Fieller interval for mean(num) / mean(den) from paired per-block values.
-
-    Returns None when the denominator is not clearly nonzero, because the interval is then unbounded.
-    """
+    """Fieller 95% interval for mean(num) / mean(den) from paired per-block values. None when the denominator is not clearly nonzero, because the interval is then unbounded."""
     n = len(num)
     d_bar, e_bar = fmean(num), fmean(den)
     v_dd = stdev(num) ** 2 / n
@@ -113,7 +107,7 @@ def fieller_ci(num: list[float], den: list[float]) -> tuple[float, float] | None
 
 
 def sign_flip_p(values: list[float]) -> float | None:
-    """Exact one-sided sign-flip p for mean(values) > 0. None above 20 values (2^n patterns)."""
+    """Exact one-sided sign-flip p for mean(values) > 0 over all 2^n sign patterns. None above 20 values."""
     n = len(values)
     if n > EXACT_PERMUTATION_LIMIT:
         return None
@@ -126,7 +120,7 @@ def sign_flip_p(values: list[float]) -> float | None:
 
 
 def carryover(runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Clean runs right after a faulted run (across block boundaries) against all other clean runs."""
+    """Mean clean value for clean runs right after a faulted run (counting across block boundaries) against all other clean runs, with both counts. Reported, not used to decide."""
     after: list[float] = []
     other: list[float] = []
     for i, run in enumerate(runs):
@@ -148,13 +142,13 @@ def analyze(
     signal_ratio: float = 3.0,
     min_recovery: float = 0.75,
 ) -> dict[str, Any]:
-    """Qualification statistics from per-block run values: {"clean": x, "faulted": x, "fixed": x}.
+    """Per-block run values {"clean", "faulted", "fixed"} to the qualification statistics.
 
-    Without "fixed" values the recovery fields are None and fix_ok is False.
-
-    signal_ok is a screening rule, not a 95% confidence statement about loss against noise: its threshold uses
-    the estimated noise, so its pass rate depends on the true loss as a multiple of the noise (see the operating
-    characteristics in docs/decisions.md entry 7). The recovery test is an ordinary one-sided t-test.
+    signal_ok is a screening rule, not a confidence statement about loss against noise: the one-sided 95% lower bound of the
+    mean log loss is at least signal_ratio times max(noise SD of the logs, log(1 + floor%)). Its pass rate by true loss as a
+    multiple of the noise is 2x 5%, 3x 23%, 4x 53%, 6x 94%, 10x 100% (docs/decisions.md entry 7).
+    fix_ok is a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - min_recovery x (faulted - clean),
+    in direction-signed values, is above zero. Without "fixed" values the recovery fields are None and fix_ok is False.
     """
     n = len(blocks)
     if n < 2:
