@@ -69,7 +69,9 @@ def _parser() -> argparse.ArgumentParser:
     qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
     qual.add_argument("--scenario", type=Path, required=True)
     qual.add_argument("--clean", type=Path, required=True, help="the healthy scenario used for the noise floor")
-    qual.add_argument("--runs", type=int, default=3)
+    qual.add_argument("--runs", type=int, default=6, help="number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
+    qual.add_argument("--attempt", type=int, default=1, help="attempt number for this scenario on this testbed; it sets the default seed and is recorded")
+    qual.add_argument("--seed", type=int, help="seed for the block orders; default is derived from the scenario id and --attempt")
     qual.add_argument("--windows", type=int, default=12)
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
@@ -203,7 +205,10 @@ def cmd_qualify(args) -> int:
             raise SystemExit("--backend kvm needs --testbed")
         testbed = load_testbed(args.testbed)
         settle = lambda: time.sleep(testbed.warmup_s)
-    outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle)
+    try:
+        outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle, args.attempt, args.seed)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(json.dumps(outcome, indent=1))
     return 0 if outcome["qualified"] is not False else 1
 

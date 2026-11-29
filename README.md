@@ -11,7 +11,7 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
 | Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for every scenario except D8 and D10 (they need network and disk workload metrics) and S1 and S2 (Shift, on the cut list). The dev/held-out split is still to do |
-| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Run on AWS in sessions 1 to 3. D2 and D1 qualify at 2,500 requests/s (Gate 1 met, session 3). The other injectors have not run on the testbed yet |
+| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Run on AWS in sessions 1 to 3. D2 and D1 qualified at 2,500 requests/s under the earlier sequential rule (Gate 1 met, session 3); both must be re-qualified under the randomized-block rule. The other injectors have not run on the testbed yet |
 | KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Validated with `check-backend` on the testbed (session 3: 82 knobs read and rewrite cleanly) |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
 
@@ -217,10 +217,10 @@ What the testbed must provide:
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
-| `hyperion qualify` | Measures the noise floor on a healthy scenario, then the faulted and reference-fixed scenario, and reports whether the fault is at least 3 times the noise and the fix recovers at least half of it |
+| `hyperion qualify` | Runs blocks of one clean, one faulted and one reference-fixed run in a seeded random order (`--runs` is the number of blocks, at least 6). It qualifies a scenario only if the one-sided 95% lower bound of the mean log loss is at least 3 times the noise, and a one-sided 95% t-test shows the fix recovers more than 75% of the loss. It records the seed and the order of every run, and reports permutation p-values and a carryover check without using them to decide |
 
 ```bash
-uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 3
+uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6
 ```
 
 Go load generator tests:
