@@ -335,7 +335,7 @@ def requests_tables(seed, reps, tests):
     for each condition. Rank rule with m = 39 (one-sided FP 1/40). Pooled calibration uses 13 experiments from each state."""
     rng = np.random.default_rng(seed + 99)
     conditions = [("none", 0.0), ("uniform", 10.0), ("uniform", 30.0), ("stalls", 0.0)]
-    methods = ("per-state", "pooled", "default")
+    methods = ("per-state", "per-state ratio", "pooled", "default")
     hit = {}
     total = {}
     for _ in range(reps):
@@ -351,7 +351,8 @@ def requests_tables(seed, reps, tests):
             pooled = np.concatenate([cal[n][0][stat][:13] / cal[n][sdi][:13] for n in STATES])
             for (name, cond), res in test.items():
                 e, sd = res[0][stat], res[sdi]
-                got = {"per-state": e > cal[name][0][stat].max(), "pooled": e / sd > pooled.max(), "default": e - 2.2 * 1.5 * sd > 0}
+                own = cal[name][0][stat] / cal[name][sdi]
+                got = {"per-state": e > cal[name][0][stat].max(), "per-state ratio": e / sd > own.max(), "pooled": e / sd > pooled.max(), "default": e - 2.2 * 1.5 * sd > 0}
                 for m in methods:
                     key = (stat, m, name, cond)
                     hit[key] = hit.get(key, 0) + int(got[m].sum())
@@ -363,11 +364,11 @@ def requests_tables(seed, reps, tests):
         return rate(hit[k] / total[k]) if k in hit else "n/a"
 
     print(f"\nRequest-level model: {reps} repetitions x {tests} experiments per cell, rank rule m = 39 (nominal 2.5%), runner_abba, washout 1, floor 0")
-    for m, label in (("per-state", "calibrated on 39 no-change experiments of the same state"), ("pooled", "calibrated on the ratio contrast / baseline SD, 13 experiments from each state pooled"), ("default", "tier 0 default: contrast minus 2.2 x 1.5 x baseline SD")):
+    for m, label in (("per-state", "calibrated on 39 no-change experiments of the same state"), ("per-state ratio", "calibrated per state on the ratio contrast / baseline SD (what the code does)"), ("pooled", "calibrated on the ratio contrast / baseline SD, 13 experiments from each state pooled"), ("default", "tier 0 default: contrast minus 2.2 x 1.5 x baseline SD")):
         table(f"False positives with no change, {label}", ["statistic"] + names, [[stat] + [cell(stat, m, n, ("none", 0.0)) for n in names] for stat in REQUEST_STATS])
     cols = [(n, c) for n in names for c in conditions[1:] if not (c[0] == "stalls" and STATES[n].p_stall == 0)]
     head = ["statistic"] + [f"{n.split()[0]} {'uniform ' + format(c[1], 'g') + '%' if c[0] == 'uniform' else 'half the stalls'}" for n, c in cols]
-    for m, label in (("per-state", "calibrated per state"), ("pooled", "pooled ratio calibration"), ("default", "tier 0 default")):
+    for m, label in (("per-state", "calibrated per state, raw contrast"), ("per-state ratio", "calibrated per state on the ratio (what the code does)"), ("pooled", "pooled ratio calibration"), ("default", "tier 0 default")):
         table(f"Power: improved rate with a true change, {label}", head, [[stat] + [cell(stat, m, n, c) for n, c in cols] for stat in REQUEST_STATS])
 
 
@@ -416,19 +417,23 @@ def fixsize_table(seed, reps=40, tests=60):
     hit, total = {}, {}
     for _ in range(reps):
         for name, st in STATES.items():
-            cal, _, _ = experiment_stats(rng, st, 39)
+            cal, sd_cal, _ = experiment_stats(rng, st, 39)
             thr = {k: cal[k].max() for k in ("req-p99", "median-p99")}
+            ratio_thr = (cal["req-p99"] / sd_cal).max()
             for amt in (0.0, 40.0, 50.0):
-                res, _, _ = experiment_stats(rng, st, tests, "uniform", amt)
+                res, sd_test, _ = experiment_stats(rng, st, tests, "uniform", amt)
                 for k, limit in thr.items():
                     key = (k, name, amt)
                     hit[key] = hit.get(key, 0) + int(np.sum(res[k] > limit))
                     total[key] = total.get(key, 0) + tests
+                key = ("req-p99 on the ratio", name, amt)
+                hit[key] = hit.get(key, 0) + int(np.sum(res["req-p99"] / sd_test > ratio_thr))
+                total[key] = total.get(key, 0) + tests
     rows = []
-    for k in ("req-p99", "median-p99"):
+    for k in ("req-p99", "req-p99 on the ratio", "median-p99"):
         for name in STATES:
             rows.append([k, name] + [rate(hit[(k, name, a)] / total[(k, name, a)]) for a in (0.0, 40.0, 50.0)])
-    table("Power at realistic fix sizes: improved rate, 12 windows, rank rule m = 39 calibrated per state",
+    table("Power at realistic fix sizes: improved rate, 12 windows, rank rule m = 39 calibrated per state (raw contrast, and the baseline-scaled ratio the code uses)",
           ["statistic", "state", "no change (FP)", "40% reduction", "50% reduction"], rows)
 
 

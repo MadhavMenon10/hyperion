@@ -2,6 +2,7 @@ import random
 from statistics import fmean
 from typing import Literal
 
+from hyperion import verdictstats
 from hyperion.models import Verdict
 
 Direction = Literal["minimize", "maximize"]
@@ -36,6 +37,12 @@ def bootstrap_ci(
     return lo, hi
 
 
+def judge_segments(*args, **kwargs) -> Verdict:
+    """The verdict used by the runner and the harness: washout, the statistic for the goal metric, and a calibrated or
+    default interval. See hyperion.verdictstats."""
+    return verdictstats.judge(*args, **kwargs)
+
+
 def judge(
     control: list[float],
     treatment: list[float],
@@ -45,6 +52,8 @@ def judge(
     harmed_tenants: list[str] | None = None,
     seed: int = 0,
 ) -> Verdict:
+    """Legacy window-bootstrap judge. It resamples single windows as if independent, so its intervals are too narrow
+    ("improved" 13 to 22% of the time with no effect). Kept so tests can show that; nothing in the agent calls it."""
     if len(control) < 2 or len(treatment) < 2:
         raise ValueError("need at least two windows per arm")
     effect = relative_effect(control, treatment, direction)

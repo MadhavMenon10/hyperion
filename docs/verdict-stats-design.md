@@ -1,8 +1,8 @@
-# Honest verdict intervals: design note (T5, step 1), revision 2
+# Honest verdict intervals: design note (T5), revision 3
 
-Status: design only. No code in `src/` changes until this note is approved. Every table below is pasted from the output of `scripts/verdict_stats_sim.py` (fixed seed, about 2.5 minutes, `uv run python scripts/verdict_stats_sim.py`; `--only requests,length` runs the new parts). Two runs give identical output apart from the elapsed-time line.
+Status: approved by Najam on Nov 29 and implemented in this PR (decisions in section 11 and `docs/decisions.md` entry 11). Every table below is pasted from the output of `scripts/verdict_stats_sim.py` (fixed seed, about 2.5 minutes, `uv run python scripts/verdict_stats_sim.py`; `--only requests,length` runs the new parts). Two runs give identical output apart from the elapsed-time line.
 
-Revision 2 (Nov 29) applies Najam's decision 10 (`docs/decisions.md`): for latency percentile goals the arm statistic is the percentile over all requests in the kept windows, from merged per-window histograms (PR #11). Throughput and other averaged metrics use the mean of the kept windows. Without histograms the mean of window values is used and the verdict is marked `statistic="window_mean"`. The median proposed in revision 1 is dropped for latency goals. Sections 5.1 to 5.5 are unchanged evidence about the interval method. Sections 6 and 7 are new.
+Revision 2 applied Najam's decision 10 (`docs/decisions.md`): for latency percentile goals the arm statistic is the percentile over all requests in the kept windows, from merged per-window histograms (PR #11). Throughput and other averaged metrics use the mean of the kept windows. Without histograms the mean of window values is used and the verdict is marked `statistic="window_mean"`. The median proposed in revision 1 is dropped for latency goals. Sections 5.1 to 5.5 are the evidence about the interval method. Sections 6 and 7 cover the request-level statistic. Revision 3 adds the power at realistic fix sizes (section 6.6), the state-assignment rule with its thresholds (section 7.2), the decisions, and what was built.
 
 ## 1. Summary
 
@@ -10,8 +10,9 @@ Revision 2 (Nov 29) applies Najam's decision 10 (`docs/decisions.md`): for laten
 - The interval method stands: an A/A-calibrated ABBA contrast with washout of the first window of every segment, using a distribution-free rank rule. Calibrated per state, it holds its false-positive rate for the request-level percentile (1.6 to 3.1% at a 2.5% target, section 6.2).
 - New and important: with 12-window experiments (4 to 5 windows per arm), no statistic can tell a 10 or 30% change from chance stall bursts in the two stall-prone states we simulate (power 2 to 24%, section 6.3). The quiet healthy state is fine (100%). The cause is the recorded noise itself, not the statistic. Detecting a uniform 10% change needs about 19 windows per arm (median of window p99s) to 59 (request-level p99) in the rare-spike state. In the bursty state the median needs about 59, and the request-level p99 reaches only 11% even at 179 windows, with 57% for a 30% change (section 6.4).
 - The expectation that the request-level percentile catches a halved stall rate and the median misses it holds only in the bursty state, and only with long experiments: 38% at 59 windows per arm and 79% at 179, against 0 to 2% for the median. In the rare-spike state the stalls touch about 0.2% of requests, so no p99 statistic sees them (12% at 179 windows). Section 6.4.
+- At realistic fix sizes (40 and 50% latency reductions, section 6.6), the request-level p99 at 12 windows has 100% power in the healthy state and 7 to 21% in the two stall-prone states. Twelve windows are viable only where noise is quiet.
 - Pooling calibration across states does not work: the three states are not exchangeable. False positives reach 5.7% in the rare-spike state and power in the bursty state falls to 1 to 4% (sections 6.2 and 6.3). Calibration has to be per state. The tier 0 default built on the baseline SD is also not safe in the rare-spike state: 6.6% false positives for the request-level p99.
-- Consequences are in section 7: calibration per state needs about 40 minutes of idle recording per state at m = 39 (about 2 hours per testbed), more than the 65 minutes first proposed. Only the runner's verdicts need it. Decisions are in section 11.
+- Consequences are in section 7: calibration per state needs about 40 minutes of idle recording per state at m = 39 (about 2 hours per testbed), more than the 65 minutes first proposed. Only the runner's verdicts need it. The decisions are in section 11.
 
 ## 2. What is wrong today
 
@@ -220,6 +221,17 @@ Calibrated per state (39 no-change experiments from the state being tested):
 | median-p999 | 2.2% | 1.9% | 2.4% |
 | mean-p999 | 2.1% | 2.7% | 2.7% |
 
+Calibrated per state on the ratio contrast / baseline SD (what the code does, section 7):
+
+| statistic | N1 (healthy) | D2 (rare spikes) | D4 (bursty stalls) |
+|---|---|---|---|
+| req-p99 | 3.5% | 2.6% | 3.2% |
+| median-p99 | 3.0% | 1.8% | 3.2% |
+| mean-p99 | 2.9% | 2.8% | 3.1% |
+| req-p999 | 2.3% | 2.9% | 2.8% |
+| median-p999 | 2.3% | 2.5% | 3.5% |
+| mean-p999 | 2.8% | 2.9% | 2.7% |
+
 Calibrated on the ratio contrast / baseline SD, with 13 experiments from each state pooled (what a single calibration for all scenarios would do):
 
 | statistic | N1 (healthy) | D2 (rare spikes) | D4 (bursty stalls) |
@@ -248,7 +260,7 @@ The default was derived under Gaussian noise and is not safe here: 6.6% in the r
 
 ### 6.3 Power at 12 windows
 
-Improved rate with a true change, 12-window runner experiments. Calibrated per state:
+Improved rate with a true change, 12-window runner experiments. Calibrated per state on the raw contrast (an upper bound on what the ratio rule can do):
 
 | statistic | N1 uniform 10% | N1 uniform 30% | D2 uniform 10% | D2 uniform 30% | D2 half the stalls | D4 uniform 10% | D4 uniform 30% | D4 half the stalls |
 |---|---|---|---|---|---|---|---|---|
@@ -258,6 +270,17 @@ Improved rate with a true change, 12-window runner experiments. Calibrated per s
 | req-p999 | 99.4% | 100.0% | 3.0% | 5.8% | 2.8% | 4.2% | 6.2% | 6.2% |
 | median-p999 | 98.8% | 100.0% | 2.8% | 6.2% | 1.8% | 3.5% | 8.3% | 2.8% |
 | mean-p999 | 99.7% | 100.0% | 3.4% | 7.0% | 2.1% | 3.9% | 8.9% | 5.4% |
+
+Per state on the ratio (what the code does):
+
+| statistic | N1 uniform 10% | N1 uniform 30% | D2 uniform 10% | D2 uniform 30% | D2 half the stalls | D4 uniform 10% | D4 uniform 30% | D4 half the stalls |
+|---|---|---|---|---|---|---|---|---|
+| req-p99 | 100.0% | 100.0% | 8.9% | 17.5% | 3.0% | 4.2% | 5.1% | 4.7% |
+| median-p99 | 100.0% | 100.0% | 17.9% | 28.9% | 1.9% | 4.4% | 7.8% | 3.0% |
+| mean-p99 | 100.0% | 100.0% | 4.0% | 8.3% | 2.8% | 4.2% | 6.2% | 4.1% |
+| req-p999 | 97.0% | 100.0% | 3.2% | 4.1% | 3.1% | 3.6% | 4.3% | 4.6% |
+| median-p999 | 95.5% | 100.0% | 12.4% | 15.8% | 2.2% | 4.0% | 7.0% | 2.6% |
+| mean-p999 | 98.2% | 100.0% | 3.8% | 5.0% | 2.8% | 4.0% | 6.0% | 4.1% |
 
 Pooled ratio calibration:
 
@@ -320,11 +343,29 @@ What this shows:
 - Halved stall frequency (case ii). The median never sees it (0 to 4%). The request-level p99 sees it in the bursty state: 13% at 19 windows, 38% at 59, 79% at 179. In the rare-spike state it does not (2 to 12%), because the stalls are about 0.2% of requests and p99 is the 99th percentile of 100% of them. A p999 goal would be more sensitive, but p999 is noisier (section 6.3).
 - The mean of window p99s also sees halved stalls in the bursty state (79% at 179) but needs the largest thresholds and is the weakest on uniform changes.
 
-That premise holds in the bursty state and not in the rare-spike one. Experiments of 12 windows are far too short either way. A 179-window arm is a 360-window experiment: 30 minutes, against the episode's 30-minute budget. That is a conflict to decide (section 11, item 1).
+That premise holds in the bursty state and not in the rare-spike one. Experiments of 12 windows are far too short either way. A 179-window arm is a 360-window experiment: 30 minutes, against the episode's 30-minute budget. That conflict is decided in section 11, item 2: the design length is a setting, and the choice is made from Session 4 data.
 
 ### 6.5 False commits per episode
 
 With a 2.5% false-positive rate per experiment, a tuner that runs 6 no-change experiments commits at least one false change with probability 1 - 0.975^6 = 14.2%. For do-nothing scenarios that caps the "kept no change" rate of a busy tuner at about 86%, against the 80% target of criterion 3, with little room if the real false-positive rate is above nominal. This is a property of a tuner's strategy, not a flaw in the interval. It is why criterion 3 should be read together with how many experiments each tuner ran.
+
+### 6.6 Power at realistic fix sizes
+
+Qualified faults lose 100% or more, and qualification needs a fix to recover at least 75%, so real fixes cut latency by tens of percent, not 10%. Rank rule m = 39, calibrated per state, 12 windows, request-level p99, with latency reduced uniformly by 40 and 50%:
+
+| statistic | state | no change (FP) | 40% reduction | 50% reduction |
+|---|---|---|---|---|
+| req-p99 | N1 (healthy) | 0.7% | 100.0% | 100.0% |
+| req-p99 | D2 (rare spikes) | 1.9% | 11.0% | 15.6% |
+| req-p99 | D4 (bursty stalls) | 3.0% | 11.2% | 14.8% |
+| req-p99 on the ratio | N1 (healthy) | 2.7% | 100.0% | 100.0% |
+| req-p99 on the ratio | D2 (rare spikes) | 3.0% | 18.8% | 21.3% |
+| req-p99 on the ratio | D4 (bursty stalls) | 3.6% | 7.0% | 7.9% |
+| median-p99 | N1 (healthy) | 1.7% | 100.0% | 100.0% |
+| median-p99 | D2 (rare spikes) | 2.2% | 48.2% | 63.0% |
+| median-p99 | D4 (bursty stalls) | 2.4% | 12.5% | 16.7% |
+
+In the healthy state 12 windows are enough (100%). In the stall-prone states the request-level p99 detects 40 and 50% reductions 11 to 16% of the time on the raw contrast and 7 to 21% on the ratio the code uses. The median of window p99s does better in the rare-spike state (63% on the raw contrast at 50%) and no better in the bursty one. So 12 windows are not viable for stall-prone scenarios, and the design length has to be a setting (section 11, item 2).
 
 ## 7. The recommendation, and where each threshold comes from
 
@@ -333,9 +374,9 @@ Option (a) with these parts. Items 1 and 2 follow decision 10.
 1. Statistic. Latency percentile goals (p50_us, p99_us, p999_us): the percentile over all requests in the arm's kept windows, from merged histograms, using the midpoint rule in `hyperion.latency_hist`. Averaged metrics (rps, ops/s, MB/s, Gbps, cpu_pct): the mean of the kept windows. If any kept window lacks a histogram, the mean of window values is used for both arms, and `statistic="window_mean"` is recorded. Statistics are never mixed in one comparison.
 2. Washout: the first window of every segment, as in section 3.
 3. The spread that scales tier 0 and tier 1, pinned. It is the SD of the 12 baseline windows' own window values of the goal metric (for a latency goal, the 12 `p99_us` values), as a percent of their mean. It is the SD, not the MAD or any outlier-resistant spread, so a spike in the baseline makes the rule more cautious. The 12 windows are the episode's setup baseline (`harness.setup`, `baseline_windows`). Every idle piece is built like a live experiment: its own 12 preceding windows are its baseline, and its T design windows follow them. Pieces are cut from one stretch with a stride of T, so a piece's baseline overlaps the previous piece's design windows. A stretch for m pieces is m x T + 12 windows.
-4. Tier 1, per state. Interval `effect - r_max x spread` to `effect - r_min x spread`, with r the contrast / spread ratios of the pieces from the same state. With m = 39, each side is 1/40 = 2.5%. Pooling states is not allowed (section 6.2).
+4. Tier 1, per state. Interval `effect - r_max x spread` to `effect - r_min x spread`, with r the contrast / spread ratios of the pieces from the same state, the shape and the statistic. With m = 39, each side is 1/40 = 2.5%. Pooling states is not allowed (section 6.2). The ratio makes scenarios with different noise levels in one state comparable, and it costs power against the raw contrast (section 6.3). The simulated false-positive rate of this rule is 1.8 to 3.6% (section 6.2).
 5. Only the runner's experiments need a calibration. The harness alternate scoring and the end-of-episode comparison feed `goal_effect_pct`, and `grader` and `analysis` read their `effect_pct` and `fairness_ok`, not their outcome or interval. They are reported with `calibration="default"`.
-6. Tier 0, the default before a calibration exists. The baseline-SD rule is not safe in stall-prone states (6.6% false positives). Options are in section 11, item 4.
+6. Tier 0, the default before a calibration exists. The baseline-SD rule is not safe in stall-prone states (6.6% false positives). Decided in section 11, item 5: development sessions only, always marked.
 
 ### 7.1 Calibration states and recording length
 
@@ -345,9 +386,22 @@ At m = 39 and the runner shape (T = 12), a state's stretch is 39 x 12 + 12 = 480
 
 Timing: Session 4 (Madhav, Nov 30 to Dec 1) for his testbed; Session 5 (Najam, Dec 3 to 4) for the other. The histogram change (PR #11) must be built on the testbed first: `setup_host.sh` rebuilds `hyperion-loadgen`, and it must be rerun after the bundle copy, before recording. Until then the recordings have no histograms, and a calibration for the request-level statistic cannot be built from them.
 
-### 7.2 Which state a scenario belongs to
+### 7.2 Which state a scenario belongs to (pre-registered rule)
 
-Not yet decided, and it matters. A scenario needs the calibration of its own state, and the 12 baseline windows cannot reveal it: with 12% of windows spiking, 21% of rare-spike baselines contain no spike at all. Two candidates: (a) a stall index computed from the scenario's own qualification windows (the T4 qualification produces 6 clean, 6 faulted and 6 fixed runs of 24 windows each), the share of windows with p99 above 1.5 times the median, with a threshold to choose from the Session 4 data; (b) a new field in the scenario file (Hamza's file, a shared interface). Recommendation: (a), recorded in the calibration file.
+Never by fault type, because the fault type is ground truth the tuner is not given, and the commit statistic must match the scoring statistic. By a rule computed from the scenario's own qualification windows:
+
+- Stall index S: over the scenario's faulted qualification runs (one goal-metric window series per run, the first window of each run dropped), the share of windows above 1.9 times that run's median.
+- healthy if S < 2%; rare_spike if 2% <= S < 15%; bursty if S >= 15%.
+
+The thresholds come from the model's three states, whose indices are well apart:
+
+| state | mean | 5th percentile | median | 95th percentile |
+|---|---|---|---|---|
+| N1 (healthy) | 0.0% | 0.0% | 0.0% | 0.0% |
+| D2 (rare spikes) | 6.7% | 3.5% | 6.9% | 9.7% |
+| D4 (bursty stalls) | 25.2% | 19.4% | 25.0% | 31.2% |
+
+The thresholds are registered now and changed only before any held-out scenario is classified, from the D4 recording in Session 4. `hyperion calibrate --assign SCENARIO=FILE[,FILE]` computes the index from one metrics file per faulted run and stores the state and the index in the calibration file. The T4 qualification output records run means only, not windows, so it does not yet feed this; saving each run's windows in `qualify` is a follow-up on PR #9 (together with the request-level statistic for qualification).
 
 ### 7.3 How the first recordings test exchangeability
 
@@ -368,7 +422,7 @@ Not yet decided, and it matters. A scenario needs the calibration of its own sta
 | `design` | interleaved, before_after, guard_stopped, no_changes | unchanged |
 | `residue_pct`, `settled` | unchanged | unchanged |
 
-Proposed new fields, which need approval because `models.py` is shared. `calibration: Literal["testbed", "default"] = "default"` lets `analysis` report how many verdicts used the default rule. `statistic: Literal["request_percentile", "window_mean"] = "window_mean"` records which statistic produced the verdict (decision 10 asks for the `window_mean` mark when histograms are missing). Both defaults keep old JSON readable.
+New fields, approved, optional with defaults. `calibration: Literal["testbed", "default"] = "default"` lets `analysis` report how many verdicts used the default rule. `statistic: Literal["request_percentile", "window_mean"] = "window_mean"` records which statistic produced the verdict (decision 10 asks for the `window_mean` mark when histograms are missing). Both defaults keep old JSON readable.
 
 ## 9. The call sites and the restart path
 
@@ -376,31 +430,38 @@ Proposed new fields, which need approval because `models.py` is shared. `calibra
 2. Guard-stopped. No inference. `_guard_verdict` sets `outcome = "worse"` from the guard's own rule, `effect_pct` from the windows seen, and both interval ends equal to the effect. The `treatment * 2` duplication goes. `design = "guard_stopped"` already says the interval is not an inference.
 3. Restart-only before/after in the runner (6 and 6 windows). Same method, calibration key `before_after_6_6` per state, cut from the same stretch as the interleaved pieces. It cannot cancel drift, so the verdict is only as good as the A/A pieces of that shape. If no calibration exists, tier 0 applies. Its half-width has no drift allowance. It was simulated at 0.1 and 0.5% per window with Gaussian noise (false positives 1.5% and 0.4%, window-mean statistic), and the request-level model was not simulated for this shape. The harness restart scoring (10 and 10) is not calibrated (section 7, item 5).
 4. Harness alternate scoring of kept changes. Same statistic and washout, reported with `calibration="default"`. This path produces `goal_effect_pct`, the headline number in `analysis`, so the choice of statistic changes reported effects for every tuner by the same rule. Its outcome and interval are not read by `grader` or `analysis`.
-5. End of episode (`end_state`, the 12 baseline windows against the 20 end windows). For a tuner that runs experiments, the gap between the two sets is the whole episode, and a step or drift can enter during it. For `do_nothing` there is no gap, so its contrasts are not a null for the other tuners, and idle recordings do not have that gap either. A valid null would need idle runs as long as an episode, at least 19 per testbed, which is about 10 hours. So this verdict cannot be calibrated cheaply. Proposal: `end_state` keeps reporting `effect_pct` but sets `outcome = "no_change"` and is not an inference. `grader.left_residue` then stops reading `end_state.outcome`. Residue evidence already exists per experiment: `settled` and `residue_pct` (the grader already counts `unsettled_experiments`). Set `left_residue` from the last experiment's `settled == False`. This changes `grader.py`.
+5. End of episode (`end_state`, the 12 baseline windows against the 20 end windows). For a tuner that runs experiments, the gap between the two sets is the whole episode, and a step or drift can enter during it. For `do_nothing` there is no gap, so its contrasts are not a null for the other tuners, and idle recordings do not have that gap either. A valid null would need idle runs as long as an episode, at least 19 per testbed, which is about 10 hours. So this verdict cannot be calibrated cheaply. Decided and built: `end_state` keeps reporting `effect_pct` but sets `outcome = "no_change"` and is not an inference. `grader.left_residue` then stops reading `end_state.outcome`. Residue evidence already exists per experiment: `settled` and `residue_pct` (the grader already counts `unsettled_experiments`). Set `left_residue` from the last experiment's `settled == False`. This changed `grader.py`.
 
 ## 10. Per testbed (ties to T7)
 
-The calibration is one more per-testbed artifact next to the noise floor and the stock profile. Proposed shape, to be keyed by the testbed ID field T7 introduces: a JSON file on the testbed (for example `/etc/hyperion/calibration.json`) and a copy in the results, holding for each design shape the statistic, the washout, the piece length, the three state names, and the list of ratios with their source piece. Verdict code loads it by testbed ID. A file whose shape or washout does not match the code is ignored, with tier 0 used instead and a warning. No threshold is shared between testbeds.
+The calibration is one more per-testbed artifact next to the noise floor and the stock profile. Shape, keyed by the testbed ID (`extra.testbed_id` in `testbed.yaml`, with the placeholder `madhav-1` until T7 adds a real field): a JSON file on the testbed (for example `/etc/hyperion/calibration.json`) and a copy in the results, holding for each design shape the statistic, the washout, the piece length, the three state names, and the list of ratios with their source piece. Verdict code loads it by testbed ID. A file whose shape or washout does not match the code is ignored, with tier 0 used instead and a warning. No threshold is shared between testbeds.
 
 Fairness. `runner._fairness` and `harness.score` still compare window means of other tenants without washout. That is the same defect in a different place, and the outliers affect it the same way. I leave it out of this task and list it for the T10 review.
 
-## 11. Needs decision
+## 11. Decisions (Najam, 2026-11-29)
 
-Already approved and unchanged: `noise_floor_pct` as the smallest effect worth keeping, the `Verdict.calibration` field, idle recordings, the end-of-episode verdict no longer judged (with `left_residue` from the last experiment's `settled` flag), and `verdictstats.py`. The new findings need these:
+Recorded in `docs/decisions.md` entry 11.
 
-1. Experiment length in stall-prone states (section 6.4). At 12 windows the verdict cannot separate a 10 to 30% change from chance stall bursts in a rare-spike or bursty state. Options: (a) keep 12 windows and accept that such scenarios mostly give "no change" unless the effect is large; (b) extend an experiment in blocks until its interval resolves or a window cap is reached; (c) fix longer experiments (about 60 windows per arm, 10 minutes) for stall-prone scenarios. A 179-window arm (30 minutes) does not fit the episode's 30-minute budget. Recommendation: (b), with the cap set after the Session 4 recordings show how stall-prone D4, D5 and D10 are. Until then, (a).
-2. Per-state calibration and where a scenario's state comes from (section 7.2). Recommendation: per state, with the state taken from the scenario's own qualification windows.
-3. Recording length (section 7.1): m = 39 (2 hours of idle recording per testbed, 2.5% per side) or m = 19 (1 hour, 5% per side). m = 39 was approved when the cost was 65 minutes. Recommendation: still 39 for Madhav's testbed, where the final runs depend on it, and reconsider for Najam's after Session 4.
-4. Tier 0 default (section 6.2): it has 6.6% false positives in the rare-spike state. Options: (a) accept it for dev sessions only, always marked `calibration="default"`, and refuse to run the final benchmark on a testbed without a calibration file; (b) make it never say "improved" below about 70% until a calibration exists. Recommendation: (a).
-5. The new `Verdict.statistic` field (section 8), next to `calibration`. Recommendation: yes.
-6. Whether `collect_results.sh` should copy `metrics.jsonl` (Madhav's file). Recommendation: yes, with his agreement.
-7. Session 4 prerequisite: rebuild the load generator from the histogram PR (#11) before recording, and 6 real A/A experiments per state (section 7.3).
+1. Decision 10 stands for all latency goals. The statistic follows the goal metric in the scenario file, never the fault type: choosing by fault type would use ground truth, and the commit statistic must match the scoring statistic. Known trade-off, from section 6.4: for uniform shifts the median of window p99s is far more efficient (it detects a 10% change from about 19 windows per arm in the rare-spike state, where the request-level p99 needs about 59), and it is blind to stalls.
+2. Experiment length: keep 12 windows for now, but as a setting, not a constant. The design length is `--block-windows` (default 3), which fixes the segment lengths, and the calibration is keyed by it (`interleaved_b3`, `interleaved_b5`, and so on), so a longer design needs its own recording. The decision is made from Session 4 data before Gate 2 (Dec 6).
+3. Per-state calibration with three states: healthy (N1), rare-spike (D2), bursty (D4). Each scenario is assigned by the pre-registered stall-index rule of section 7.2, never by fault type.
+4. m = 39 per state: 480 windows (40 minutes) per state, about 2 hours of recording per testbed.
+5. Tier 0 for dev sessions only, always marked `calibration="default"`. `hyperion bench --final`, or any held-out scenario, refuses to start without a calibration file for the testbed with at least 39 ratios for each scenario's state.
+6. The `Verdict.statistic` and `Verdict.calibration` fields (optional, with defaults), `collect_results.sh` copying `metrics.jsonl` (proposed to Madhav in the PR body, his file is not edited), and the Session 4 prerequisites (rebuild the load generator, 6 same-value A/A experiments per state). D4 is recorded early in Session 4.
 
-## 12. What step 2 would build, tests first
+Still open, for Session 4 data: the experiment length for stall-prone scenarios (section 6.4), and the stall-index thresholds (section 7.2).
 
-- `tests/test_verdict_stats.py`, written before any change to `stats.py`: with AR(1) noise (phi 0.6 and 0.8), a linear drift and no true effect, "improved" is at most 5% over at least 2,000 seeded experiments, and the current `judge` fails that (13 to 22%). A true effect of 3 times the noise SD is detected in at least 80%. A request-level case: per-window histograms from the section 6.1 model, null false positives at most 5% per state when calibrated per state, and the pooled calibration shown to fail. The washout window sets in section 3. The statistic rule (request percentile for latency goals, mean for averaged metrics, `window_mean` fallback, never mixed). A/A calibration file round trip, and the tier 0 default. Fixed seeds, under about 20 s.
-- `src/hyperion/verdictstats.py` (approved), called by `stats.py`: the new judge, calibration loading, and the default. `runner.py` and `harness.py`: keep window order and segments, and call the judge with the design. `models.py`: the optional field, if approved.
-- Existing tests must pass, or each change is explained. `docs/` and the README gain the calibration steps.
+## 12. What was built
+
+- `src/hyperion/verdictstats.py` (new, called by `stats.py`): segments and washout, the statistic by goal metric (request-level percentile from merged histograms for p50/p99/p999 goals, the window mean otherwise and as the marked fallback, never mixed in one comparison), tier 0 and the rank-rule tier 1, the calibration file (load, save, shape, washout and statistic checks, a placeholder-safe testbed ID), pieces built like live experiments (12 preceding baseline windows, stride T), the stall index and state assignment, and `final_problems`.
+- `stats.py`: `judge_segments` calls it. The old `judge` stays as a documented legacy function so a test can show it fails the false-positive requirement.
+- `runner.py` and `harness.py` keep window order and segments. The runner takes the calibration, the scenario ID and the setup baseline. The guard stop is no longer an inference (outcome from the guard, interval equal to the effect). The end-of-episode comparison reports an effect and is never judged. The harness alternate scoring uses the new statistic with `calibration="default"`.
+- `grader.py`: `left_residue` is the last experiment's `settled == False`.
+- `cli.py`: `hyperion calibrate` builds the file from metrics recordings; `--calibration` on `run` and `bench`; `bench --final` refusal. The testbed ID is `extra.testbed_id` in `testbed.yaml`, with the placeholder `madhav-1` and a warning until T7 adds a real field.
+- `models.py`: `Verdict.statistic` and `Verdict.calibration`.
+- `tests/test_verdict_stats.py`: 27 tests, about 10 s. The legacy judge says improved 12 to 14% of the time with no effect (the test requires more than 8%), the default rule 0.1 to 0.3%, and the calibrated rule at most 5%. Per-state request-level false positives are 0.8%, 3.7% and 1.7% (healthy, rare-spike, bursty), and pooling the states gives 4.5% in the rare-spike state. The rest cover washout, the statistic rules, the calibration file, the refusal, `hyperion calibrate`, state assignment, the guard and end-state changes, and `left_residue`.
+
+Not built, by design: calibration of the harness alternate scoring, a calibration for stall-prone experiment lengths beyond 12 windows, and saving windows in `qualify`.
 
 ## 13. Limits of this evidence
 
