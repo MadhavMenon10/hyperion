@@ -79,7 +79,7 @@ The role is the only thing used after this section. The template is `infra/opera
 CloudShell (admin). Upload `infra/operator-role.yaml` with CloudShell's Actions, Upload file. Then:
 
 ```bash
-aws cloudformation deploy --template-file operator-role.yaml --stack-name hyperion-operator-role --capabilities CAPABILITY_NAMED_IAM
+aws cloudformation deploy --template-file operator-role.yaml --stack-name hyperion-access --capabilities CAPABILITY_NAMED_IAM
 ```
 
 CloudShell (admin). Create the profile. CloudShell keeps its credentials in its container, so the profile takes them from there.
@@ -92,7 +92,7 @@ aws configure set region "$REGION" --profile hyperion
 aws sts get-caller-identity --profile hyperion --query Arn --output text
 ```
 
-The last line must show `assumed-role/HyperionOperator`. If it fails with "Unable to locate credentials", the `credential_source` value is wrong for CloudShell. Stop and say so. A fallback that needs no profile is to switch to the role in the console, open CloudShell there, and set `P=""` wherever this runbook sets `P="--profile hyperion"`. Both options are unverified.
+The last line must show `assumed-role/HyperionOperator`. This profile setting worked in all three of Madhav's sessions.
 
 The role allows 4 hours per session. If your console login is itself an assumed role, AWS caps a chained session at 1 hour, and you will need to repeat the profile check each hour.
 
@@ -126,7 +126,7 @@ AMI=$(aws ssm get-parameter $P --name /aws/service/canonical/ubuntu/server/22.04
 aws ec2 describe-images $P --image-ids "$AMI" --query 'Images[0].[OwnerId,ImageOwnerAlias,Name]' --output text
 ```
 
-This is the image Madhav launched in sessions 1 to 3 with this role, so it worked there. The role launches only images whose owner alias is `amazon`, and the second command shows the alias. This check confirms it for your account and region. If the parameter is not found or the alias is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
+Madhav launched this image with this role in sessions 1 and 2 (session 3 reused the session 2 image), so it worked there. The role launches only images whose owner alias is `amazon`, and the second command shows the alias. This check confirms it for your account and region. If the parameter is not found or the alias is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
 
 ## 5. Launch (CloudShell, hyperion)
 
@@ -141,11 +141,12 @@ aws ec2 run-instances $P \
   --cpu-options "NestedVirtualization=enabled" \
   --subnet-id "$SUBNET" --security-group-ids "$SG" \
   --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$VOLUME_GIB,VolumeType=gp3,Encrypted=true,DeleteOnTermination=true}" \
+  --metadata-options "HttpTokens=required,HttpEndpoint=enabled" \
   --instance-initiated-shutdown-behavior stop \
   --tag-specifications 'ResourceType=instance,Tags=[{Key=Project,Value=hyperion},{Key=Name,Value=hyperion-testbed}]' 'ResourceType=volume,Tags=[{Key=Project,Value=hyperion}]'
 ```
 
-Notes on the flags. Both tag specifications are required: the role denies an untagged instance and an untagged volume. Do not tag the network interface; the role cannot. There is no key pair and no instance profile. Access is by EC2 Instance Connect, and the instance gets no AWS credentials. The shutdown behavior is stop, not terminate, so `unattended.sh` can never delete the machine.
+Notes on the flags. Both tag specifications are required: the role denies an untagged instance and an untagged volume. Do not tag the network interface; the role cannot. The metadata options require IMDSv2. There is no key pair and no instance profile. Access is by EC2 Instance Connect, and the instance gets no AWS credentials. The shutdown behavior is stop, not terminate, so `unattended.sh` can never delete the machine.
 
 Then wait and verify. The lookups in the README find only a running instance, so wait first.
 
@@ -159,9 +160,11 @@ The output must show nested virtualization enabled. If the field is missing or s
 
 ## 6. Get the code onto the instance
 
-Follow the README section "Moving code and results without credentials", steps 1 to 3: [Moving code and results without credentials](../README.md#moving-code-and-results-without-credentials). That section is the single source for the bundle, the CloudShell variables and the `eic` helper. On a new instance, step 3 uses its clone-from-bundle line instead of `git fetch`.
+Follow the README section "Moving code and results without credentials", steps 1 to 3: [Moving code and results without credentials](../README.md#moving-code-and-results-without-credentials). That section is the single source for the bundle, the CloudShell variables and the `eic` helper. On a fresh instance, run only the clone-from-bundle line from step 3 (`git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion`, as root), then `git -C /opt/hyperion remote remove origin`. Skip the `git bundle verify`, `git fetch` and `uv sync` lines: `uv sync` needs uv, which `setup_host.sh` installs in section 8, and it runs the sync itself.
 
 Two additions.
+
+The console's Connect button will not work for this instance. The group has no rule for the EC2 Instance Connect service addresses, and that is intended: the only way in is CloudShell with a temporary /32 rule.
 
 Close the door right after every copy. The README's step 2 opens SSH to CloudShell's address. Do not leave it open. Run this in the same CloudShell tab, where `$P`, `$SG` and `$MYIP` are still set:
 
@@ -194,7 +197,7 @@ tail -f /var/lib/hyperion-step.log
 
 ## 7. Check the kernel (Instance)
 
-Madhav's sessions 1 to 3 ran this image on kernel `6.8.0-1070-aws`. This check confirms yours matches before you build:
+Madhav's sessions ran this image on kernel `6.8.0-1070-aws` (session 3 reused the session 2 image). This check confirms yours matches before you build:
 
 ```bash
 uname -r
@@ -240,7 +243,7 @@ scripts/testbed/validate_cgroups.sh
 
 These run many resets. After a stop and start, run `scripts/testbed/reset.sh` first (inferred from `reset.sh`, which reverts the snapshots and starts the load generator and collector). The first reset after a boot also re-reads the VM disks once (`prewarm.sh`), which takes several minutes.
 
-Six noise runs on the healthy scenario:
+Both commands below average 24 windows per run by default, as Madhav's session 3 references did, so no `--windows` flag is given. Six noise runs on the healthy scenario:
 
 ```bash
 .venv/bin/hyperion noise --scenario scenarios/n1.yaml --runs 6 --backend kvm --testbed /etc/hyperion/testbed.yaml --out /var/lib/hyperion/noise-n1.json
@@ -252,17 +255,17 @@ Then qualify D2 with 6 runs:
 .venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 | tee /var/lib/hyperion/qualify-d2.json
 ```
 
-Under the new qualification rule, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused. This needs the code from the qualification rule change (T4).
+Under the new qualification rule, which needs PR #9, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused.
 
-Compare the printed `loss_pct`, `recovery` and `noise_log_sd_pct` with Madhav's reference: loss 106%, recovery 0.915, noise 5.95%. If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
+Compare the printed `loss_pct`, `recovery` and `noise_log_sd_pct` with Madhav's reference: loss 106%, recovery 0.915 (same meaning as before), and noise about 6.8% under the new estimator (the sample SD of log values, recomputed from session 3's 4 clean runs, which were run in the old sequential order, so treat it as a rough guide). If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
 
 For a long run you will not watch, use `unattended.sh`. It runs the command in the background and shuts the instance down when it ends, or after the hours you give, so a forgotten run cannot cost much. Output goes to its own log, so redirect inside a shell:
 
 ```bash
-scripts/testbed/unattended.sh 4 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 > /var/lib/hyperion/qualify-d2.json'
+scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 > /var/lib/hyperion/qualify-d2.json'
 ```
 
-The run time is not recorded in the repo, so the first hour limit is a guess. After it shuts down, start the instance again (section 11) to collect results.
+Run time for the 18-run qualify at 24 windows (25 measured per run, one is dropped): measuring is 18 x 25 x 5 s = 37.5 minutes. Each run also sleeps the testbed's `warmup_s` twice (30 s each, once after the reset and once in `settle`), which is 18 minutes. Add 18 resets. At the 2 to 3 minute reset target, the total is about 1.5 to 1.8 hours. If a reset still takes 13 minutes, as the first one did, it is about 4.8 hours. Six hours covers both. Change it once Session 4 has measured the reset time. After it shuts down, start the instance again (section 11) to collect results.
 
 ## 10. Results out
 
@@ -292,6 +295,35 @@ aws ec2 start-instances $P --instance-ids "$IID"
 aws ec2 wait instance-running $P --instance-ids "$IID"
 ```
 
+## 12. Tear down (CloudShell, hyperion, then admin)
+
+The repo has no teardown steps, so these are new. Do them when the testbed is finished. The order matters: the group cannot be deleted while the instance exists. The EBS volume goes with the instance because the launch sets `DeleteOnTermination=true`.
+
+```bash
+aws ec2 terminate-instances $P --instance-ids "$IID"
+aws ec2 wait instance-terminated $P --instance-ids "$IID"
+aws ec2 delete-security-group $P --group-id "$SG"
+aws ec2 describe-images $P --owners self --filters Name=tag:Project,Values=hyperion --query 'Images[].[ImageId,Name]' --output text
+aws ec2 describe-snapshots $P --owner-ids self --filters Name=tag:Project,Values=hyperion --query 'Snapshots[].[SnapshotId,Description]' --output text
+```
+
+For each image the last two commands list, deregister it, then delete its snapshot (the role allows both for tagged ones):
+
+```bash
+aws ec2 deregister-image $P --image-id "$IMAGE_ID"
+aws ec2 delete-snapshot $P --snapshot-id "$SNAPSHOT_ID"
+```
+
+Then, in CloudShell as admin, remove the role and the budget, and delete the files you copied:
+
+```bash
+aws cloudformation delete-stack --stack-name hyperion-access
+aws budgets delete-budget --account-id "$ACCOUNT_ID" --budget-name hyperion-monthly
+rm -f ~/eic ~/eic.pub ~/hyperion-main.bundle ~/hyperion-results-*
+```
+
+Last, check nothing is still billing: `aws ec2 describe-instances` and `describe-volumes` with the admin login should show no running or stopped instance and no volume for the project (terminated instances stay listed for about an hour).
+
 ## First session checklist
 
 - [ ] Paid plan confirmed, quota at least 4 vCPUs, budget alarm created
@@ -309,7 +341,7 @@ aws ec2 wait instance-running $P --instance-ids "$IID"
 - [ ] `validate_cgroups.sh`, all cases PASS
 - [ ] `check-backend`
 - [ ] 6 noise runs on N1
-- [ ] `qualify` D2 with `--runs 6`, compared with loss 106%, recovery 0.915, noise 5.95%
+- [ ] `qualify` D2 with `--runs 6`, compared with loss 106%, recovery 0.915, noise about 6.8% (rough guide)
 - [ ] `collect_results.sh`, copy out, rule revoked, `push_results.sh`
 - [ ] Instance stopped, state `stopped`, rules print `[]`
 
@@ -337,4 +369,4 @@ Things the role cannot do, which affect this runbook:
 - It cannot allocate an Elastic IP, so the public address changes on every start.
 - It cannot create a key pair or pass an instance profile, which is intended.
 
-Madhav launched with this role, an encrypted gp3 root volume and the Canonical 22.04 image from the SSM path in section 4 in sessions 1 to 3, so the image alias and the encrypted disk worked there with no extra KMS permission. Sections 4 and 5 check the same things in your account. The CloudShell profile setting in section 2 is the one step not confirmed by his sessions.
+Madhav launched with this role, an encrypted gp3 root volume and the Canonical 22.04 image from the SSM path in section 4 in sessions 1 and 2 (session 3 reused the session 2 image), so the image alias and the encrypted disk worked there with no extra KMS permission. Sections 4 and 5 check the same things in your account.
