@@ -147,6 +147,16 @@ start_loadgen() {
         /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
 }
 
+sync_guest_clock() {
+    local vm="$1" guest
+    mkdir -p "$STATE_DIR/raw"
+    guest="$(virsh domtime "$vm" 2>/dev/null | awk '/Time:/ {print $2}' || true)"
+    if [[ "$guest" =~ ^[0-9]+$ ]]; then
+        echo "$(date -u +%FT%TZ) $vm guest_clock_behind_s $(( $(date +%s) - guest ))" >> "$STATE_DIR/raw/clock-offsets.txt"
+    fi
+    virsh domtime "$vm" --now >/dev/null 2>&1 || echo "warning: could not set the clock of $vm" >&2
+}
+
 wait_for_guest() {
     local vm="$1" n
     for ((n = 0; n < 90; n++)); do
