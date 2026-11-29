@@ -67,10 +67,12 @@ Decided by / date: Najam, 2026-11-28
 Question: raise the rule to 75% recovery and at least 6 runs per noise estimate?
 Why it matters: the code requires only 50% recovery, where the plan says "most". A noise estimate from few runs is unreliable.
 Options: (a) 75% and 6 runs; (b) another threshold.
-Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor.
+Facts: current `MIN_RECOVERY = 0.5`. D1 recovers about 0.89 and D2 about 0.92, so both still qualify at 75%. The D1 noise estimate came from only 4 runs (20.7%). Effect must also be at least 3 times the noise floor. The old code ran all clean runs, then all faulted runs, then all fixed runs, so slow drift was confounded with the effect.
+Operating characteristics: the signal test is a screening rule, not a 95% confidence statement about loss against noise, because its threshold uses the estimated noise. Pass rate by true loss as a multiple of the noise SD (6 blocks, equal noise in faulted and clean runs, 20,000 simulated scenarios per row): 2x 5%, 3x 23%, 4x 53%, 6x 94%, 10x 100%. Qualification filters scenarios before any tuner runs and applies to all tuners alike, so it cannot bias tuner comparisons; the valid inference lives in the analysis (T5, T6). The benchmark covers faults large enough to detect. The recovery test is an ordinary one-sided t-test.
 Recommendation: (a). It costs no current scenario.
-Decision: (a) 75% recovery, at least 6 runs per noise estimate.
-Decided by / date: Najam, 2026-11-28
+Decision: Amended. Qualification uses 6 blocks; each block runs one clean, one faulted and one fixed run, and the 6 possible orders of the three are each used once, assigned to blocks by a recorded seed. Every run gets the same reset, settle and first-window drop. Noise = sample SD of the clean runs' log values (5 df). Signal: the one-sided 95% lower bound of the mean within-block log loss must be at least 3 x max(noise, the scenario's noise floor). Recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - 0.75 x (faulted - clean), in direction-signed raw values, is above zero. Both must pass. A sign-flip permutation test and a carryover check are reported, not used to decide. One attempt per scenario per testbed; re-runs only after a documented fix, with all attempts reported. D1 and D2 must be re-qualified under this rule.
+Every run, of every type, gets the same reset, settle and first-window drop. That costs about 7.5 extra minutes per scenario at the default 30 s warmup (12 more settles, 6 minutes, and 18 dropped windows, 1.5 minutes), on purpose: the three conditions must be measured the same way.
+Decided by / date: Najam, 2026-11-28 (amended); wording corrected 2026-11-28
 
 ## 8. Criterion 2, goal types absent from the scored set
 
@@ -110,4 +112,24 @@ Options: (a) one calibration for the testbed; (b) a calibration per noise state,
 Facts: pooling states gives 5.7% false positives in the rare-spike state and near-zero power in the bursty one. Per state, the rank rule holds 1.8 to 3.6% on the baseline-scaled ratio the code uses (1.6 to 3.1% on the raw contrast). At 12 windows the request-level p99 detects 40 and 50% latency reductions 100% of the time in the healthy state and 7 to 21% in the two stall-prone states. A per-scenario calibration needs about 40 minutes per scenario state. Choosing the statistic by fault type would use ground truth the tuner is not given.
 Recommendation: (b), a statistic that follows the goal metric, and a longer design for stall-prone scenarios if Session 4 data supports it.
 Decision: (1) Decision 10 stands for all latency goals. The statistic follows the goal metric in the scenario file, never the fault type, because the commit statistic must match the scoring statistic. The median's efficiency for uniform shifts is a known trade-off. (2) Experiment length: 12 windows for now, as a setting, not a constant. The decision is made from Session 4 data before Gate 2 (Dec 6). (3) Per-state calibration with three states: healthy (N1), rare-spike (D2), bursty (D4). Each scenario is assigned by a pre-registered rule computed from its qualification windows (the share of windows above 1.9 times the run median: healthy below 2%, rare-spike from 2% to below 15%, bursty from 15%), never by fault type. (4) m = 39 per state, about 2 hours of recording per testbed. (5) Tier 0 for dev sessions only, always marked calibration="default". The benchmark runner refuses final runs (`--final`, or held-out scenarios) without a calibration file for the testbed. (6) The Verdict.statistic and Verdict.calibration fields (optional, with defaults), `collect_results.sh` copying `metrics.jsonl` (proposed to Madhav), and the Session 4 prerequisites (rebuild the load generator, 6 same-value A/A experiments per state). D4 is recorded early in Session 4.
+Decided by / date: Najam, 2026-11-29
+
+## 12. D1 fault strength
+
+Question: how hard should D1's cpu.max cap on t1 be?
+Why it matters: a cap that barely binds produces rare spikes instead of a steady fault; a cap below t1's demand overloads it, so with the open-loop load generator the queue grows for the whole run and latency depends on where you measure. Neither is a stable fault to qualify.
+Options: (a) keep 0.6 CPU; (b) 0.35 CPU; (c) 0.5 CPU.
+Facts: session 4 measured t1 at about 0.44 CPU at 2,500 requests/s (`cpu_pct` 19 to 23% of 2 vCPUs). That usage comes from the VM's cgroup scope, the same cgroup cpu.max caps, so it includes the vCPU, emulator and vhost threads. At 0.6 (about 73% load) 11 of 12 windows matched healthy N1 and one read 42,137 us. 0.35 is about 126% load. 0.5 is about 88% load.
+Recommendation: (c). Check the first run for a rising p99 across windows and for loadgen `dropped` counts; if either appears, raise the cap.
+Decision: (c) 0.5 CPU (`50000 100000`). D1 is re-qualified under the new rule.
+Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29
+
+## 13. Code comments
+
+Question: do code comments and docstrings belong in the repository?
+Why it matters: the team's style is no comments or docstrings, and the statistics modules define numbers that a reviewer needs to be able to check.
+Options: (a) none anywhere; (b) none, with an exception for the statistics modules; (c) allow them freely.
+Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a number means, which tests and thresholds were used, and where hardcoded tables came from. The rest of the code carries none.
+Recommendation: (b).
+Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29

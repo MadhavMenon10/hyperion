@@ -22,6 +22,7 @@ from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
 from hyperion.models import Goal, WindowMetrics, metric_value
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
+from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.snapshot import snapshot_evidence
 from hyperion.testbed import prepare
@@ -84,8 +85,10 @@ def _parser() -> argparse.ArgumentParser:
     qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
     qual.add_argument("--scenario", type=Path, required=True)
     qual.add_argument("--clean", type=Path, required=True, help="the healthy scenario used for the noise floor")
-    qual.add_argument("--runs", type=int, default=3)
-    qual.add_argument("--windows", type=int, default=12)
+    qual.add_argument("--runs", type=int, default=6, help="number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
+    qual.add_argument("--attempt", type=int, default=1, help="attempt number for this scenario on this testbed; it sets the default seed and is recorded")
+    qual.add_argument("--seed", type=int, help="seed for the block orders; default is derived from the scenario id and --attempt")
+    qual.add_argument("--windows", type=int, default=24, help="windows averaged per run, after one extra window is measured and dropped (24 matches the session 3 references)")
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
 
@@ -104,7 +107,7 @@ def _parser() -> argparse.ArgumentParser:
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
     noi.add_argument("--runs", type=int, default=10)
-    noi.add_argument("--windows", type=int, default=12)
+    noi.add_argument("--windows", type=int, default=24, help="windows averaged per run (24 matches the session 3 references)")
     noi.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     noi.add_argument("--testbed", type=Path)
     noi.add_argument("--out", type=Path)
@@ -136,6 +139,17 @@ def _parser() -> argparse.ArgumentParser:
     snap.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     snap.add_argument("--testbed", type=Path)
     snap.add_argument("--out", type=Path, required=True)
+
+    cal = sub.add_parser("record-calibration", help="reset and inject a scenario, skip the first windows, then record A/A pieces around a long idle stretch")
+    cal.add_argument("--scenario", type=Path, required=True)
+    cal.add_argument("--skip-windows", type=int, default=20, help="windows measured but not recorded right after reset and inject, to leave out the post-reset spike")
+    cal.add_argument("--baseline-windows", type=int, default=12, help="windows recorded after the skip and before the first A/A piece, so early pieces have a baseline in front of them")
+    cal.add_argument("--idle-windows", type=int, default=500, help="windows recorded with nothing changed (500 = about 42 minutes)")
+    cal.add_argument("--aa-pieces", type=int, default=6, help="old/new/new/old pieces where 'new' is the same value as 'old'; half before the idle stretch, half after")
+    cal.add_argument("--block-windows", type=int, default=3)
+    cal.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
+    cal.add_argument("--testbed", type=Path)
+    cal.add_argument("--out", type=Path, required=True, help="recording file (.jsonl); a summary is written next to it as .json")
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -294,7 +308,10 @@ def cmd_qualify(args) -> int:
             raise SystemExit("--backend kvm needs --testbed")
         testbed = load_testbed(args.testbed)
         settle = lambda: time.sleep(testbed.warmup_s)
-    outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle)
+    try:
+        outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle, args.attempt, args.seed)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(json.dumps(outcome, indent=1))
     return 0 if outcome["qualified"] is not False else 1
 
@@ -379,6 +396,21 @@ def cmd_snapshot_evidence(args) -> int:
     return 0
 
 
+def cmd_record_calibration(args) -> int:
+    scenario = load_scenario(args.scenario)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        summary = record_calibration(
+            _backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows, args.skip_windows,
+            args.baseline_windows,
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    args.out.with_suffix(".json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
+    print(json.dumps({k: v for k, v in summary.items() if k != "aa_pieces"}, indent=1, default=str))
+    return 0
+
+
 def cmd_knobs(args) -> int:
     for spec in load_catalog().all():
         if args.layer and spec.layer != args.layer:
@@ -406,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_snapshot_evidence(args)
     if args.command == "calibrate":
         return cmd_calibrate(args)
+    if args.command == "record-calibration":
+        return cmd_record_calibration(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":

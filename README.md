@@ -11,7 +11,7 @@ Hyperion is an LLM agent that does the job of a performance engineer on a multi-
 | Engineer and Reviewer agents, typed tools, episode loop, CLI, LLM recording and replay | Done, tested with scripted LLMs. Not yet run against the live API |
 | Baselines (do nothing, reset to stock, expert profile, random search, Bayesian optimization, one-shot LLM), grader, benchmark runner | Done, tested on the scripted backend |
 | Scenario catalog (23 files in `scenarios/`) | Written. Injectors exist for every scenario except D8 and D10 (they need network and disk workload metrics) and S1 and S2 (Shift, on the cut list). The dev/held-out split is still to do |
-| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Run on AWS in sessions 1 to 3. D2 and D1 qualify at 2,500 requests/s (Gate 1 met, session 3). The other injectors have not run on the testbed yet |
+| Testbed scripts, open-loop load generator (Go), metrics collector, `qualify` command | Run on AWS in sessions 1 to 3. D2 and D1 qualified at 2,500 requests/s under the earlier sequential rule (Gate 1 met, session 3); both must be re-qualified under the randomized-block rule. The other injectors have not run on the testbed yet |
 | KVM backend for the AWS testbed (libvirt, sysfs, cgroup v2, QEMU guest agent, 12 probes) | Validated with `check-backend` on the testbed (session 3: 82 knobs read and rewrite cleanly) |
 | Playbook memory, change-point wake-up for shift scenarios | Later |
 
@@ -214,15 +214,18 @@ What the testbed must provide:
 | `scripts/testbed/collect_results.sh` | Copies a session's result files, refuses anything over 10 MB or credential-like, and packs them into `/home/ubuntu/hyperion-results-<session>.tar.gz` with a SHA-256 file. It holds no Git credentials and pushes nothing |
 | `scripts/push_results.sh` | Run on a laptop. Checks the archive's SHA-256, refuses paths outside the session folder and links, extracts it onto a fresh `results/<session>` branch from `main`, scans it with gitleaks and pushes that branch. Never pushes to `main` |
 | `hyperion calibrate` | Builds the per-testbed verdict calibration (`docs/verdict-stats-design.md`) from no-change recordings, one per state, either plain `metrics.jsonl` or the `.jsonl` plus summary that `record-calibration` writes (`--skip-windows`, default 20, drops the post-reset spike) (`healthy`, `rare_spike`, `bursty`), and assigns scenarios to states from their qualification windows. `run` and `bench` take it with `--calibration`; without it verdicts use the development default and are marked `calibration="default"`. `bench --final`, or any held-out scenario, refuses to start without a calibration that has at least 39 ratios for each scenario's state |
+| `hyperion record-calibration` | Resets and injects a scenario, measures and drops the first windows (default 20, past the post-reset spike), records a short baseline (default 12 windows), then records A/A pieces around a long idle stretch (default 500 windows, about 42 minutes). Each A/A piece is old/new/new/old blocks where "new" rewrites a knob with the value it already has (`vcpu_pin` on t2, `halt_poll_ns`, `net_busy_poll` on t1, in turn); half the pieces come before the idle stretch and half after. Writes a replayable recording and a summary with today's verdict for each piece. `hyperion calibrate` (PR #10) builds the calibration from these recordings |
 | `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing. `--restart-test memcached_threads=2` also writes a restart-only knob, restarts memcached, checks the config and the running thread count, then restores the old value the same way |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
-| `hyperion qualify` | Measures the noise floor on a healthy scenario, then the faulted and reference-fixed scenario, and reports whether the fault is at least 3 times the noise and the fix recovers at least half of it |
+| `hyperion qualify` | Runs blocks of one clean, one faulted and one reference-fixed run in a seeded random order (`--runs` is the number of blocks, at least 6). It is a screening rule: a scenario qualifies only if the one-sided 95% lower bound of the mean log loss is at least 3 times the estimated noise (its pass rate rises with the true loss, see `docs/decisions.md` entry 7), and a one-sided 95% t-test shows the fix recovers more than 75% of the loss. Each run averages 24 windows by default (`--windows`) after dropping the first. It records the seed and the order of every run, and reports permutation p-values and a carryover check without using them to decide |
 
 ```bash
-uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 3
+uv run hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 | tee /var/lib/hyperion/qualify-d2-a1.json
 ```
+
+Save each attempt as `qualify-<scenario>-a<attempt>.json`, with the same number as `--attempt`, so a second attempt never overwrites the first. `collect_results.sh` copies every `qualify-*.json`.
 
 Go load generator tests:
 
@@ -256,12 +259,12 @@ eic && scp -i ~/eic -o StrictHostKeyChecking=accept-new ~/hyperion-main.bundle u
 3. **On the instance, as root**, update from the bundle. The last line removes the GitHub remote so nothing on the host points at GitHub:
 
 ```bash
-cd /opt/hyperion && git bundle verify /home/ubuntu/hyperion-main.bundle
+cd /opt/hyperion && git bundle verify -q /home/ubuntu/hyperion-main.bundle && echo bundle-ok
 git fetch -q /home/ubuntu/hyperion-main.bundle main:refs/remotes/bundle/main && git checkout -q -f -B main refs/remotes/bundle/main
 python3 -m uv sync --frozen --no-dev && git remote remove origin 2>/dev/null; true
 ```
 
-On a new testbed, clone from the bundle instead: `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion`.
+On a new testbed, run only `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion` here. `uv` does not exist yet; `scripts/testbed/setup_host.sh` installs it and runs the sync.
 
 4. **Results:** on the instance run `scripts/testbed/collect_results.sh <session-name>`. It writes `code-version.json` (the commit that ran and any locally changed files) next to the results, and packs everything into `/home/ubuntu/hyperion-results-<session-name>.tar.gz` plus a `.sha256` file. In CloudShell, run `eic && scp -i ~/eic ubuntu@"$IP":'/home/ubuntu/hyperion-results-*' ~/`, then download the archive with **Actions**, **Download file**. On your laptop:
 
