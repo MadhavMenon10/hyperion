@@ -9,7 +9,7 @@ from hyperion.scenario import Scenario
 MIN_FLOOR_PCT = 1.0
 
 
-def noise_study(scenario: Scenario, backend_for: Callable[[Scenario], Backend], runs: int = 10, windows: int = 12) -> dict[str, Any]:
+def noise_study(scenario: Scenario, backend_for: Callable[[Scenario], Backend], runs: int = 10, windows: int = 24) -> dict[str, Any]:
     if runs < 2:
         raise ValueError("a noise study needs at least 2 runs")
     names = [*sorted(scenario.task.tenants), "host"]
