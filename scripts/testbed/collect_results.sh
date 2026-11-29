@@ -8,7 +8,12 @@ if [[ $# -ne 1 || ! "$1" =~ ^[a-z0-9-]{3,40}$ ]]; then
 fi
 name="$1"
 dest="$REPO_DIR/results/$name"
+commit="$(git -C "$REPO_DIR" rev-parse HEAD)"
+changed="$(git -C "$REPO_DIR" status --porcelain --untracked-files=no -- . ':!results' | awk '{print $NF}')"
 mkdir -p "$dest/episodes" "$dest/evidence" "$dest/raw"
+jq -n --arg commit "$commit" --arg changed "$changed" --arg host "$(hostname)" --arg packed "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{commit: $commit, dirty: ($changed != ""), changed_files: ($changed | split("\n") | map(select(. != ""))), host: $host, packed_utc: $packed}' \
+    > "$dest/code-version.json"
 for f in "$STATE_DIR"/qualify-*.json "$STATE_DIR"/check-backend.json "$STATE_DIR"/stock-captured.yaml "$STATE_DIR"/cpu_topology.txt "$STATE_DIR"/noise-*.json; do
     [[ -f "$f" ]] && cp "$f" "$dest/"
 done

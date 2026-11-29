@@ -229,6 +229,49 @@ Go load generator tests:
 cd tools/loadgen && go test ./...
 ```
 
+### Moving code and results without credentials
+
+The testbed never holds a GitHub credential. Code goes in as a `git bundle`, a single file holding the repository, and results come out as a checksummed archive. Both travel through CloudShell, using an EC2 Instance Connect key that the instance accepts for 60 seconds. These are the same steps as the Session 4 handout; it has the expected output for each.
+
+1. **On your laptop**, make the bundle, then upload `~/hyperion-main.bundle` with CloudShell's **Actions**, **Upload file**:
+
+```bash
+cd ~/hyperion && git checkout main && git pull --ff-only origin main && git bundle create ~/hyperion-main.bundle main && shasum -a 256 ~/hyperion-main.bundle
+```
+
+2. **In CloudShell** (with the `hyperion` role profile), allow SSH from CloudShell's own address and copy the bundle:
+
+```bash
+P="--profile hyperion"
+IID=$(aws ec2 describe-instances $P --filters Name=tag:Project,Values=hyperion Name=instance-state-name,Values=running --query 'Reservations[].Instances[].InstanceId' --output text)
+SG=$(aws ec2 describe-security-groups $P --filters Name=group-name,Values=hyperion-testbed --query 'SecurityGroups[].GroupId' --output text)
+IP=$(aws ec2 describe-instances $P --instance-ids "$IID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text); MYIP=$(curl -s https://checkip.amazonaws.com)
+aws ec2 authorize-security-group-ingress $P --group-id "$SG" --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$MYIP/32,Description=cloudshell-copy}]"
+rm -f ~/eic ~/eic.pub && ssh-keygen -t ed25519 -N "" -f ~/eic -q -C cloudshell-copy
+eic() { aws ec2-instance-connect send-ssh-public-key $P --instance-id "$IID" --instance-os-user ubuntu --ssh-public-key "file://$HOME/eic.pub" --query Success --output text; }
+eic && scp -i ~/eic -o StrictHostKeyChecking=accept-new ~/hyperion-main.bundle ubuntu@"$IP":/home/ubuntu/
+```
+
+3. **On the instance, as root**, update from the bundle. The last line removes the GitHub remote so nothing on the host points at GitHub:
+
+```bash
+cd /opt/hyperion && git bundle verify /home/ubuntu/hyperion-main.bundle
+git fetch -q /home/ubuntu/hyperion-main.bundle main:refs/remotes/bundle/main && git checkout -q -f -B main refs/remotes/bundle/main
+python3 -m uv sync --frozen --no-dev && git remote remove origin 2>/dev/null; true
+```
+
+On a new testbed, clone from the bundle instead: `git clone /home/ubuntu/hyperion-main.bundle /opt/hyperion`.
+
+4. **Results:** on the instance run `scripts/testbed/collect_results.sh <session-name>`. It writes `code-version.json` (the commit that ran and any locally changed files) next to the results, and packs everything into `/home/ubuntu/hyperion-results-<session-name>.tar.gz` plus a `.sha256` file. In CloudShell, run `eic && scp -i ~/eic ubuntu@"$IP":'/home/ubuntu/hyperion-results-*' ~/`, then download the archive with **Actions**, **Download file**. On your laptop:
+
+```bash
+scripts/push_results.sh ~/Downloads/hyperion-results-<session-name>.tar.gz <sha256 from the .sha256 file>
+```
+
+It pushes only `results/<session-name>`. If anything fails, it puts your checkout back where it was.
+
+5. **Cleanup:** the CloudShell rule goes away when the security group is deleted at teardown. Remove `~/eic*`, the bundle and the archives from CloudShell and your laptop.
+
 ### API key
 
 Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API.

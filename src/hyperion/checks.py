@@ -60,25 +60,31 @@ def check_backend(backend: Backend, catalog: Catalog, vms: list[str], probe_vm: 
     return {"summary": dict(sorted(summary.items())), "knobs": knobs, "probes": probes}
 
 
-def _app_threads(backend: Backend, vm: str, tries: int, sleep: Callable[[float], None]) -> int | None:
+def _app_threads(backend: Backend, vm: str, tries: int, sleep: Callable[[float], None]) -> tuple[int | None, str | None]:
+    last = None
     for _ in range(tries):
         try:
             out = backend.run_probe("app_stats", vm)
-        except Exception:
+            last = str(out["error"]) if "error" in out else None
+        except Exception as exc:
             out = {}
+            last = f"{type(exc).__name__}: {exc}"
         threads = (out.get("memcached") or {}).get("threads")
         if threads is not None:
-            return int(threads)
+            return int(threads), None
         sleep(2.0)
-    return None
+    return None, last
 
 
 def _set_and_restart(backend: Backend, spec, vm: str, value, tries: int, sleep) -> dict[str, Any]:
     backend.write_knob(spec, vm, value)
     backend.restart(vm, spec.restart)
-    threads = _app_threads(backend, vm, tries, sleep)
+    threads, error = _app_threads(backend, vm, tries, sleep)
     read = backend.read_knob(spec, vm)
-    return {"value": value, "read_back": read, "service_threads": threads}
+    row = {"value": value, "read_back": read, "service_threads": threads}
+    if error:
+        row["probe_error"] = error
+    return row
 
 
 def restart_test(
@@ -117,9 +123,13 @@ def restart_test(
         if str(got["read_back"]) != str(want):
             problems.append(f"{phase}: config reads {got['read_back']!r}, expected {want!r}")
         if got["service_threads"] is None:
-            problems.append(f"{phase}: memcached did not answer after the restart")
+            why = f" (last probe error: {got['probe_error']})" if got.get("probe_error") else ""
+            problems.append(f"{phase}: memcached did not answer after the restart{why}")
         elif knob == "memcached_threads" and got["service_threads"] != int(want):
             problems.append(f"{phase}: memcached runs {got['service_threads']} threads, expected {want}")
+    restored = row.get("restored")
+    if restored is None or str(restored["read_back"]) != str(old) or restored["service_threads"] is None:
+        problems.append(f"memcached on {vm} may still use the test value; run scripts/testbed/reset.sh before anything else")
     row["status"] = "ok" if not problems else "failed"
     if problems:
         row["detail"] = "; ".join(problems)

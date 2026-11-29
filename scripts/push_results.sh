@@ -4,7 +4,7 @@ if [[ $# -ne 2 || ! -f "$1" || ! "$2" =~ ^[0-9a-f]{64}$ ]]; then
     echo "usage: push_results.sh hyperion-results-NAME.tar.gz SHA256" >&2
     exit 2
 fi
-tarball="$1"
+tarball="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 expected="$2"
 actual="$( (sha256sum "$tarball" 2>/dev/null || shasum -a 256 "$tarball") | awk '{print $1}')"
 if [[ "$actual" != "$expected" ]]; then
@@ -31,20 +31,34 @@ if [[ -n "$(git status --porcelain)" ]]; then
     echo "refusing: commit or stash your changes first" >&2
     exit 1
 fi
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "refusing: install gitleaks so the results can be scanned before pushing" >&2
+    exit 1
+fi
 start="$(git rev-parse --abbrev-ref HEAD)"
+made=""
+cleanup() {
+    local status=$?
+    if [[ $status -ne 0 && -n "$made" ]]; then
+        git checkout -q -f "$start"
+        git clean -fdq -- "results/$name"
+        git branch -q -D "results/$name" 2>/dev/null || true
+        echo "push_results: stopped; back on $start with nothing left behind" >&2
+    fi
+}
+trap cleanup EXIT
 git fetch -q origin main
+made=1
 git checkout -q -B "results/$name" origin/main
 mkdir -p results
 tar -C results -xzf "$tarball" --no-same-owner --no-same-permissions
-if command -v gitleaks >/dev/null 2>&1; then
-    gitleaks dir --no-banner --redact "results/$name"
-else
-    echo "refusing: install gitleaks so the results can be scanned before pushing" >&2
-    git checkout -q "$start"
-    exit 1
+gitleaks dir --no-banner --redact "results/$name"
+code="unknown"
+if [[ -f "results/$name/code-version.json" ]]; then
+    code="$(sed -n 's/.*"commit": *"\([0-9a-f]\{7\}\).*/\1/p' "results/$name/code-version.json" | head -n 1)"
 fi
 git add "results/$name"
-git commit -q -m "Testbed results: $name"
+git commit -q -m "Testbed results: $name (code ${code:-unknown})"
 git push -q origin "results/$name"
 git checkout -q "$start"
 echo "pushed results/$name"
