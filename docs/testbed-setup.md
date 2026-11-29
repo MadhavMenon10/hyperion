@@ -126,7 +126,7 @@ AMI=$(aws ssm get-parameter $P --name /aws/service/canonical/ubuntu/server/22.04
 aws ec2 describe-images $P --image-ids "$AMI" --query 'Images[0].[OwnerId,ImageOwnerAlias,Name]' --output text
 ```
 
-Madhav launched this image with this role in sessions 1 and 2 (session 3 reused the session 2 image), so it worked there. The role launches only images whose owner alias is `amazon`, and the second command shows the alias. This check confirms it for your account and region. If the parameter is not found or the alias is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
+Madhav launched this image with this role in sessions 1 and 2 (session 3 reused the session 2 image), so it worked there. The role launches only images whose owner alias is `amazon`, and the second command shows the alias. This check confirms it for your account and region. If the `ebs-gp3` parameter is not found, try the same path ending in `ebs-gp2`, and if neither exists, stop and report it. If the alias is not `amazon`, the launch will be denied. Stop and report it. Do not widen the role.
 
 ## 5. Launch (CloudShell, hyperion)
 
@@ -314,11 +314,10 @@ aws ec2 deregister-image $P --image-id "$IMAGE_ID"
 aws ec2 delete-snapshot $P --snapshot-id "$SNAPSHOT_ID"
 ```
 
-Then, in CloudShell as admin, remove the role and the budget, and delete the files you copied:
+Then, in CloudShell as admin, remove the role and delete the files you copied. Keep the budget until the December bill has closed: budgets are free, and billing data lags.
 
 ```bash
 aws cloudformation delete-stack --stack-name hyperion-access
-aws budgets delete-budget --account-id "$ACCOUNT_ID" --budget-name hyperion-monthly
 rm -f ~/eic ~/eic.pub ~/hyperion-main.bundle ~/hyperion-results-*
 ```
 
