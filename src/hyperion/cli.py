@@ -34,6 +34,7 @@ from hyperion.verdictstats import (
     Calibration,
     assign_state,
     build_calibration,
+    experiment_shapes,
     final_problems,
     load_recording,
     stall_index,
@@ -72,6 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run one tuner on one scenario")
     run.add_argument("--scenario", type=Path, required=True)
     run.add_argument("--tuner", choices=names, default="hyperion")
+    run.add_argument("--final", action="store_true", help="a final run of a held-out scenario: needs a complete calibration for this testbed, and is refused otherwise")
     _common(run)
 
     bench = sub.add_parser("bench", help="run tuners x scenarios x repeats, rotating tuner order")
@@ -101,7 +103,8 @@ def _parser() -> argparse.ArgumentParser:
     cal.add_argument("--direction", choices=["minimize", "maximize"], default="minimize")
     cal.add_argument("--state", action="append", default=[], metavar="NAME=FILE", help=f"a no-change recording for one state, NAME in {', '.join(STATES)}; repeat for each state")
     cal.add_argument("--assign", action="append", default=[], metavar="SCENARIO=FILE[,FILE]", help="the scenario's qualification windows (one metrics file per faulted run); its state comes from the stall index")
-    cal.add_argument("--shape", action="append", default=[], help="design shape, for example interleaved_b3 or before_after_w6 (default: both)")
+    cal.add_argument("--block-windows", type=int, default=3, help="the design's block length, which fixes the default shapes interleaved_b<N> and before_after_w<2N>")
+    cal.add_argument("--shape", action="append", default=[], help="design shape, for example interleaved_b3 or before_after_w6 (default: the interleaved and the restart-only shape for --block-windows)")
     cal.add_argument("--skip-windows", type=int, default=SKIP_WINDOWS, help="drop windows numbered this or below in each --state recording, the spike after a reset (default 20)")
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
@@ -225,6 +228,14 @@ def _backend_factory(args):
 
 def cmd_run(args) -> int:
     scenario = load_scenario(args.scenario)
+    if scenario.split == "heldout" and not args.final:
+        print(f"refusing to run held-out scenario {scenario.task.scenario_id} without --final: held-out scenarios are off limits until the Gate 2 freeze", file=sys.stderr)
+        return 2
+    if args.final:
+        refusal = _final_refusal(args, [scenario])
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
     run_id = f"{scenario.task.scenario_id}-{args.tuner}-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir = args.out / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -239,17 +250,22 @@ def cmd_run(args) -> int:
     return 0 if result["status"] == "reported" else 1
 
 
+def _final_refusal(args, scenarios) -> str | None:
+    problems = final_problems(
+        _load_calibration(args),
+        [(sc.task.scenario_id, sc.task.goal) for sc in scenarios],
+        experiment_shapes(args.block_windows),
+        _testbed_id(args),
+    )
+    return "refusing a final run:\n  " + "\n  ".join(problems) if problems else None
+
+
 def cmd_bench(args) -> int:
     scenarios = [load_scenario(p) for p in args.scenarios]
     if args.final or any(sc.split == "heldout" for sc in scenarios):
-        problems = final_problems(
-            _load_calibration(args),
-            [(sc.task.scenario_id, sc.task.goal) for sc in scenarios],
-            f"interleaved_b{args.block_windows}",
-            _testbed_id(args),
-        )
-        if problems:
-            print("refusing a final run:", *problems, sep="\n  ", file=sys.stderr)
+        refusal = _final_refusal(args, scenarios)
+        if refusal:
+            print(refusal, file=sys.stderr)
             return 2
     out_dir = args.out / f"bench-{time.strftime('%Y%m%d-%H%M%S')}"
     plan = BenchPlan(
@@ -281,7 +297,7 @@ def cmd_calibrate(args) -> int:
         indices[scenario_id] = round(stall_index(runs), 4)
         assigned[scenario_id] = assign_state(indices[scenario_id])
     testbed_id = args.testbed_id or (_testbed_id(args) if args.testbed else DEFAULT_TESTBED_ID)
-    shapes = args.shape or ["interleaved_b3", "before_after_w6"]
+    shapes = args.shape or experiment_shapes(args.block_windows)
     try:
         calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), skip_windows=args.skip_windows)
     except ValueError as exc:

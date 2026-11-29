@@ -280,15 +280,15 @@ def test_pieces_are_built_like_live_experiments():
 
 def test_final_runs_are_refused_without_a_complete_calibration():
     scenarios = [("S-healthy", GOAL)]
-    assert vs.final_problems(None, scenarios, "interleaved_b3", "t")
+    assert vs.final_problems(None, scenarios, ["interleaved_b3"], "t")
     rng = np.random.default_rng(5)
     full = make_calibration(rng)
-    assert vs.final_problems(full, scenarios, "interleaved_b3", "t") == []
-    assert any("testbed" in p for p in vs.final_problems(full, scenarios, "interleaved_b3", "other-testbed"))
-    assert any("no state" in p for p in vs.final_problems(full, [("S9", GOAL)], "interleaved_b3", "t"))
+    assert vs.final_problems(full, scenarios, ["interleaved_b3"], "t") == []
+    assert any("testbed" in p for p in vs.final_problems(full, scenarios, ["interleaved_b3"], "other-testbed"))
+    assert any("no state" in p for p in vs.final_problems(full, [("S9", GOAL)], ["interleaved_b3"], "t"))
     short = make_calibration(rng, pieces=25)
-    assert any("final runs need 39" in p for p in vs.final_problems(short, scenarios, "interleaved_b3", "t"))
-    assert any("b5" in p for p in vs.final_problems(full, scenarios, "interleaved_b5", "t"))
+    assert any("final runs need 39" in p for p in vs.final_problems(short, scenarios, ["interleaved_b3"], "t"))
+    assert any("b5" in p for p in vs.final_problems(full, scenarios, ["interleaved_b5"], "t"))
 
 
 def write_scenario(tmp_path, split_value):
@@ -335,16 +335,16 @@ def test_calibrate_builds_a_file_from_recordings_and_assigns_states(tmp_path, ca
         args += ["--state", f"{state}={tmp_path / (state + '.jsonl')}"]
     for name in ("quiet", "spiky", "bursty"):
         args += ["--assign", f"S-{name}={(tmp_path / (name + '.runs')).read_text()}"]
-    args += ["--shape", "interleaved_b3"]
     assert main(args) == 0
     summary = json.loads(capsys.readouterr().out)
     assert summary["testbed_id"] == "bed-1"
+    assert set(summary["shapes"]) == {"interleaved_b3", "before_after_w6"}
     assert summary["scenario_states"] == {"S-quiet": "healthy", "S-spiky": "rare_spike", "S-bursty": "bursty"}
     assert summary["shapes"]["interleaved_b3"]["healthy"]["ratios"] == 39
     assert summary["shapes"]["interleaved_b3"]["healthy"]["false_positive_per_side"] == 0.025
     cal = vs.Calibration.load(tmp_path / "cal.json")
     assert cal.testbed_id == "bed-1" and cal.state_of("S-bursty") == "bursty"
-    assert vs.final_problems(cal, [(s, GOAL) for s in ("S-quiet", "S-spiky", "S-bursty")], "interleaved_b3", "bed-1") == []
+    assert vs.final_problems(cal, [(s, GOAL) for s in ("S-quiet", "S-spiky", "S-bursty")], ["interleaved_b3", "before_after_w6"], "bed-1") == []
 
 
 def test_calibrate_rejects_a_bad_state_name(tmp_path):
@@ -490,3 +490,26 @@ def test_calibrate_reads_madhavs_format_with_the_skip_option(tmp_path, capsys):
     assert main(base + ["--skip-windows", "0"]) == 0
     assert json.loads(capsys.readouterr().out)["shapes"]["interleaved_b3"]["healthy"]["ratios"] == 39
     assert vs.Calibration.load(tmp_path / "cal.json").data["skip_windows"] == 0
+
+
+def test_a_final_run_needs_every_experiment_shape_calibrated():
+    assert vs.experiment_shapes(3) == ["interleaved_b3", "before_after_w6"]
+    assert vs.experiment_shapes(6) == ["interleaved_b6", "before_after_w12"]
+    rng = np.random.default_rng(12)
+    cal = make_calibration(rng)
+    problems = vs.final_problems(cal, [("S-healthy", GOAL)], vs.experiment_shapes(3), "t")
+    assert len(problems) == 1 and "before_after_w6" in problems[0]
+    both = vs.build_calibration("t", GOAL, {"healthy": hist_windows(rng, "healthy", 20 + 12 + 39 * 12, start=1)[20:]}, vs.experiment_shapes(3), {"S-healthy": "healthy"})
+    assert vs.final_problems(both, [("S-healthy", GOAL)], vs.experiment_shapes(3), "t") == []
+
+
+def test_run_refuses_a_held_out_scenario_without_final_and_checks_the_calibration_with_it(tmp_path, capsys):
+    held = write_scenario(tmp_path, "heldout")
+    assert main(["run", "--scenario", str(held), "--out", str(tmp_path / "o")]) == 2
+    assert "without --final" in capsys.readouterr().err
+    assert main(["run", "--scenario", str(held), "--final", "--out", str(tmp_path / "o")]) == 2
+    assert "no calibration file" in capsys.readouterr().err
+    dev = write_scenario(tmp_path, "dev")
+    assert main(["run", "--scenario", str(dev), "--final", "--out", str(tmp_path / "o")]) == 2
+    assert "no calibration file" in capsys.readouterr().err
+    assert main(["run", "--scenario", str(dev), "--tuner", "do_nothing", "--out", str(tmp_path / "o")]) == 0

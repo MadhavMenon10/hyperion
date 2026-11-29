@@ -411,9 +411,15 @@ def assign_state(index: float) -> str:
     return "bursty" if index >= BURSTY_MIN_INDEX else "rare_spike"
 
 
-def final_problems(calibration: "Calibration | None", scenarios: Iterable[tuple[str, Goal]], shape: str, testbed_id: str) -> list[str]:
+def experiment_shapes(block_windows: int) -> list[str]:
+    """Every experiment shape a scenario can use: the interleaved design, and the restart-only before/after design (its
+    arms are 2 x block_windows long), which any scenario with a restart-only fix can need."""
+    return [f"interleaved_b{block_windows}", f"before_after_w{2 * block_windows}"]
+
+
+def final_problems(calibration: "Calibration | None", scenarios: Iterable[tuple[str, Goal]], shapes: Sequence[str], testbed_id: str) -> list[str]:
     """Reasons a final run must be refused: no calibration for this testbed, a scenario with no state, or too few
-    ratios (FINAL_RATIOS) for the scenario's state in the experiment shape."""
+    ratios (FINAL_RATIOS) for the scenario's state in any of the experiment shapes."""
     if calibration is None:
         return ["no calibration file: final runs need one for this testbed (build it with `hyperion calibrate`)"]
     problems = []
@@ -425,10 +431,11 @@ def final_problems(calibration: "Calibration | None", scenarios: Iterable[tuple[
             problems.append(f"{scenario_id}: no state assigned in the calibration")
             continue
         statistic = "request_percentile" if goal.metric in LATENCY_QUANTILES else "window_mean"
-        found = calibration.entry(shape, statistic)
-        ratios = None if found is None else found.get("states", {}).get(state, {}).get("ratios")
-        if not ratios or len(ratios) < FINAL_RATIOS:
-            have = 0 if not ratios else len(ratios)
-            problems.append(f"{scenario_id}: state {state}, shape {shape}, statistic {statistic} has {have} ratios, final runs need {FINAL_RATIOS}")
+        for shape in shapes:
+            found = calibration.entry(shape, statistic)
+            ratios = None if found is None else found.get("states", {}).get(state, {}).get("ratios")
+            if not ratios or len(ratios) < FINAL_RATIOS:
+                have = 0 if not ratios else len(ratios)
+                problems.append(f"{scenario_id}: state {state}, shape {shape}, statistic {statistic} has {have} ratios, final runs need {FINAL_RATIOS}")
     return problems
 
