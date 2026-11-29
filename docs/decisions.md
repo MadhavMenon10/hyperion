@@ -91,3 +91,13 @@ Facts: the repo became public on Nov 28; it was private earlier that evening. Th
 Recommendation: none. This needs the course rules, and Madhav changes the setting.
 Decision: (a) Keep the repo public.
 Decided by / date: Najam, 2026-11-28
+
+## 10. Verdict statistic
+
+Question: which statistic summarises one arm of an experiment, for verdicts and for scoring kept changes?
+Why it matters: it defines what "latency got better" means for every tuner. The mean of window p99s is dominated by single spikes: the session 3 do_nothing "+19.5% drift" was one 8,024 us spike inside 12 baseline windows. The median of window p99s hides intermittent stalls, which D4 (compaction), D5 (KSM bursts) and D10 (writeback bursts) are made of.
+Options: (a) the mean of window values; (b) the median of window values; (c) for latency percentiles, the percentile over all requests in the kept windows, from merged per-window histograms, and the mean of windows for averaged metrics.
+Facts: the load generator now emits a sparse per-window histogram (1% wide log buckets, 1 us to 60 s), about 2.5 KB per window. A request-level percentile weights each window by its requests, so one spike window cannot dominate, but frequent stalls still count. Old recordings have no histograms.
+Recommendation: (c). It replaces the median proposed in the T5 design note.
+Decision: (c). Latency percentile goals (p50_us, p99_us, p999_us): the percentile over all requests in the arm's kept windows, from merged histograms. Throughput and other averaged metrics (rps, ops/s, MB/s, Gbps, cpu_pct): the mean of the kept windows. When histograms are missing (old recordings, older JSON): the mean of window values, with the verdict marked statistic="window_mean". Statistics are never mixed in one comparison. The qualification statistic will follow as a T4 follow-up once the histograms merge, so qualification and verdicts measure the same thing.
+Decided by / date: Najam, 2026-11-29
