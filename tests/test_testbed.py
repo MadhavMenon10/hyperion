@@ -255,11 +255,11 @@ def test_snapshot_evidence_replays(tmp_path):
     assert "run_probe" not in out.read_text()
 
 
-def test_results_script_never_targets_main():
-    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+def test_results_push_never_targets_main():
+    text = (ROOT / "scripts" / "push_results.sh").read_text()
     assert 'git push -q origin "results/$name"' in text
-    assert "origin main" not in text and "push origin main" not in text
-    assert "PRIVATE KEY" in text
+    assert "origin main" not in text.replace("git fetch -q origin main", "").replace("origin/main", "")
+    assert "PRIVATE KEY" in (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
 
 
 def test_memory_ceiling_blocks_oversized_balloon(catalog, task):
@@ -280,3 +280,59 @@ def test_scenarios_carry_memory_ceilings_and_new_layout_fixes():
         sc = load_scenario(path)
         assert {t: s.max_memory_mib for t, s in sc.task.tenants.items()} == {"t1": 4096, "t2": 2048, "t3": 2048}
     assert load_scenario(ROOT / "scenarios" / "d2.yaml").reference_fix == [{"knob": "vcpu_pin", "target": "t2", "value": "2"}]
+
+
+class RestartFake:
+    def __init__(self, threads=4, broken=False):
+        self.conf = threads
+        self.running = threads
+        self.broken = broken
+        self.restarts = 0
+
+    def read_knob(self, spec, target):
+        return self.conf
+
+    def write_knob(self, spec, target, value):
+        self.conf = value
+
+    def restart(self, target, kind):
+        self.restarts += 1
+        if not self.broken:
+            self.running = self.conf
+
+    def run_probe(self, probe, target):
+        return {"memcached": {"threads": str(self.running)}}
+
+
+def test_restart_test_changes_verifies_and_restores():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    fake = RestartFake()
+    row = restart_test(fake, load_catalog(), "t1", "memcached_threads", 2, sleep=lambda s: None)
+    assert row["status"] == "ok"
+    assert row["changed"]["service_threads"] == 2 and row["restored"]["service_threads"] == 4
+    assert fake.conf == 4 and fake.restarts == 2
+
+
+def test_restart_test_catches_a_service_that_ignores_the_new_value():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    row = restart_test(RestartFake(broken=True), load_catalog(), "t1", "memcached_threads", 2, sleep=lambda s: None)
+    assert row["status"] == "failed" and "runs 4 threads, expected 2" in row["detail"]
+
+
+def test_restart_test_refuses_live_knobs_and_out_of_range_values():
+    from hyperion.catalog import load_catalog
+    from hyperion.checks import restart_test
+
+    assert restart_test(RestartFake(), load_catalog(), "t1", "net_busy_poll", 50)["status"] == "error"
+    assert restart_test(RestartFake(), load_catalog(), "t1", "memcached_threads", 99)["status"] == "error"
+
+
+def test_results_leave_the_host_without_git_credentials():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert "git " not in text and "ssh" not in text.lower() and "tar -C" in text
+    push = (ROOT / "scripts" / "push_results.sh").read_text()
+    assert "sha256" in push and "gitleaks dir" in push and "outside" in push

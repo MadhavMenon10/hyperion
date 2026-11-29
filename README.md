@@ -211,8 +211,9 @@ What the testbed must provide:
 | `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV) |
 | `--record-backend`, `--backend replay` | Record every metrics window, probe and knob access of a real run to `backend.jsonl`, then replay it offline. Replay serves recorded windows in order and ignores the effect of changes, so it tests code paths only and never produces results |
 | `hyperion snapshot-evidence` | Resets, injects a scenario, then records metrics windows, every probe and every setting to a replayable file. Used to compare models' diagnoses offline on real evidence |
-| `scripts/testbed/collect_results.sh` | Copies a session's result files (no keys), checks them for anything credential-like, and pushes them to a `results/<session>` branch for review. Never pushes to `main` |
-| `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing |
+| `scripts/testbed/collect_results.sh` | Copies a session's result files, refuses anything over 10 MB or credential-like, and packs them into `/home/ubuntu/hyperion-results-<session>.tar.gz` with a SHA-256 file. It holds no Git credentials and pushes nothing |
+| `scripts/push_results.sh` | Run on a laptop. Checks the archive's SHA-256, refuses paths outside the session folder and links, extracts it onto a fresh `results/<session>` branch from `main`, scans it with gitleaks and pushes that branch. Never pushes to `main` |
+| `hyperion check-backend` | On the testbed, reads every catalog knob, writes the same value back, reads it again, and runs every probe; reports which knobs and probes work. Changes nothing. `--restart-test memcached_threads=2` also writes a restart-only knob, restarts memcached, checks the config and the running thread count, then restores the old value the same way |
 | `hyperion capture-stock` | Reads every live catalog knob on the freshly built testbed and prints it as the `stock` profile, to replace the documented defaults in `data/profiles.yaml` |
 | `tools/loadgen` | Open-loop memcached load generator in Go (standard library only). Latency is measured from each request's scheduled send time, so client or server stalls are never hidden |
 | `hyperion collect` | Every 5 s, merges the load generator's window with per-VM CPU and steal time and host run-queue length into the metrics file the backend reads |
@@ -269,6 +270,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | IPC is not collected every window | Running `perf` for every window adds host load. The agent can request it with the `perf_counters` probe |
 | Each VM is built from the cloud image directly, not cloned from a golden VM | Clones of one booted VM share machine IDs and get the same DHCP address. Building three takes a few minutes longer and avoids that |
 | Guests accept SSH keys only, no passwords | The key is generated on L1 and never leaves it |
+| No Git credentials on a testbed | The agent runs as root there, and saved images keep whatever was on disk. Code goes in as a `git bundle` and results come out as an archive, both copied through CloudShell with a one-minute EC2 Instance Connect key |
 | `uv` installed from a hash-pinned wheel; the cloud image checked against Ubuntu's SHA256SUMS over HTTPS | No `curl \| sh` installers. The image checksum is not GPG-verified yet |
 
 ### Cloud access
