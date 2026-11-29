@@ -288,7 +288,7 @@ class Toolbox:
     def _t_snapshot_metrics(self, args: NoArgs) -> dict[str, Any]:
         w = self.ep.backend.measure_window()
         self.ep.history.append(w)
-        return {"window": w.model_dump(exclude_none=True), "baseline_means": self.ep.baseline_summary()}
+        return {"window": w.model_dump(exclude_none=True, exclude={"latency_hist"}), "baseline_means": self.ep.baseline_summary()}
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
         self._target(args.tenant)

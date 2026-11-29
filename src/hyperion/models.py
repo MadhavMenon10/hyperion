@@ -1,6 +1,7 @@
+import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Layer = Literal["host", "guest", "app"]
 KnobValue = int | str
@@ -101,6 +102,34 @@ class ChangeSet(Strict):
     rationale: str
 
 
+HIST_VERSION = 1
+HIST_BASE_US = 1.0
+HIST_GROWTH = 1.01
+HIST_MAX_US = 60e6
+HIST_BUCKETS = math.ceil(math.log(HIST_MAX_US / HIST_BASE_US) / math.log(HIST_GROWTH))
+
+
+class LatencyHist(Strict):
+    v: int = HIST_VERSION
+    base_us: float = HIST_BASE_US
+    growth: float = HIST_GROWTH
+    counts: dict[int, int]
+
+    @model_validator(mode="after")
+    def known_parameters_and_counts(self) -> "LatencyHist":
+        if (self.v, self.base_us, self.growth) != (HIST_VERSION, HIST_BASE_US, HIST_GROWTH):
+            raise ValueError(
+                f"unknown latency histogram parameters (v={self.v}, base_us={self.base_us}, growth={self.growth}); "
+                f"this code reads v={HIST_VERSION}, base_us={HIST_BASE_US:g}, growth={HIST_GROWTH}"
+            )
+        for index, count in self.counts.items():
+            if not 0 <= index < HIST_BUCKETS:
+                raise ValueError(f"latency histogram bucket index {index} is outside 0 to {HIST_BUCKETS - 1}")
+            if count < 0:
+                raise ValueError(f"latency histogram bucket {index} has a negative count {count}")
+        return self
+
+
 class TenantMetrics(Strict):
     p50_us: float | None = None
     p99_us: float | None = None
@@ -121,6 +150,7 @@ class WindowMetrics(Strict):
     window: int
     tenants: dict[str, TenantMetrics]
     host: HostMetrics
+    latency_hist: LatencyHist | None = None
 
 
 class Verdict(Strict):
