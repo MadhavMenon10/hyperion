@@ -124,3 +124,18 @@ func BenchmarkBuildHist(b *testing.B) {
 		buildHist(lat)
 	}
 }
+
+func TestNonFiniteLatenciesAreCountedAsErrorsNotAsRequests(t *testing.T) {
+	var s stats
+	s.add(250)
+	s.add(math.NaN())
+	s.add(math.Inf(1))
+	s.add(math.Inf(-1))
+	lat, _, errs, _ := s.take()
+	if len(lat) != 1 || errs != 3 {
+		t.Fatalf("latencies %v, errors %d", lat, errs)
+	}
+	if bucketIndex(math.Inf(1)) != histBuckets-1 || bucketIndex(math.Inf(-1)) != 0 || bucketIndex(math.NaN()) != 0 {
+		t.Fatal("the bucket function must not overflow on non-finite input")
+	}
+}

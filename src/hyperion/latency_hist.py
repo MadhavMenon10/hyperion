@@ -1,22 +1,35 @@
 """Helpers for the per-window latency histograms written by tools/loadgen.
 
 Bucket i covers [base_us * growth^i, base_us * growth^(i+1)) microseconds, with growth 1.01 (1% wide) from 1 us to 60 s.
-Values at or below base_us land in bucket 0 and values at or above 60 s land in the last bucket. Histograms with the
-same parameters merge by adding counts, so a percentile over several windows is the percentile over all their requests.
+Values at or below base_us land in bucket 0 and values at or above 60 s land in the last bucket. Histograms merge by
+adding counts, so a percentile over several windows is the percentile over all their requests.
+
+Non-finite latencies (NaN, infinity) are rejected with a ValueError. A latency that is not a number is a measurement
+bug, and counting it in any bucket would move a percentile, in the old arm toward a false improvement. The load
+generator never sees one (a duration is finite); if it did, tools/loadgen counts it as an error and leaves it out.
+LatencyHist refuses data it cannot read: unknown parameters, bucket indices outside the range, negative counts.
 """
 
 import math
 from collections.abc import Iterable
 
-from hyperion.models import LatencyHist
+from hyperion.models import (
+    HIST_BASE_US,
+    HIST_BUCKETS,
+    HIST_GROWTH,
+    HIST_MAX_US,
+    LatencyHist,
+)
 
-BASE_US = 1.0
-GROWTH = 1.01
-MAX_US = 60e6
-BUCKETS = math.ceil(math.log(MAX_US / BASE_US) / math.log(GROWTH))
+BASE_US = HIST_BASE_US
+GROWTH = HIST_GROWTH
+MAX_US = HIST_MAX_US
+BUCKETS = HIST_BUCKETS
 
 
 def bucket_index(us: float, base_us: float = BASE_US, growth: float = GROWTH) -> int:
+    if not math.isfinite(us):
+        raise ValueError(f"latency must be finite, got {us}")
     if not us > base_us:
         return 0
     return min(int(math.log(us / base_us) / math.log(growth)), BUCKETS - 1)
@@ -51,10 +64,10 @@ def merge(hists: Iterable[LatencyHist]) -> LatencyHist:
 def percentile(hist: LatencyHist, q: float) -> float | None:
     """The q-th percentile of the requests in the histogram, or None if it is empty.
 
-    Definition: take the ceil(q * n)-th smallest request (the same rank rule as the load generator's own
-    percentile) and report the geometric midpoint of its bucket, base * growth^(i + 0.5). The midpoint is within
-    sqrt(growth) - 1, about 0.5%, of any value in the bucket, where the upper edge would be up to 1% high and
-    always biased upward. Buckets 0 and the last hold clamped values, so their midpoints are only nominal.
+    The ceil(q * n)-th smallest request (the load generator's own rank rule), reported as the geometric midpoint of
+    its bucket, base * growth^(i + 0.5). The midpoint is within sqrt(growth) - 1, about 0.5%, of any value in the
+    bucket, where the upper edge would be up to 1% high and always biased upward. The first and last buckets hold
+    clamped values, so their midpoints are only nominal.
     """
     n = total(hist)
     if n == 0:

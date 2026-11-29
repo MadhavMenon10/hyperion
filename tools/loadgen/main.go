@@ -19,9 +19,6 @@ import (
 
 const spin = 200 * time.Microsecond
 
-// Latency histogram: fixed log-spaced buckets, so histograms from different windows can be merged by adding counts.
-// Bucket i covers [histBase * histGrowth^i, histBase * histGrowth^(i+1)) microseconds. Values below histBase fall in
-// bucket 0 and values at or above histMaxUS fall in the last bucket.
 const (
 	histVersion = 1
 	histBase    = 1.0
@@ -44,6 +41,9 @@ type histJSON struct {
 func bucketIndex(us float64) int {
 	if !(us > histBase) {
 		return 0
+	}
+	if us >= histMaxUS {
+		return histBuckets - 1
 	}
 	i := int(math.Log(us/histBase) / histLogGrowth)
 	if i >= histBuckets {
@@ -83,7 +83,11 @@ type stats struct {
 
 func (s *stats) add(us float64) {
 	s.mu.Lock()
-	s.lat = append(s.lat, us)
+	if math.IsNaN(us) || math.IsInf(us, 0) {
+		s.errs++
+	} else {
+		s.lat = append(s.lat, us)
+	}
 	s.mu.Unlock()
 }
 
