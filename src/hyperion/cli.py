@@ -114,6 +114,7 @@ def _parser() -> argparse.ArgumentParser:
     cal = sub.add_parser("record-calibration", help="reset and inject a scenario, skip the first windows, then record A/A pieces around a long idle stretch")
     cal.add_argument("--scenario", type=Path, required=True)
     cal.add_argument("--skip-windows", type=int, default=20, help="windows measured but not recorded right after reset and inject, to leave out the post-reset spike")
+    cal.add_argument("--baseline-windows", type=int, default=12, help="windows recorded after the skip and before the first A/A piece, so early pieces have a baseline in front of them")
     cal.add_argument("--idle-windows", type=int, default=500, help="windows recorded with nothing changed (500 = about 42 minutes)")
     cal.add_argument("--aa-pieces", type=int, default=6, help="old/new/new/old pieces where 'new' is the same value as 'old'; half before the idle stretch, half after")
     cal.add_argument("--block-windows", type=int, default=3)
@@ -304,7 +305,8 @@ def cmd_record_calibration(args) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
         summary = record_calibration(
-            _backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows, args.skip_windows
+            _backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows, args.skip_windows,
+            args.baseline_windows,
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc

@@ -44,14 +44,16 @@ def record_calibration(
     aa_pieces: int = 6,
     block_windows: int = 3,
     skip_windows: int = 20,
+    baseline_windows: int = 12,
     knobs: tuple[tuple[str, str], ...] = AA_KNOBS,
 ) -> dict[str, Any]:
-    if min(idle_windows, aa_pieces, skip_windows) < 0 or block_windows < 1:
+    if min(idle_windows, aa_pieces, skip_windows, baseline_windows) < 0 or block_windows < 1:
         raise ValueError("window and piece counts must be 0 or more, and blocks at least 1 window")
     if out.exists():
         out.unlink()
     skipped = [backend.measure_window().window for _ in range(skip_windows)]
     rec = RecordingBackend(backend, out)
+    baseline = [rec.measure_window().window for _ in range(baseline_windows)]
     early = aa_pieces // 2
     pieces = []
     for i in range(aa_pieces):
@@ -71,6 +73,7 @@ def record_calibration(
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "out": str(out),
         "skipped_windows": span(skipped),
+        "baseline_windows": span(baseline),
         "idle_windows": span(idle),
         "aa_pieces": pieces,
         "aa_improved": sum(1 for p in pieces if p["current_verdict"] and p["current_verdict"]["outcome"] == "improved"),

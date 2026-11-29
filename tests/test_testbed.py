@@ -455,12 +455,15 @@ def test_calibration_recording_skips_the_start_and_brackets_the_idle_stretch(tmp
     backend = scripted_backend(sc)
     before = dict(backend.values)
     out = tmp_path / "calib-d2.jsonl"
-    summary = record_calibration(backend, catalog, sc, out, idle_windows=10, aa_pieces=4, block_windows=2, skip_windows=5)
+    summary = record_calibration(backend, catalog, sc, out, idle_windows=10, aa_pieces=4, block_windows=2, skip_windows=5, baseline_windows=3)
     assert backend.values == before
     assert summary["skipped_windows"] == {"count": 5, "first": 1, "last": 5}
+    assert summary["baseline_windows"] == {"count": 3, "first": 6, "last": 8}
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     windows = [r["data"]["window"] for r in rows if r["op"] == "window"]
-    assert min(windows) == 6 and len(windows) == 10 + 4 * 8
+    assert min(windows) == 6 and len(windows) == 3 + 10 + 4 * 8
+    first_piece = summary["aa_pieces"][0]["windows"]["old"]
+    assert min(first_piece) == summary["baseline_windows"]["last"] + 1
     writes = [r for r in rows if r["op"] == "write"]
     reads = {(r["knob"], r["target"]): r["value"] for r in rows if r["op"] == "read"}
     assert len(writes) == 8 and all(w["value"] == reads[(w["knob"], w["target"])] for w in writes)
@@ -471,7 +474,7 @@ def test_calibration_recording_skips_the_start_and_brackets_the_idle_stretch(tmp
     for piece in summary["aa_pieces"]:
         assert len(piece["windows"]["old"]) == 4 and len(piece["windows"]["new"]) == 4
         assert piece["current_verdict"]["outcome"] in ("improved", "no_change", "worse")
-    assert len(ReplayBackend(out).windows) == 42
+    assert len(ReplayBackend(out).windows) == 45
 
 
 def test_calibration_recording_refuses_negative_sizes_and_has_the_agreed_defaults(tmp_path, catalog):
@@ -482,7 +485,7 @@ def test_calibration_recording_refuses_negative_sizes_and_has_the_agreed_default
     with pytest.raises(ValueError):
         record_calibration(scripted_backend(sc), catalog, sc, tmp_path / "x.jsonl", skip_windows=-1)
     args = _parser().parse_args(["record-calibration", "--scenario", "a.yaml", "--out", "b.jsonl"])
-    assert (args.skip_windows, args.idle_windows, args.aa_pieces) == (20, 500, 6)
+    assert (args.skip_windows, args.baseline_windows, args.idle_windows, args.aa_pieces) == (20, 12, 500, 6)
 
 
 def test_results_bring_back_calibration_files_and_the_metrics_file():
