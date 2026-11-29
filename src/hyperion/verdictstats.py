@@ -11,6 +11,12 @@ by one statistic, chosen from the goal metric and never mixed within a compariso
 The interval comes from no-change recordings on the same testbed when a calibration exists for the experiment's shape
 and the scenario's state (tier 1, a distribution-free rank rule), and from the baseline spread otherwise (tier 0).
 Tier 0 is for development only, and the benchmark runner refuses final runs without a calibration.
+
+Constants: T_975_DF11 is the two-sided 97.5% t quantile for the 12 baseline windows (11 df). A calibration with fewer than
+MIN_RATIOS ratios is ignored. Final runs need FINAL_RATIOS ratios per state, which is 1/40 = 2.5% per side.
+DEFAULT_TESTBED_ID is a placeholder until T7 adds a testbed ID field.
+SKIP_WINDOWS is how many windows after a reset are left out of a recording, because Session 4 found a latency spike at windows
+17 to 18 after every reset in 6 of 7 recordings.
 """
 
 import json
@@ -31,12 +37,13 @@ Statistic = Literal["request_percentile", "window_mean"]
 WASHOUT = 1
 LATENCY_QUANTILES = {"p50_us": 0.5, "p99_us": 0.99, "p999_us": 0.999}
 
-T_975_DF11 = 2.200985  # two-sided 97.5% t quantile for the 12 baseline windows (11 df)
+T_975_DF11 = 2.200985
 KAPPA_DEFAULT = 1.5
 BASELINE_WINDOWS = 12
+SKIP_WINDOWS = 20
 
-MIN_RATIOS = 19  # a calibration with fewer ratios is ignored
-FINAL_RATIOS = 39  # final runs need this many per state: 1/40 = 2.5% per side
+MIN_RATIOS = 19
+FINAL_RATIOS = 39
 CALIBRATION_VERSION = 1
 
 STATES = ("healthy", "rare_spike", "bursty")
@@ -44,7 +51,7 @@ STALL_FACTOR = 1.9
 HEALTHY_MAX_INDEX = 0.02
 BURSTY_MIN_INDEX = 0.15
 
-DEFAULT_TESTBED_ID = "madhav-1"  # placeholder until T7 adds a testbed ID field
+DEFAULT_TESTBED_ID = "madhav-1"
 
 
 @dataclass
@@ -221,9 +228,6 @@ def guard_verdict(control: Sequence[WindowMetrics], treatment: Sequence[WindowMe
     )
 
 
-# --- calibration ---------------------------------------------------------------------------------------------
-
-
 class Calibration:
     """Per-testbed rank-rule calibration: ratios of no-change contrast to baseline spread, per design shape and state,
     and the state each scenario belongs to. See docs/verdict-stats-design.md section 7."""
@@ -282,22 +286,57 @@ def piece_ratios(
     previous piece's design windows."""
     length = sum(n for _, n in layout)
     ratios: list[float] = []
-    start = 0
-    while start + baseline_windows + length <= len(windows):
-        base = windows[start : start + baseline_windows]
-        experiment = windows[start + baseline_windows : start + baseline_windows + length]
-        segments: list[Segment] = []
-        cursor = 0
-        for arm, n in layout:
-            segments.append(Segment(arm, list(experiment[cursor : cursor + n])))
-            cursor += n
-        arms = kept(segments)
-        old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
-        spread = baseline_spread_pct(base, goal)
-        if old is not None and new is not None and spread:
-            ratios.append(relative_effect(old, new, goal.direction) / spread)
-        start += length
+    for run in contiguous_runs(windows):
+        start = 0
+        while start + baseline_windows + length <= len(run):
+            base = run[start : start + baseline_windows]
+            experiment = run[start + baseline_windows : start + baseline_windows + length]
+            segments: list[Segment] = []
+            cursor = 0
+            for arm, n in layout:
+                segments.append(Segment(arm, list(experiment[cursor : cursor + n])))
+                cursor += n
+            arms = kept(segments)
+            old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
+            spread = baseline_spread_pct(base, goal)
+            if old is not None and new is not None and spread:
+                ratios.append(relative_effect(old, new, goal.direction) / spread)
+            start += length
     return ratios
+
+
+def contiguous_runs(windows: Sequence[WindowMetrics]) -> list[list[WindowMetrics]]:
+    """Split a window list wherever the window numbers are not consecutive (a reset restarts the numbering, and
+    dropped windows leave a gap), so that no piece spans a gap."""
+    runs: list[list[WindowMetrics]] = []
+    for w in windows:
+        if runs and w.window == runs[-1][-1].window + 1:
+            runs[-1].append(w)
+        else:
+            runs.append([w])
+    return runs
+
+
+def load_recording(path: Path, skip_windows: int = SKIP_WINDOWS) -> list[WindowMetrics]:
+    """Windows of a no-change stretch, from either format, minus the first skip_windows windows after a reset.
+
+    Plain metrics.jsonl: one WindowMetrics per line. RecordingBackend .jsonl, as written by `hyperion
+    record-calibration`: lines with op "window" (window data in "data"), plus read and write lines, which are ignored.
+    If a summary .json sits next to a recording, only its idle_windows range is used, so the A/A pieces, whose same-value
+    writes could add a transient, stay out of the calibration. Windows numbered skip_windows or below are dropped, by
+    number, so a recorder that already skipped them loses nothing more and every reset in a plain file is handled.
+    """
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if rows and "op" in rows[0]:
+        windows = [WindowMetrics.model_validate(r["data"]) for r in rows if r.get("op") == "window"]
+        summary = path.with_suffix(".json")
+        if summary.exists():
+            idle = json.loads(summary.read_text(encoding="utf-8")).get("idle_windows") or {}
+            if idle.get("first") is not None and idle.get("last") is not None:
+                windows = [w for w in windows if idle["first"] <= w.window <= idle["last"]]
+    else:
+        windows = [WindowMetrics.model_validate(r) for r in rows]
+    return [w for w in windows if w.window > skip_windows]
 
 
 LAYOUTS: dict[str, Any] = {
@@ -322,6 +361,7 @@ def build_calibration(
     shapes: Sequence[str],
     scenario_states: dict[str, str] | None = None,
     created: str = "",
+    skip_windows: int = SKIP_WINDOWS,
 ) -> Calibration:
     """Build the calibration from no-change stretches, one per state. Every state in one shape must use the same statistic."""
     out: dict[str, Any] = {}
@@ -340,6 +380,7 @@ def build_calibration(
         "version": CALIBRATION_VERSION,
         "testbed_id": testbed_id,
         "created": created,
+        "skip_windows": skip_windows,
         "goal": {"tenant": goal.tenant, "metric": goal.metric, "direction": goal.direction},
         "shapes": out,
         "scenario_states": dict(scenario_states or {}),

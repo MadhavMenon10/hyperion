@@ -28,11 +28,13 @@ from hyperion.testbed import prepare
 from hyperion.tuners import TUNERS
 from hyperion.verdictstats import (
     DEFAULT_TESTBED_ID,
+    SKIP_WINDOWS,
     STATES,
     Calibration,
     assign_state,
     build_calibration,
     final_problems,
+    load_recording,
     stall_index,
 )
 
@@ -97,6 +99,7 @@ def _parser() -> argparse.ArgumentParser:
     cal.add_argument("--state", action="append", default=[], metavar="NAME=FILE", help=f"a no-change recording for one state, NAME in {', '.join(STATES)}; repeat for each state")
     cal.add_argument("--assign", action="append", default=[], metavar="SCENARIO=FILE[,FILE]", help="the scenario's qualification windows (one metrics file per faulted run); its state comes from the stall index")
     cal.add_argument("--shape", action="append", default=[], help="design shape, for example interleaved_b3 or before_after_w6 (default: both)")
+    cal.add_argument("--skip-windows", type=int, default=SKIP_WINDOWS, help="drop windows numbered this or below in each --state recording, the spike after a reset (default 20)")
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
@@ -161,7 +164,6 @@ def _load_calibration(args) -> Calibration | None:
 
 
 def _testbed_id(args) -> str:
-    """The testbed ID: extra.testbed_id in testbed.yaml, or the placeholder until T7 adds a real field."""
     testbed = getattr(args, "testbed", None)
     if testbed is not None and testbed.exists():
         found = load_testbed(testbed).extra.get("testbed_id")
@@ -245,10 +247,6 @@ def cmd_bench(args) -> int:
     return 0
 
 
-def _read_windows(path: Path) -> list[WindowMetrics]:
-    return [WindowMetrics.model_validate_json(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
 def cmd_calibrate(args) -> int:
     goal = Goal(tenant=args.tenant, metric=args.metric, direction=args.direction)
     stretches: dict[str, Sequence[WindowMetrics]] = {}
@@ -256,7 +254,7 @@ def cmd_calibrate(args) -> int:
         name, _, path = item.partition("=")
         if name not in STATES or not path:
             raise SystemExit(f"--state needs NAME=FILE with NAME one of {', '.join(STATES)}, got {item!r}")
-        stretches[name] = _read_windows(Path(path))
+        stretches[name] = load_recording(Path(path), args.skip_windows)
     if not stretches:
         raise SystemExit("give at least one --state NAME=FILE")
     assigned: dict[str, str] = {}
@@ -265,13 +263,13 @@ def cmd_calibrate(args) -> int:
         scenario_id, _, paths = item.partition("=")
         if not scenario_id or not paths:
             raise SystemExit(f"--assign needs SCENARIO=FILE[,FILE], got {item!r}")
-        runs = [[v for v in (metric_value(w, goal.tenant, goal.metric) for w in _read_windows(Path(p))) if v is not None] for p in paths.split(",")]
+        runs = [[v for v in (metric_value(w, goal.tenant, goal.metric) for w in load_recording(Path(p), 0)) if v is not None] for p in paths.split(",")]
         indices[scenario_id] = round(stall_index(runs), 4)
         assigned[scenario_id] = assign_state(indices[scenario_id])
     testbed_id = args.testbed_id or (_testbed_id(args) if args.testbed else DEFAULT_TESTBED_ID)
     shapes = args.shape or ["interleaved_b3", "before_after_w6"]
     try:
-        calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), skip_windows=args.skip_windows)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     calibration.data["stall_indices"] = indices

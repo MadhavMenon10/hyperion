@@ -9,6 +9,8 @@ import yaml
 
 from hyperion import latency_hist as lh
 from hyperion import verdictstats as vs
+from hyperion.backend.replay import RecordingBackend
+from hyperion.catalog import load_catalog
 from hyperion.cli import main
 from hyperion.grader import grade
 from hyperion.models import Goal, HostMetrics, LatencyHist, TenantMetrics, WindowMetrics
@@ -59,10 +61,7 @@ def verdicts(y, calibration=None, scenario_id=None):
     return out
 
 
-# --- washout -----------------------------------------------------------------------------------------------
-
-
-NEW_OLD_OLD_NEW = [("new", 5), ("old", 10), ("new", 5)]  # harness._alternate with 5-window blocks
+NEW_OLD_OLD_NEW = [("new", 5), ("old", 10), ("new", 5)]
 
 
 @pytest.mark.parametrize(
@@ -100,9 +99,6 @@ def test_adjacent_blocks_of_the_same_arm_form_one_segment():
     assert [(s.arm, len(s.windows)) for s in segments] == [("old", 3), ("new", 6), ("old", 3)]
 
 
-# --- false positives and power: the legacy judge fails, the new one does not --------------------------------
-
-
 @pytest.mark.parametrize("phi", [0.6, 0.8])
 def test_legacy_judge_says_improved_too_often_with_no_effect(phi):
     rng = np.random.default_rng(31)
@@ -122,10 +118,8 @@ def test_default_rule_is_conservative_with_no_effect_and_detects_a_large_effect(
 
 
 def test_calibrated_rule_holds_its_false_positive_rate_and_detects_three_sigma():
-    """Tier 1 on window values, AR(1) phi 0.8 and a drift: false positives at most 5%, power at least 80% for an
-    effect of three times the window noise (the packet's spec; about 89% measured over 30 calibrations)."""
     fp, power = [], []
-    for rep in range(20):  # the calibration is itself random, so average over many of them
+    for rep in range(20):
         rng = np.random.default_rng(100 + rep)
         stretch = ar1_series(rng, 1, 12 + 39 * 12, 0.8, 10.0, 0.1)[0]
         windows = [window(i, float(v)) for i, v in enumerate(stretch)]
@@ -137,8 +131,6 @@ def test_calibrated_rule_holds_its_false_positive_rate_and_detects_three_sigma()
     assert np.mean(fp) <= 0.05
     assert np.mean(power) >= 0.80
 
-
-# --- request-level statistic ---------------------------------------------------------------------------------
 
 EDGES = lh.GROWTH ** np.arange(lh.BUCKETS + 1)
 
@@ -164,7 +156,6 @@ STATE_PARAMS = {
 
 
 def hist_windows(rng, state, n, start=0):
-    """Windows of 12,500 requests: multinomial draws over the loadgen's buckets, with stall episodes."""
     prm = STATE_PARAMS[state]
     base = lognormal_probs(prm["median"], 0.35)
     slow = shifted(base, math.log(prm["k"]) / math.log(lh.GROWTH))
@@ -194,7 +185,7 @@ def test_statistic_is_the_request_percentile_for_latency_goals_and_the_window_me
 def test_one_window_without_a_histogram_switches_both_arms_to_the_window_mean():
     rng = np.random.default_rng(2)
     ws = hist_windows(rng, "healthy", 24)
-    ws[17] = window(17, ws[17].tenants["t1"].p99_us)  # inside the new arm's kept windows (window 15 is its washout)
+    ws[17] = window(17, ws[17].tenants["t1"].p99_us)
     v = vs.judge(split(ws[12:], LAYOUT), GOAL, FLOOR, ws[:12])
     assert v.statistic == "window_mean"
     clean = hist_windows(rng, "healthy", 24)
@@ -223,7 +214,6 @@ def test_request_level_rule_per_state_holds_its_false_positive_rate():
 
 
 def test_pooling_the_states_into_one_calibration_is_not_valid():
-    """Section 6.2 of the design note: ratios from a healthy baseline cannot cover a state with spikes."""
     hits = []
     for rep in range(10):
         rng = np.random.default_rng(900 + rep)
@@ -238,9 +228,6 @@ def test_pooling_the_states_into_one_calibration_is_not_valid():
             v = vs.judge(split(ws[12:], LAYOUT), GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="S")
             hits.append(v.outcome == "improved")
     assert np.mean(hits) >= 0.04
-
-
-# --- calibration file -----------------------------------------------------------------------------------------
 
 
 def make_calibration(rng, pieces=39, state="healthy"):
@@ -271,7 +258,7 @@ def test_a_calibration_for_a_different_shape_washout_or_statistic_falls_back_to_
     assert vs.judge(segs, GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="unassigned").calibration == "default"
     other_shape = split(ws[12:], vs.layout_for("before_after_w6"))
     restart = vs.judge(other_shape, GOAL, FLOOR, ws[:12], design="before_after", calibration=cal, scenario_id="S-healthy")
-    assert restart.calibration == "default"  # no before_after_w6 entry in this file
+    assert restart.calibration == "default"
     cal.data["shapes"]["interleaved_b3"]["washout"] = 2
     with caplog.at_level(logging.WARNING):
         assert vs.judge(segs, GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="S-healthy").calibration == "default"
@@ -289,9 +276,6 @@ def test_pieces_are_built_like_live_experiments():
     assert len(vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean")) == 5
     assert len(vs.piece_ratios(ws[:23], GOAL, LAYOUT, "window_mean")) == 0
     assert len(vs.piece_ratios(ws[:24], GOAL, LAYOUT, "window_mean")) == 1
-
-
-# --- final runs need a calibration ---------------------------------------------------------------------------
 
 
 def test_final_runs_are_refused_without_a_complete_calibration():
@@ -330,9 +314,6 @@ def test_bench_without_final_runs_on_development_scenarios_with_the_default_rule
     assert main(["bench", "--scenarios", str(dev), "--tuners", "do_nothing", "--repeats", "1", "--out", str(tmp_path / "o")]) == 0
 
 
-# --- the calibrate tool ---------------------------------------------------------------------------------------
-
-
 def write_metrics(path, windows):
     path.write_text("".join(w.model_dump_json(exclude_none=True) + "\n" for w in windows), encoding="utf-8")
 
@@ -340,12 +321,12 @@ def write_metrics(path, windows):
 def test_calibrate_builds_a_file_from_recordings_and_assigns_states(tmp_path, capsys):
     rng = np.random.default_rng(6)
     for state in vs.STATES:
-        full = [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 12 + 39 * 12)]
+        full = [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 20 + 12 + 39 * 12, start=1)]
         write_metrics(tmp_path / f"{state}.jsonl", full)
     for name, state in (("quiet", "healthy"), ("spiky", "rare_spike"), ("bursty", "bursty")):
         runs = []
         for r in range(6):
-            write_metrics(tmp_path / f"{name}{r}.jsonl", [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 24)])
+            write_metrics(tmp_path / f"{name}{r}.jsonl", [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 24, start=1)])
             runs.append(str(tmp_path / f"{name}{r}.jsonl"))
         runs_arg = ",".join(runs)
         (tmp_path / f"{name}.runs").write_text(runs_arg)
@@ -371,9 +352,6 @@ def test_calibrate_rejects_a_bad_state_name(tmp_path):
         main(["calibrate", "--out", str(tmp_path / "c.json"), "--state", "weird=x.jsonl"])
 
 
-# --- state assignment ----------------------------------------------------------------------------------------
-
-
 def test_stall_index_and_the_pre_registered_thresholds():
     flat = [100.0] * 24
     assert vs.stall_index([flat, flat]) == 0.0
@@ -395,9 +373,6 @@ def test_state_assignment_separates_the_three_model_states():
         runs = [[w.tenants["t1"].p99_us for w in hist_windows(rng, state, 24)] for _ in range(6)]
         got[state] = vs.assign_state(vs.stall_index(runs))
     assert got == {"healthy": "healthy", "rare_spike": "rare_spike", "bursty": "bursty"}
-
-
-# --- no inference where there is none ------------------------------------------------------------------------
 
 
 def test_a_guard_stop_is_not_an_inference():
@@ -429,3 +404,89 @@ def test_left_residue_comes_from_the_last_experiment_settled_flag_not_the_end_st
     assert grade(result([True, False], "no_change"), scenario)["left_residue"] is True
     assert grade(result([False, True], "worse"), scenario)["left_residue"] is False
     assert grade(result([], "worse"), scenario)["left_residue"] is False
+
+
+class FakeInner:
+    def __init__(self, windows):
+        self.windows = list(windows)
+        self.written = []
+
+    def measure_window(self):
+        return self.windows.pop(0)
+
+    def read_knob(self, spec, target):
+        return 200000
+
+    def write_knob(self, spec, target, value):
+        self.written.append((spec.name, target, value))
+
+
+def madhav_recording(tmp_path, rng, idle=12 + 39 * 12, skipped=20, early=2, late=2, with_summary=True):
+    stream = hist_windows(rng, "healthy", skipped + early * 12 + idle + late * 12, start=1)
+    inner = FakeInner(stream)
+    for _ in range(skipped):
+        inner.measure_window()
+    out = tmp_path / "calibration-d2.jsonl"
+    rec = RecordingBackend(inner, out)
+    spec = load_catalog().get("halt_poll_ns")
+    pieces = []
+    for i in range(early + late):
+        if i == early:
+            idle_numbers = [rec.measure_window().window for _ in range(idle)]
+        value = rec.read_knob(spec, "host")
+        numbers = []
+        for _ in range(12):
+            numbers.append(rec.measure_window().window)
+        rec.write_knob(spec, "host", value)
+        pieces.append({"piece": i + 1, "windows": {"old": numbers[:3] + numbers[9:], "new": numbers[3:9]}})
+    if with_summary:
+        summary = {
+            "skipped_windows": {"count": skipped, "first": 1, "last": skipped},
+            "idle_windows": {"count": idle, "first": idle_numbers[0], "last": idle_numbers[-1]},
+            "aa_pieces": pieces,
+        }
+        out.with_suffix(".json").write_text(json.dumps(summary), encoding="utf-8")
+    return out, idle_numbers
+
+
+def test_the_builder_reads_madhavs_recording_and_uses_only_the_idle_stretch(tmp_path):
+    out, idle_numbers = madhav_recording(tmp_path, np.random.default_rng(8))
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert {r["op"] for r in rows} == {"window", "read", "write"}
+    windows = vs.load_recording(out)
+    assert [w.window for w in windows] == idle_numbers
+    assert len(windows) == 12 + 39 * 12 and windows[0].latency_hist is not None
+    ratios = vs.piece_ratios(windows, GOAL, LAYOUT, "request_percentile")
+    assert len(ratios) == 39
+
+
+def test_without_a_summary_the_whole_recording_is_used_and_the_skip_is_not_applied_twice(tmp_path):
+    out, _ = madhav_recording(tmp_path, np.random.default_rng(9), with_summary=False)
+    windows = vs.load_recording(out)
+    assert len(windows) == 2 * 12 + (12 + 39 * 12) + 2 * 12
+    assert windows[0].window == 21
+    assert len(vs.load_recording(out, skip_windows=30)) == len(windows) - 10
+
+
+def test_skip_windows_is_applied_by_window_number_after_every_reset_and_pieces_do_not_span_resets(tmp_path):
+    rng = np.random.default_rng(10)
+    first = hist_windows(rng, "healthy", 60, start=1)
+    second = hist_windows(rng, "healthy", 60, start=1)
+    write_metrics(tmp_path / "plain.jsonl", first + second)
+    windows = vs.load_recording(tmp_path / "plain.jsonl")
+    assert len(windows) == 80 and [w.window for w in windows][:2] == [21, 22]
+    assert len(vs.contiguous_runs(windows)) == 2
+    assert len(vs.piece_ratios(windows, GOAL, LAYOUT, "request_percentile")) == 2 * ((40 - 12) // 12)
+    assert len(vs.load_recording(tmp_path / "plain.jsonl", skip_windows=0)) == 120
+
+
+def test_calibrate_reads_madhavs_format_with_the_skip_option(tmp_path, capsys):
+    out, _ = madhav_recording(tmp_path, np.random.default_rng(11))
+    base = ["calibrate", "--out", str(tmp_path / "cal.json"), "--testbed-id", "bed-1", "--state", f"healthy={out}", "--shape", "interleaved_b3"]
+    assert main(base) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["shapes"]["interleaved_b3"]["healthy"]["ratios"] == 39
+    assert vs.Calibration.load(tmp_path / "cal.json").data["skip_windows"] == 20
+    assert main(base + ["--skip-windows", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["shapes"]["interleaved_b3"]["healthy"]["ratios"] == 39
+    assert vs.Calibration.load(tmp_path / "cal.json").data["skip_windows"] == 0
