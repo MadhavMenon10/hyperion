@@ -1,0 +1,131 @@
+{"op": "window", "data": {"window": 7, "tenants": {"t1": {"p50_us": 722.8, "p99_us": 2797.6, "p999_us": 5853.0, "rps": 2500.7, "steal_pct": 14.18, "cpu_pct": 22.55}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 2.0, "cpu_pct": 40.11}}}
+{"op": "window", "data": {"window": 8, "tenants": {"t1": {"p50_us": 713.8, "p99_us": 2153.6, "p999_us": 5430.5, "rps": 2499.9, "steal_pct": 13.98, "cpu_pct": 21.76}, "t2": {"throughput": 99.99, "steal_pct": 0.03, "cpu_pct": 99.99}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 6.0, "cpu_pct": 39.52}}}
+{"op": "window", "data": {"window": 9, "tenants": {"t1": {"p50_us": 708.9, "p99_us": 2117.0, "p999_us": 5422.7, "rps": 2500.2, "steal_pct": 13.62, "cpu_pct": 21.6}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 5.0, "cpu_pct": 39.47}}}
+{"op": "window", "data": {"window": 10, "tenants": {"t1": {"p50_us": 735.1, "p99_us": 2715.9, "p999_us": 5691.4, "rps": 2499.2, "steal_pct": 14.18, "cpu_pct": 21.85}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 2.0, "cpu_pct": 39.45}}}
+{"op": "window", "data": {"window": 11, "tenants": {"t1": {"p50_us": 721.2, "p99_us": 2600.0, "p999_us": 5975.4, "rps": 2500.7, "steal_pct": 14.05, "cpu_pct": 21.68}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 4.0, "cpu_pct": 39.51}}}
+{"op": "window", "data": {"window": 12, "tenants": {"t1": {"p50_us": 703.5, "p99_us": 3446.4, "p999_us": 6047.9, "rps": 2499.4, "steal_pct": 14.85, "cpu_pct": 22.12}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 2.0, "cpu_pct": 39.8}}}
+{"op": "window", "data": {"window": 13, "tenants": {"t1": {"p50_us": 697.8, "p99_us": 4850.9, "p999_us": 6119.9, "rps": 2500.6, "steal_pct": 15.36, "cpu_pct": 22.37}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 3.0, "cpu_pct": 39.97}}}
+{"op": "window", "data": {"window": 14, "tenants": {"t1": {"p50_us": 681.0, "p99_us": 4545.9, "p999_us": 5752.0, "rps": 2499.2, "steal_pct": 14.41, "cpu_pct": 22.01}, "t2": {"throughput": 99.98, "steal_pct": 0.02, "cpu_pct": 99.98}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 6.0, "cpu_pct": 40.02}}}
+{"op": "window", "data": {"window": 15, "tenants": {"t1": {"p50_us": 704.6, "p99_us": 2974.6, "p999_us": 5751.9, "rps": 2500.9, "steal_pct": 14.33, "cpu_pct": 22.03}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 3.0, "cpu_pct": 39.91}}}
+{"op": "window", "data": {"window": 16, "tenants": {"t1": {"p50_us": 703.1, "p99_us": 3362.7, "p999_us": 5778.2, "rps": 2499.3, "steal_pct": 14.98, "cpu_pct": 22.27}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 3.0, "cpu_pct": 39.92}}}
+{"op": "window", "data": {"window": 17, "tenants": {"t1": {"p50_us": 693.7, "p99_us": 3561.5, "p999_us": 5724.8, "rps": 2500.7, "steal_pct": 15.52, "cpu_pct": 22.59}, "t2": {"throughput": 99.99, "steal_pct": 0.03, "cpu_pct": 99.99}, "t3": {"throughput": 0.15, "steal_pct": 0.0, "cpu_pct": 0.15}}, "host": {"runq": 4.0, "cpu_pct": 40.0}}}
+{"op": "window", "data": {"window": 18, "tenants": {"t1": {"p50_us": 1571.1, "p99_us": 13768.0, "p999_us": 23484.6, "rps": 2498.0, "steal_pct": 43.6, "cpu_pct": 49.46}, "t2": {"throughput": 99.07, "steal_pct": 0.94, "cpu_pct": 99.07}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 3.0, "cpu_pct": 52.94}}}
+{"op": "read", "knob": "cpuidle_governor", "target": "t1", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t2", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t3", "value": "haltpoll"}
+{"op": "read", "knob": "guest_swappiness", "target": "t1", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t1", "value": 10}
+{"op": "read", "knob": "guest_swappiness", "target": "t2", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t2", "value": 10}
+{"op": "read", "knob": "guest_swappiness", "target": "t3", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t3", "value": 10}
+{"op": "read", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 500000}
+{"op": "write", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 5000000}
+{"op": "read", "knob": "host_swappiness", "target": "host", "value": 50}
+{"op": "write", "knob": "host_swappiness", "target": "host", "value": 10}
+{"op": "read", "knob": "host_thp_enabled", "target": "host", "value": "madvise"}
+{"op": "write", "knob": "host_thp_enabled", "target": "host", "value": "always"}
+{"op": "read", "knob": "ksm_run", "target": "host", "value": "off"}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t1", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t1", "value": 5000000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 5000000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t3", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t3", "value": 5000000}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 3}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 3}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 3}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t1", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t1", "value": 10}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t2", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t2", "value": 10}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t3", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t3", "value": 10}
+{"op": "window", "data": {"window": 19, "tenants": {"t1": {"p50_us": 2149.8, "p99_us": 11200.5, "p999_us": 16025.9, "rps": 2500.5, "steal_pct": 43.45, "cpu_pct": 48.83}, "t2": {"throughput": 99.74, "steal_pct": 0.38, "cpu_pct": 99.74}, "t3": {"throughput": 14.0, "steal_pct": 1.01, "cpu_pct": 14.0}}, "host": {"runq": 5.0, "cpu_pct": 62.75}}}
+{"op": "window", "data": {"window": 20, "tenants": {"t1": {"p50_us": 2727.2, "p99_us": 10715.7, "p999_us": 16627.4, "rps": 2500.4, "steal_pct": 47.34, "cpu_pct": 50.08}, "t2": {"throughput": 99.04, "steal_pct": 1.0, "cpu_pct": 99.04}, "t3": {"throughput": 99.58, "steal_pct": 0.15, "cpu_pct": 99.58}}, "host": {"runq": 5.0, "cpu_pct": 78.71}}}
+{"op": "window", "data": {"window": 21, "tenants": {"t1": {"p50_us": 2626.1, "p99_us": 7235.9, "p999_us": 13347.4, "rps": 2499.7, "steal_pct": 49.02, "cpu_pct": 50.1}, "t2": {"throughput": 99.75, "steal_pct": 0.27, "cpu_pct": 99.75}, "t3": {"throughput": 64.13, "steal_pct": 2.25, "cpu_pct": 64.13}}, "host": {"runq": 7.0, "cpu_pct": 69.8}}}
+{"op": "window", "data": {"window": 22, "tenants": {"t1": {"p50_us": 2643.3, "p99_us": 4546.2, "p999_us": 6968.1, "rps": 2500.3, "steal_pct": 48.76, "cpu_pct": 50.01}, "t2": {"throughput": 100.0, "steal_pct": 0.74, "cpu_pct": 100.0}, "t3": {"throughput": 74.53, "steal_pct": 5.64, "cpu_pct": 74.53}}, "host": {"runq": 5.0, "cpu_pct": 72.8}}}
+{"op": "window", "data": {"window": 23, "tenants": {"t1": {"p50_us": 2605.0, "p99_us": 4561.0, "p999_us": 9253.7, "rps": 2499.7, "steal_pct": 48.81, "cpu_pct": 50.0}, "t2": {"throughput": 100.0, "steal_pct": 0.13, "cpu_pct": 100.0}, "t3": {"throughput": 93.88, "steal_pct": 14.25, "cpu_pct": 93.88}}, "host": {"runq": 4.0, "cpu_pct": 77.82}}}
+{"op": "window", "data": {"window": 24, "tenants": {"t1": {"p50_us": 2581.9, "p99_us": 4545.9, "p999_us": 7042.2, "rps": 2500.3, "steal_pct": 48.78, "cpu_pct": 49.99}, "t2": {"throughput": 100.0, "steal_pct": 0.44, "cpu_pct": 100.0}, "t3": {"throughput": 82.63, "steal_pct": 9.06, "cpu_pct": 82.63}}, "host": {"runq": 5.0, "cpu_pct": 75.06}}}
+{"op": "window", "data": {"window": 25, "tenants": {"t1": {"p50_us": 2649.3, "p99_us": 4563.8, "p999_us": 15627.1, "rps": 2499.7, "steal_pct": 48.8, "cpu_pct": 50.0}, "t2": {"throughput": 100.0, "steal_pct": 0.08, "cpu_pct": 100.0}, "t3": {"throughput": 93.59, "steal_pct": 4.01, "cpu_pct": 93.59}}, "host": {"runq": 5.0, "cpu_pct": 78.01}}}
+{"op": "window", "data": {"window": 26, "tenants": {"t1": {"p50_us": 2731.0, "p99_us": 10391.5, "p999_us": 18408.7, "rps": 2499.7, "steal_pct": 48.77, "cpu_pct": 49.62}, "t2": {"throughput": 99.74, "steal_pct": 0.29, "cpu_pct": 99.74}, "t3": {"throughput": 90.64, "steal_pct": 2.38, "cpu_pct": 90.64}}, "host": {"runq": 7.0, "cpu_pct": 76.87}}}
+{"op": "window", "data": {"window": 27, "tenants": {"t1": {"p50_us": 2682.0, "p99_us": 4558.5, "p999_us": 7266.0, "rps": 2500.1, "steal_pct": 48.87, "cpu_pct": 49.98}, "t2": {"throughput": 99.97, "steal_pct": 2.41, "cpu_pct": 99.97}, "t3": {"throughput": 95.37, "steal_pct": 3.75, "cpu_pct": 95.37}}, "host": {"runq": 6.0, "cpu_pct": 78.48}}}
+{"op": "window", "data": {"window": 28, "tenants": {"t1": {"p50_us": 2714.4, "p99_us": 4564.2, "p999_us": 10124.8, "rps": 2500.9, "steal_pct": 47.35, "cpu_pct": 50.0}, "t2": {"throughput": 99.99, "steal_pct": 9.28, "cpu_pct": 99.99}, "t3": {"throughput": 92.82, "steal_pct": 2.62, "cpu_pct": 92.82}}, "host": {"runq": 9.0, "cpu_pct": 77.78}}}
+{"op": "window", "data": {"window": 29, "tenants": {"t1": {"p50_us": 520.3, "p99_us": 3151.7, "p999_us": 4349.2, "rps": 2500.6, "steal_pct": 24.44, "cpu_pct": 49.99}, "t2": {"throughput": 99.98, "steal_pct": 1.75, "cpu_pct": 99.98}, "t3": {"throughput": 90.05, "steal_pct": 2.88, "cpu_pct": 90.05}}, "host": {"runq": 6.0, "cpu_pct": 77.87}}}
+{"op": "window", "data": {"window": 30, "tenants": {"t1": {"p50_us": 593.6, "p99_us": 4210.5, "p999_us": 7733.5, "rps": 2499.3, "steal_pct": 31.02, "cpu_pct": 49.85}, "t2": {"throughput": 100.0, "steal_pct": 14.0, "cpu_pct": 100.0}, "t3": {"throughput": 93.58, "steal_pct": 2.49, "cpu_pct": 93.58}}, "host": {"runq": 7.0, "cpu_pct": 78.82}}}
+{"op": "window", "data": {"window": 31, "tenants": {"t1": {"p50_us": 783.5, "p99_us": 6683.6, "p999_us": 13229.2, "rps": 2498.2, "steal_pct": 34.34, "cpu_pct": 48.92}, "t2": {"throughput": 99.75, "steal_pct": 18.46, "cpu_pct": 99.75}, "t3": {"throughput": 95.77, "steal_pct": 1.74, "cpu_pct": 95.77}}, "host": {"runq": 5.0, "cpu_pct": 78.57}}}
+{"op": "window", "data": {"window": 32, "tenants": {"t1": {"p50_us": 2196.9, "p99_us": 11162.7, "p999_us": 19808.1, "rps": 2501.5, "steal_pct": 42.78, "cpu_pct": 48.64}, "t2": {"throughput": 99.48, "steal_pct": 3.58, "cpu_pct": 99.48}, "t3": {"throughput": 91.11, "steal_pct": 4.02, "cpu_pct": 91.11}}, "host": {"runq": 6.0, "cpu_pct": 76.8}}}
+{"op": "window", "data": {"window": 33, "tenants": {"t1": {"p50_us": 2733.2, "p99_us": 7130.4, "p999_us": 12052.2, "rps": 2500.8, "steal_pct": 48.13, "cpu_pct": 49.32}, "t2": {"throughput": 99.61, "steal_pct": 4.24, "cpu_pct": 99.61}, "t3": {"throughput": 94.89, "steal_pct": 2.29, "cpu_pct": 94.89}}, "host": {"runq": 5.0, "cpu_pct": 78.13}}}
+{"op": "window", "data": {"window": 34, "tenants": {"t1": {"p50_us": 2740.4, "p99_us": 18333.7, "p999_us": 27005.4, "rps": 2496.2, "steal_pct": 50.77, "cpu_pct": 49.99}, "t2": {"throughput": 98.81, "steal_pct": 5.54, "cpu_pct": 98.81}, "t3": {"throughput": 81.38, "steal_pct": 2.53, "cpu_pct": 81.38}}, "host": {"runq": 5.0, "cpu_pct": 74.54}}}
+{"op": "window", "data": {"window": 35, "tenants": {"t1": {"p50_us": 3318.4, "p99_us": 14550.5, "p999_us": 24506.5, "rps": 2500.9, "steal_pct": 50.2, "cpu_pct": 49.16}, "t2": {"throughput": 99.86, "steal_pct": 0.49, "cpu_pct": 99.86}, "t3": {"throughput": 36.41, "steal_pct": 0.12, "cpu_pct": 36.41}}, "host": {"runq": 7.0, "cpu_pct": 62.15}}}
+{"op": "window", "data": {"window": 36, "tenants": {"t1": {"p50_us": 2493.7, "p99_us": 12813.8, "p999_us": 17884.2, "rps": 2500.9, "steal_pct": 49.5, "cpu_pct": 49.82}, "t2": {"throughput": 99.56, "steal_pct": 3.22, "cpu_pct": 99.56}, "t3": {"throughput": 0.18, "steal_pct": 0.01, "cpu_pct": 0.18}}, "host": {"runq": 6.0, "cpu_pct": 53.13}}}
+{"op": "window", "data": {"window": 37, "tenants": {"t1": {"p50_us": 2149.5, "p99_us": 12301.7, "p999_us": 16485.0, "rps": 2502.0, "steal_pct": 50.91, "cpu_pct": 50.45}, "t2": {"throughput": 99.1, "steal_pct": 2.52, "cpu_pct": 99.1}, "t3": {"throughput": 0.21, "steal_pct": 0.0, "cpu_pct": 0.21}}, "host": {"runq": 6.0, "cpu_pct": 53.48}}}
+{"op": "window", "data": {"window": 38, "tenants": {"t1": {"p50_us": 1609.5, "p99_us": 10450.5, "p999_us": 26029.5, "rps": 2499.4, "steal_pct": 48.97, "cpu_pct": 50.11}, "t2": {"throughput": 99.4, "steal_pct": 3.24, "cpu_pct": 99.4}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 5.0, "cpu_pct": 53.35}}}
+{"op": "window", "data": {"window": 39, "tenants": {"t1": {"p50_us": 1212.4, "p99_us": 6648.3, "p999_us": 13338.6, "rps": 2499.4, "steal_pct": 40.51, "cpu_pct": 49.36}, "t2": {"throughput": 99.95, "steal_pct": 0.61, "cpu_pct": 99.95}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 9.0, "cpu_pct": 53.07}}}
+{"op": "window", "data": {"window": 40, "tenants": {"t1": {"p50_us": 1238.8, "p99_us": 10194.4, "p999_us": 21346.4, "rps": 2500.7, "steal_pct": 39.62, "cpu_pct": 46.84}, "t2": {"throughput": 99.97, "steal_pct": 1.02, "cpu_pct": 99.97}, "t3": {"throughput": 0.16, "steal_pct": 0.04, "cpu_pct": 0.16}}, "host": {"runq": 4.0, "cpu_pct": 51.97}}}
+{"op": "window", "data": {"window": 41, "tenants": {"t1": {"p50_us": 2588.2, "p99_us": 7093.3, "p999_us": 17949.4, "rps": 2499.6, "steal_pct": 48.94, "cpu_pct": 50.0}, "t2": {"throughput": 99.98, "steal_pct": 1.15, "cpu_pct": 99.98}, "t3": {"throughput": 0.27, "steal_pct": 0.01, "cpu_pct": 0.27}}, "host": {"runq": 5.0, "cpu_pct": 52.98}}}
+{"op": "window", "data": {"window": 42, "tenants": {"t1": {"p50_us": 2361.2, "p99_us": 7886.0, "p999_us": 10944.4, "rps": 2499.3, "steal_pct": 46.09, "cpu_pct": 49.47}, "t2": {"throughput": 99.71, "steal_pct": 1.41, "cpu_pct": 99.71}, "t3": {"throughput": 0.14, "steal_pct": 0.01, "cpu_pct": 0.14}}, "host": {"runq": 4.0, "cpu_pct": 52.97}}}
+{"op": "window", "data": {"window": 43, "tenants": {"t1": {"p50_us": 1187.7, "p99_us": 13015.2, "p999_us": 22199.7, "rps": 2501.3, "steal_pct": 36.34, "cpu_pct": 42.44}, "t2": {"throughput": 99.44, "steal_pct": 1.82, "cpu_pct": 99.44}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 49.57}}}
+{"op": "write", "knob": "guest_swappiness", "target": "t1", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t2", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t3", "value": 50}
+{"op": "write", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 500000}
+{"op": "write", "knob": "host_swappiness", "target": "host", "value": 50}
+{"op": "write", "knob": "host_thp_enabled", "target": "host", "value": "madvise"}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t1", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t3", "value": 400000}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 10}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t1", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t2", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t3", "value": 20}
+{"op": "window", "data": {"window": 44, "tenants": {"t1": {"p50_us": 879.3, "p99_us": 5322.9, "p999_us": 8636.7, "rps": 2499.5, "steal_pct": 33.98, "cpu_pct": 48.82}, "t2": {"throughput": 99.9, "steal_pct": 0.88, "cpu_pct": 99.9}, "t3": {"throughput": 0.38, "steal_pct": 0.26, "cpu_pct": 0.38}}, "host": {"runq": 4.0, "cpu_pct": 55.82}}}
+{"op": "window", "data": {"window": 45, "tenants": {"t1": {"p50_us": 2243.2, "p99_us": 10988.0, "p999_us": 18467.0, "rps": 2499.7, "steal_pct": 43.55, "cpu_pct": 47.88}, "t2": {"throughput": 99.96, "steal_pct": 3.74, "cpu_pct": 99.96}, "t3": {"throughput": 0.16, "steal_pct": 0.0, "cpu_pct": 0.16}}, "host": {"runq": 4.0, "cpu_pct": 52.22}}}
+{"op": "window", "data": {"window": 46, "tenants": {"t1": {"p50_us": 2087.0, "p99_us": 6090.2, "p999_us": 9608.4, "rps": 2499.0, "steal_pct": 40.6, "cpu_pct": 49.48}, "t2": {"throughput": 100.0, "steal_pct": 1.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.18, "steal_pct": 0.01, "cpu_pct": 0.18}}, "host": {"runq": 6.0, "cpu_pct": 53.22}}}
+{"op": "window", "data": {"window": 47, "tenants": {"t1": {"p50_us": 1932.5, "p99_us": 5921.3, "p999_us": 8049.0, "rps": 2502.1, "steal_pct": 41.44, "cpu_pct": 48.82}, "t2": {"throughput": 99.97, "steal_pct": 0.18, "cpu_pct": 99.97}, "t3": {"throughput": 0.15, "steal_pct": 0.02, "cpu_pct": 0.15}}, "host": {"runq": 7.0, "cpu_pct": 52.77}}}
+{"op": "window", "data": {"window": 48, "tenants": {"t1": {"p50_us": 2149.0, "p99_us": 6913.5, "p999_us": 13775.4, "rps": 2497.9, "steal_pct": 44.15, "cpu_pct": 49.29}, "t2": {"throughput": 99.98, "steal_pct": 0.34, "cpu_pct": 99.98}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 52.79}}}
+{"op": "window", "data": {"window": 49, "tenants": {"t1": {"p50_us": 1822.7, "p99_us": 6915.6, "p999_us": 13834.0, "rps": 2500.8, "steal_pct": 40.32, "cpu_pct": 49.75}, "t2": {"throughput": 100.0, "steal_pct": 1.64, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 53.35}}}
+{"op": "window", "data": {"window": 50, "tenants": {"t1": {"p50_us": 2108.1, "p99_us": 7681.5, "p999_us": 16203.6, "rps": 2499.5, "steal_pct": 41.3, "cpu_pct": 49.66}, "t2": {"throughput": 99.97, "steal_pct": 4.2, "cpu_pct": 99.97}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 6.0, "cpu_pct": 53.2}}}
+{"op": "window", "data": {"window": 51, "tenants": {"t1": {"p50_us": 2478.0, "p99_us": 5931.6, "p999_us": 10195.5, "rps": 2500.9, "steal_pct": 45.0, "cpu_pct": 49.21}, "t2": {"throughput": 99.99, "steal_pct": 2.4, "cpu_pct": 99.99}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 6.0, "cpu_pct": 52.55}}}
+{"op": "window", "data": {"window": 52, "tenants": {"t1": {"p50_us": 1053.3, "p99_us": 6501.0, "p999_us": 13040.9, "rps": 2498.5, "steal_pct": 35.78, "cpu_pct": 49.52}, "t2": {"throughput": 99.98, "steal_pct": 0.55, "cpu_pct": 99.98}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 5.0, "cpu_pct": 53.33}}}
+{"op": "window", "data": {"window": 53, "tenants": {"t1": {"p50_us": 2206.2, "p99_us": 6937.6, "p999_us": 10530.1, "rps": 2501.1, "steal_pct": 47.78, "cpu_pct": 49.79}, "t2": {"throughput": 99.99, "steal_pct": 0.38, "cpu_pct": 99.99}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 53.02}}}
+{"op": "write", "knob": "guest_swappiness", "target": "t1", "value": 10}
+{"op": "write", "knob": "guest_swappiness", "target": "t2", "value": 10}
+{"op": "write", "knob": "guest_swappiness", "target": "t3", "value": 10}
+{"op": "write", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 5000000}
+{"op": "write", "knob": "host_swappiness", "target": "host", "value": 10}
+{"op": "write", "knob": "host_thp_enabled", "target": "host", "value": "always"}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t1", "value": 5000000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 5000000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t3", "value": 5000000}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 3}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 3}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 3}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t2", "value": 10}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t3", "value": 10}
+{"op": "window", "data": {"window": 54, "tenants": {"t1": {"p50_us": 2723.3, "p99_us": 11495.2, "p999_us": 15746.3, "rps": 2501.1, "steal_pct": 44.96, "cpu_pct": 49.29}, "t2": {"throughput": 99.97, "steal_pct": 2.27, "cpu_pct": 99.97}, "t3": {"throughput": 0.45, "steal_pct": 0.27, "cpu_pct": 0.45}}, "host": {"runq": 4.0, "cpu_pct": 55.56}}}
+{"op": "window", "data": {"window": 55, "tenants": {"t1": {"p50_us": 2315.0, "p99_us": 8708.3, "p999_us": 11710.8, "rps": 2498.9, "steal_pct": 46.56, "cpu_pct": 49.31}, "t2": {"throughput": 99.97, "steal_pct": 1.27, "cpu_pct": 99.97}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 4.0, "cpu_pct": 52.75}}}
+{"op": "window", "data": {"window": 56, "tenants": {"t1": {"p50_us": 2383.3, "p99_us": 7892.3, "p999_us": 13084.9, "rps": 2500.0, "steal_pct": 42.93, "cpu_pct": 49.57}, "t2": {"throughput": 99.98, "steal_pct": 1.51, "cpu_pct": 99.98}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 52.98}}}
+{"op": "window", "data": {"window": 57, "tenants": {"t1": {"p50_us": 2721.2, "p99_us": 7500.9, "p999_us": 14125.9, "rps": 2500.4, "steal_pct": 47.78, "cpu_pct": 49.63}, "t2": {"throughput": 99.94, "steal_pct": 1.23, "cpu_pct": 99.94}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 4.0, "cpu_pct": 52.77}}}
+{"op": "window", "data": {"window": 58, "tenants": {"t1": {"p50_us": 2223.8, "p99_us": 6627.7, "p999_us": 12322.3, "rps": 2499.0, "steal_pct": 43.26, "cpu_pct": 49.41}, "t2": {"throughput": 99.98, "steal_pct": 0.52, "cpu_pct": 99.98}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 5.0, "cpu_pct": 52.99}}}
+{"op": "write", "knob": "guest_swappiness", "target": "t1", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t2", "value": 50}
+{"op": "write", "knob": "guest_swappiness", "target": "t3", "value": 50}
+{"op": "write", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 500000}
+{"op": "write", "knob": "host_swappiness", "target": "host", "value": 50}
+{"op": "write", "knob": "host_thp_enabled", "target": "host", "value": "madvise"}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t1", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t3", "value": 400000}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 10}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 10}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t1", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t2", "value": 20}
+{"op": "write", "knob": "vm_dirty_ratio", "target": "t3", "value": 20}

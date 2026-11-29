@@ -1,0 +1,313 @@
+{
+ "episode_id": "D2-random_search-20261129-031631",
+ "scenario_id": "D2",
+ "tuner": "random_search",
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 200
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 2000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 2.84,
+    "ci_low_pct": -23.13,
+    "ci_high_pct": 14.75,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t3.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 6.43,
+    "settled": true
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "net_rmem_max",
+     "target": "t1",
+     "value": 851968
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 650000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -15.86,
+    "ci_low_pct": -36.14,
+    "ci_high_pct": -7.12,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t3.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 2.95,
+    "settled": true
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "guest_thp_enabled",
+     "target": "t2",
+     "value": "always"
+    },
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "on"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "1-2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 23.12,
+    "ci_low_pct": 8.07,
+    "ci_high_pct": 34.08,
+    "windows_per_arm": 3,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t3.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -7.0,
+    "settled": true
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "net_busy_read",
+     "target": "t1",
+     "value": 25
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 12
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 2048
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -42.9,
+    "ci_low_pct": -51.71,
+    "ci_high_pct": -32.16,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 15.71,
+    "settled": true
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2-3"
+    },
+    {
+     "knob": "net_somaxconn",
+     "target": "t2",
+     "value": 10240
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t1 (1,3) must stay inside its emulator_pin (2-3); vhost threads live in the emulator cgroup, so CPUs [1] would be refused. Change emulator_pin in the same experiment"
+   ]
+  },
+  {
+   "id": "X6",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "net_rmem_max",
+     "target": "t3",
+     "value": 532480
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t2",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -33.69,
+    "ci_low_pct": -50.12,
+    "ci_high_pct": -18.2,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -42.82,
+    "settled": true
+   },
+   "gate_reasons": []
+  }
+ ],
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 3150.78,
+    "after": 3150.78
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99
+   },
+   "t3.throughput": {
+    "before": 0.12,
+    "after": 0.12
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 37.45,
+   "ci_low_pct": -11.49,
+   "ci_high_pct": 61.1,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 5037.45,
+    "after": 3150.78,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.84,
+    "after": 99.99,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 0.12,
+    "after": 0.12,
+    "loss_pct": 2.5
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_weight@t3",
+  "guest_thp_enabled@t2",
+  "ksm_run@host",
+  "net_busy_read@t1",
+  "net_rmem_max@t1",
+  "net_rmem_max@t3",
+  "sched_migration_cost_ns@t2",
+  "sched_min_granularity_ns@t1",
+  "vcpu_pin@t3",
+  "vm_dirty_background_ratio@t1",
+  "vm_memory_mib@t1",
+  "vm_memory_mib@t2"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 5,
+  "usd": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 375.6
+ },
+ "seed": 0
+}

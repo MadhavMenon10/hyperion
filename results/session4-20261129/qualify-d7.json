@@ -1,0 +1,21 @@
+{
+ "scenario_id": "D7",
+ "goal": "t1.p99_us (minimize)",
+ "clean_mean": 1012.37,
+ "clean_run_means": [
+  616.15,
+  1041.05,
+  1176.01,
+  1163.75,
+  1019.85,
+  1057.43
+ ],
+ "noise_pct": 18.46,
+ "faulted_mean": 1100.07,
+ "fixed_mean": 1190.33,
+ "loss_pct": 8.66,
+ "recovery": -1.029,
+ "reference_fix_problems": [],
+ "qualified": false,
+ "rule": "loss >= 3.0 x max(noise, 3.0%) and the reference fix recovers >= 50% of it"
+}

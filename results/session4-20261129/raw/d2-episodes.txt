@@ -1,0 +1,10 @@
+{"tuner":"do_nothing","status":"reported","goal_effect_pct":0,"goal_outcome":"no_change","left_residue":false,"unsettled_experiments":0,"experiments":0,"guard_reverts":0}
+{"max_changes":0}
+{"tuner":"reset_to_stock","status":"reported","goal_effect_pct":50.23,"goal_outcome":"improved","left_residue":false,"unsettled_experiments":0,"experiments":0,"guard_reverts":0}
+{"max_changes":0}
+{"tuner":"expert_profile","status":"reported","goal_effect_pct":-25.81,"goal_outcome":"no_change","left_residue":true,"unsettled_experiments":0,"experiments":0,"guard_reverts":0}
+{"max_changes":0}
+{"tuner":"random_search","status":"reported","goal_effect_pct":0,"goal_outcome":"no_change","left_residue":false,"unsettled_experiments":0,"experiments":5,"guard_reverts":5}
+{"max_changes":3}
+{"tuner":"bayes_opt","status":"reported","goal_effect_pct":0,"goal_outcome":"no_change","left_residue":false,"unsettled_experiments":0,"experiments":5,"guard_reverts":5}
+{"max_changes":3}

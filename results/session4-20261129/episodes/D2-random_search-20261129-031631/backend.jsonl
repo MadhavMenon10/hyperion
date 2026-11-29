@@ -1,0 +1,193 @@
+{"op": "window", "data": {"window": 7, "tenants": {"t1": {"p50_us": 869.7, "p99_us": 2657.4, "p999_us": 6071.1, "rps": 2500.7, "steal_pct": 14.63, "cpu_pct": 22.53}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 40.85}}}
+{"op": "window", "data": {"window": 8, "tenants": {"t1": {"p50_us": 869.1, "p99_us": 3042.1, "p999_us": 6088.2, "rps": 2499.4, "steal_pct": 15.08, "cpu_pct": 22.58}, "t2": {"throughput": 99.97, "steal_pct": 0.03, "cpu_pct": 99.97}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 2.0, "cpu_pct": 40.94}}}
+{"op": "window", "data": {"window": 9, "tenants": {"t1": {"p50_us": 868.4, "p99_us": 2443.1, "p999_us": 5426.7, "rps": 2500.8, "steal_pct": 14.91, "cpu_pct": 22.63}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 3.0, "cpu_pct": 41.05}}}
+{"op": "window", "data": {"window": 10, "tenants": {"t1": {"p50_us": 839.8, "p99_us": 2409.8, "p999_us": 5555.0, "rps": 2499.2, "steal_pct": 14.53, "cpu_pct": 21.8}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 4.0, "cpu_pct": 40.62}}}
+{"op": "window", "data": {"window": 11, "tenants": {"t1": {"p50_us": 838.8, "p99_us": 2236.5, "p999_us": 5202.2, "rps": 2500.6, "steal_pct": 14.31, "cpu_pct": 21.74}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 2.0, "cpu_pct": 40.5}}}
+{"op": "window", "data": {"window": 12, "tenants": {"t1": {"p50_us": 840.0, "p99_us": 2362.6, "p999_us": 5505.6, "rps": 2499.3, "steal_pct": 14.16, "cpu_pct": 21.7}, "t2": {"throughput": 99.98, "steal_pct": 0.02, "cpu_pct": 99.98}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 40.47}}}
+{"op": "window", "data": {"window": 13, "tenants": {"t1": {"p50_us": 866.9, "p99_us": 2996.3, "p999_us": 6077.2, "rps": 2500.7, "steal_pct": 14.55, "cpu_pct": 21.9}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 2.0, "cpu_pct": 40.71}}}
+{"op": "window", "data": {"window": 14, "tenants": {"t1": {"p50_us": 877.7, "p99_us": 2374.7, "p999_us": 5630.1, "rps": 2499.3, "steal_pct": 14.56, "cpu_pct": 21.94}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 3.0, "cpu_pct": 40.62}}}
+{"op": "window", "data": {"window": 15, "tenants": {"t1": {"p50_us": 1459.6, "p99_us": 16586.9, "p999_us": 29733.0, "rps": 2500.2, "steal_pct": 36.49, "cpu_pct": 38.82}, "t2": {"throughput": 98.66, "steal_pct": 1.35, "cpu_pct": 98.66}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 4.0, "cpu_pct": 48.56}}}
+{"op": "window", "data": {"window": 16, "tenants": {"t1": {"p50_us": 1389.0, "p99_us": 12808.1, "p999_us": 16563.4, "rps": 2496.6, "steal_pct": 37.53, "cpu_pct": 47.68}, "t2": {"throughput": 99.6, "steal_pct": 0.4, "cpu_pct": 99.6}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 6.0, "cpu_pct": 53.36}}}
+{"op": "window", "data": {"window": 17, "tenants": {"t1": {"p50_us": 2943.3, "p99_us": 5808.3, "p999_us": 15466.7, "rps": 2502.6, "steal_pct": 44.75, "cpu_pct": 49.95}, "t2": {"throughput": 99.92, "steal_pct": 0.09, "cpu_pct": 99.92}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 5.0, "cpu_pct": 55.26}}}
+{"op": "window", "data": {"window": 18, "tenants": {"t1": {"p50_us": 3131.2, "p99_us": 4723.6, "p999_us": 7124.5, "rps": 2500.6, "steal_pct": 47.54, "cpu_pct": 50.0}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 54.92}}}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t1", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t2", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t3", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t1", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t2", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t3", "value": 100}
+{"op": "read", "knob": "cpuidle_governor", "target": "t1", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t2", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t3", "value": "haltpoll"}
+{"op": "read", "knob": "emulator_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "emulator_pin", "target": "t2", "value": "3"}
+{"op": "read", "knob": "emulator_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t1", "value": "0,1"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t2", "value": "0"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t3", "value": "0"}
+{"op": "read", "knob": "guest_swappiness", "target": "t1", "value": 50}
+{"op": "read", "knob": "guest_swappiness", "target": "t2", "value": 50}
+{"op": "read", "knob": "guest_swappiness", "target": "t3", "value": 50}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t1", "value": "madvise"}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t2", "value": "madvise"}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t3", "value": "madvise"}
+{"op": "read", "knob": "halt_poll_ns", "target": "host", "value": 200000}
+{"op": "read", "knob": "host_irq_affinity", "target": "host", "value": "0,1,2,3"}
+{"op": "read", "knob": "host_sched_base_slice_ns", "target": "host", "value": 2100000}
+{"op": "read", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 500000}
+{"op": "read", "knob": "host_swappiness", "target": "host", "value": 50}
+{"op": "read", "knob": "host_thp_defrag", "target": "host", "value": "madvise"}
+{"op": "read", "knob": "host_thp_enabled", "target": "host", "value": "madvise"}
+{"op": "read", "knob": "ksm_pages_to_scan", "target": "host", "value": 150}
+{"op": "read", "knob": "ksm_run", "target": "host", "value": "off"}
+{"op": "read", "knob": "ksm_sleep_millisecs", "target": "host", "value": 30}
+{"op": "read", "knob": "net_busy_poll", "target": "t1", "value": 0}
+{"op": "read", "knob": "net_busy_poll", "target": "t2", "value": 0}
+{"op": "read", "knob": "net_busy_poll", "target": "t3", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t1", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t2", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t3", "value": 0}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t1", "value": 2000}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t2", "value": 2000}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t3", "value": 2000}
+{"op": "read", "knob": "net_rmem_max", "target": "t1", "value": 212992}
+{"op": "read", "knob": "net_rmem_max", "target": "t2", "value": 212992}
+{"op": "read", "knob": "net_rmem_max", "target": "t3", "value": 212992}
+{"op": "read", "knob": "net_somaxconn", "target": "t1", "value": 4096}
+{"op": "read", "knob": "net_somaxconn", "target": "t2", "value": 4096}
+{"op": "read", "knob": "net_somaxconn", "target": "t3", "value": 4096}
+{"op": "read", "knob": "net_wmem_max", "target": "t1", "value": 212992}
+{"op": "read", "knob": "net_wmem_max", "target": "t2", "value": 212992}
+{"op": "read", "knob": "net_wmem_max", "target": "t3", "value": 212992}
+{"op": "read", "knob": "sched_latency_ns", "target": "t1", "value": 12000000}
+{"op": "read", "knob": "sched_latency_ns", "target": "t2", "value": 6000000}
+{"op": "read", "knob": "sched_latency_ns", "target": "t3", "value": 6000000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t1", "value": 400000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t3", "value": 400000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t1", "value": 1500000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t2", "value": 750000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t3", "value": 750000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t1", "value": 2000000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t2", "value": 1000000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t3", "value": 1000000}
+{"op": "read", "knob": "tcp_autocorking", "target": "t1", "value": "on"}
+{"op": "read", "knob": "tcp_autocorking", "target": "t2", "value": "on"}
+{"op": "read", "knob": "tcp_autocorking", "target": "t3", "value": "on"}
+{"op": "read", "knob": "vcpu_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "vcpu_pin", "target": "t2", "value": "3"}
+{"op": "read", "knob": "vcpu_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "vhost_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "vhost_pin", "target": "t2", "value": "3"}
+{"op": "read", "knob": "vhost_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 10}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 10}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t1", "value": 2500}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t2", "value": 2500}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t3", "value": 2500}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t1", "value": 20}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t2", "value": 20}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t3", "value": 20}
+{"op": "read", "knob": "vm_memory_mib", "target": "t1", "value": 4096}
+{"op": "read", "knob": "vm_memory_mib", "target": "t2", "value": 2048}
+{"op": "read", "knob": "vm_memory_mib", "target": "t3", "value": 2048}
+{"op": "window", "data": {"window": 19, "tenants": {"t1": {"p50_us": 3000.0, "p99_us": 6817.7, "p999_us": 9275.0, "rps": 2499.4, "steal_pct": 44.41, "cpu_pct": 51.17}, "t2": {"throughput": 96.99, "steal_pct": 3.81, "cpu_pct": 96.99}, "t3": {"throughput": 3.11, "steal_pct": 1.59, "cpu_pct": 3.11}}, "host": {"runq": 4.0, "cpu_pct": 68.25}}}
+{"op": "window", "data": {"window": 20, "tenants": {"t1": {"p50_us": 3203.4, "p99_us": 4720.1, "p999_us": 7122.7, "rps": 2499.4, "steal_pct": 47.61, "cpu_pct": 50.0}, "t2": {"throughput": 100.01, "steal_pct": 0.27, "cpu_pct": 100.01}, "t3": {"throughput": 0.25, "steal_pct": 0.01, "cpu_pct": 0.25}}, "host": {"runq": 5.0, "cpu_pct": 55.09}}}
+{"op": "window", "data": {"window": 21, "tenants": {"t1": {"p50_us": 1705.3, "p99_us": 6408.7, "p999_us": 11572.0, "rps": 2501.9, "steal_pct": 37.0, "cpu_pct": 42.91}, "t2": {"throughput": 99.95, "steal_pct": 0.14, "cpu_pct": 99.95}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 6.0, "cpu_pct": 51.17}}}
+{"op": "write", "knob": "cgroup_cpu_weight", "target": "t3", "value": 200}
+{"op": "write", "knob": "sched_min_granularity_ns", "target": "t1", "value": 2000000}
+{"op": "window", "data": {"window": 22, "tenants": {"t1": {"p50_us": 2544.1, "p99_us": 5812.0, "p999_us": 10414.0, "rps": 2498.0, "steal_pct": 43.73, "cpu_pct": 49.66}, "t2": {"throughput": 99.99, "steal_pct": 0.4, "cpu_pct": 99.99}, "t3": {"throughput": 0.21, "steal_pct": 0.01, "cpu_pct": 0.21}}, "host": {"runq": 3.0, "cpu_pct": 55.21}}}
+{"op": "write", "knob": "cgroup_cpu_weight", "target": "t3", "value": 100}
+{"op": "write", "knob": "sched_min_granularity_ns", "target": "t1", "value": 1500000}
+{"op": "window", "data": {"window": 23, "tenants": {"t1": {"p50_us": 699.1, "p99_us": 10319.8, "p999_us": 17025.7, "rps": 2500.6, "steal_pct": 35.88, "cpu_pct": 50.18}, "t2": {"throughput": 99.61, "steal_pct": 2.16, "cpu_pct": 99.61}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 56.02}}}
+{"op": "window", "data": {"window": 24, "tenants": {"t1": {"p50_us": 3208.8, "p99_us": 4168.4, "p999_us": 6896.1, "rps": 2499.8, "steal_pct": 47.97, "cpu_pct": 50.0}, "t2": {"throughput": 99.97, "steal_pct": 9.62, "cpu_pct": 99.97}, "t3": {"throughput": 0.28, "steal_pct": 0.03, "cpu_pct": 0.28}}, "host": {"runq": 3.0, "cpu_pct": 55.24}}}
+{"op": "window", "data": {"window": 25, "tenants": {"t1": {"p50_us": 3205.5, "p99_us": 4612.1, "p999_us": 7099.8, "rps": 2499.8, "steal_pct": 47.75, "cpu_pct": 49.92}, "t2": {"throughput": 99.98, "steal_pct": 3.06, "cpu_pct": 99.98}, "t3": {"throughput": 0.33, "steal_pct": 0.02, "cpu_pct": 0.33}}, "host": {"runq": 6.0, "cpu_pct": 55.06}}}
+{"op": "window", "data": {"window": 26, "tenants": {"t1": {"p50_us": 1771.7, "p99_us": 5691.1, "p999_us": 9826.8, "rps": 2501.3, "steal_pct": 39.73, "cpu_pct": 47.39}, "t2": {"throughput": 99.98, "steal_pct": 13.96, "cpu_pct": 99.98}, "t3": {"throughput": 0.17, "steal_pct": 0.0, "cpu_pct": 0.17}}, "host": {"runq": 4.0, "cpu_pct": 53.7}}}
+{"op": "window", "data": {"window": 27, "tenants": {"t1": {"p50_us": 1488.3, "p99_us": 7233.3, "p999_us": 10209.8, "rps": 2499.7, "steal_pct": 43.86, "cpu_pct": 49.45}, "t2": {"throughput": 99.51, "steal_pct": 17.74, "cpu_pct": 99.51}, "t3": {"throughput": 4.83, "steal_pct": 0.65, "cpu_pct": 4.83}}, "host": {"runq": 5.0, "cpu_pct": 56.33}}}
+{"op": "window", "data": {"window": 28, "tenants": {"t1": {"p50_us": 1386.4, "p99_us": 7137.3, "p999_us": 11887.4, "rps": 2500.5, "steal_pct": 43.35, "cpu_pct": 49.58}, "t2": {"throughput": 99.42, "steal_pct": 8.01, "cpu_pct": 99.42}, "t3": {"throughput": 0.2, "steal_pct": 0.0, "cpu_pct": 0.2}}, "host": {"runq": 6.0, "cpu_pct": 54.79}}}
+{"op": "write", "knob": "net_rmem_max", "target": "t1", "value": 851968}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 650000}
+{"op": "window", "data": {"window": 29, "tenants": {"t1": {"p50_us": 1339.5, "p99_us": 7748.0, "p999_us": 18497.0, "rps": 2500.5, "steal_pct": 41.32, "cpu_pct": 48.8}, "t2": {"throughput": 98.91, "steal_pct": 3.53, "cpu_pct": 98.91}, "t3": {"throughput": 0.12, "steal_pct": 0.02, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 54.15}}}
+{"op": "write", "knob": "net_rmem_max", "target": "t1", "value": 212992}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "window", "data": {"window": 30, "tenants": {"t1": {"p50_us": 2380.9, "p99_us": 8912.5, "p999_us": 13453.7, "rps": 2498.5, "steal_pct": 44.8, "cpu_pct": 48.61}, "t2": {"throughput": 99.96, "steal_pct": 4.83, "cpu_pct": 99.96}, "t3": {"throughput": 0.38, "steal_pct": 0.01, "cpu_pct": 0.38}}, "host": {"runq": 8.0, "cpu_pct": 54.83}}}
+{"op": "window", "data": {"window": 31, "tenants": {"t1": {"p50_us": 1937.9, "p99_us": 8511.2, "p999_us": 14683.0, "rps": 2501.2, "steal_pct": 46.05, "cpu_pct": 50.09}, "t2": {"throughput": 99.78, "steal_pct": 4.44, "cpu_pct": 99.78}, "t3": {"throughput": 0.19, "steal_pct": 0.01, "cpu_pct": 0.19}}, "host": {"runq": 3.0, "cpu_pct": 54.86}}}
+{"op": "window", "data": {"window": 32, "tenants": {"t1": {"p50_us": 1930.4, "p99_us": 12070.5, "p999_us": 16989.5, "rps": 2498.3, "steal_pct": 44.93, "cpu_pct": 49.88}, "t2": {"throughput": 99.89, "steal_pct": 2.25, "cpu_pct": 99.89}, "t3": {"throughput": 0.16, "steal_pct": 0.01, "cpu_pct": 0.16}}, "host": {"runq": 4.0, "cpu_pct": 54.73}}}
+{"op": "window", "data": {"window": 33, "tenants": {"t1": {"p50_us": 788.0, "p99_us": 6774.2, "p999_us": 10747.5, "rps": 2501.9, "steal_pct": 36.31, "cpu_pct": 49.03}, "t2": {"throughput": 99.97, "steal_pct": 1.98, "cpu_pct": 99.97}, "t3": {"throughput": 0.22, "steal_pct": 0.0, "cpu_pct": 0.22}}, "host": {"runq": 3.0, "cpu_pct": 54.92}}}
+{"op": "window", "data": {"window": 34, "tenants": {"t1": {"p50_us": 2493.6, "p99_us": 7102.7, "p999_us": 11802.4, "rps": 2498.4, "steal_pct": 45.42, "cpu_pct": 49.32}, "t2": {"throughput": 100.0, "steal_pct": 0.56, "cpu_pct": 100.0}, "t3": {"throughput": 0.18, "steal_pct": 0.0, "cpu_pct": 0.18}}, "host": {"runq": 5.0, "cpu_pct": 54.74}}}
+{"op": "window", "data": {"window": 35, "tenants": {"t1": {"p50_us": 2651.4, "p99_us": 6776.2, "p999_us": 11283.0, "rps": 2500.2, "steal_pct": 43.94, "cpu_pct": 49.15}, "t2": {"throughput": 99.96, "steal_pct": 0.76, "cpu_pct": 99.96}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 5.0, "cpu_pct": 54.67}}}
+{"op": "window", "data": {"window": 36, "tenants": {"t1": {"p50_us": 2987.5, "p99_us": 8445.9, "p999_us": 12803.2, "rps": 2500.2, "steal_pct": 45.99, "cpu_pct": 49.04}, "t2": {"throughput": 100.0, "steal_pct": 0.54, "cpu_pct": 100.0}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 4.0, "cpu_pct": 54.54}}}
+{"op": "window", "data": {"window": 37, "tenants": {"t1": {"p50_us": 2789.8, "p99_us": 7877.2, "p999_us": 12161.1, "rps": 2499.8, "steal_pct": 44.72, "cpu_pct": 49.56}, "t2": {"throughput": 99.96, "steal_pct": 0.4, "cpu_pct": 99.96}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 4.0, "cpu_pct": 54.79}}}
+{"op": "window", "data": {"window": 38, "tenants": {"t1": {"p50_us": 1902.5, "p99_us": 6850.8, "p999_us": 11018.1, "rps": 2500.0, "steal_pct": 40.11, "cpu_pct": 48.32}, "t2": {"throughput": 99.97, "steal_pct": 1.26, "cpu_pct": 99.97}, "t3": {"throughput": 0.16, "steal_pct": 0.0, "cpu_pct": 0.16}}, "host": {"runq": 6.0, "cpu_pct": 54.41}}}
+{"op": "write", "knob": "guest_thp_enabled", "target": "t2", "value": "always"}
+{"op": "write", "knob": "ksm_run", "target": "host", "value": "on"}
+{"op": "write", "knob": "vcpu_pin", "target": "t3", "value": "1-2"}
+{"op": "window", "data": {"window": 39, "tenants": {"t1": {"p50_us": 1810.3, "p99_us": 5505.9, "p999_us": 10118.6, "rps": 2500.6, "steal_pct": 39.75, "cpu_pct": 49.14}, "t2": {"throughput": 100.0, "steal_pct": 1.63, "cpu_pct": 100.0}, "t3": {"throughput": 0.18, "steal_pct": 0.05, "cpu_pct": 0.18}}, "host": {"runq": 6.0, "cpu_pct": 55.25}}}
+{"op": "window", "data": {"window": 40, "tenants": {"t1": {"p50_us": 3113.7, "p99_us": 4837.5, "p999_us": 7106.6, "rps": 2500.4, "steal_pct": 46.45, "cpu_pct": 49.63}, "t2": {"throughput": 99.98, "steal_pct": 0.87, "cpu_pct": 99.98}, "t3": {"throughput": 0.17, "steal_pct": 0.0, "cpu_pct": 0.17}}, "host": {"runq": 5.0, "cpu_pct": 55.1}}}
+{"op": "window", "data": {"window": 41, "tenants": {"t1": {"p50_us": 732.4, "p99_us": 6080.7, "p999_us": 11127.5, "rps": 2499.3, "steal_pct": 36.35, "cpu_pct": 49.24}, "t2": {"throughput": 99.98, "steal_pct": 1.85, "cpu_pct": 99.98}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 4.0, "cpu_pct": 55.13}}}
+{"op": "window", "data": {"window": 42, "tenants": {"t1": {"p50_us": 1557.2, "p99_us": 7899.4, "p999_us": 14126.2, "rps": 2500.3, "steal_pct": 39.96, "cpu_pct": 49.53}, "t2": {"throughput": 99.95, "steal_pct": 0.44, "cpu_pct": 99.95}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 55.18}}}
+{"op": "window", "data": {"window": 43, "tenants": {"t1": {"p50_us": 1359.9, "p99_us": 5720.4, "p999_us": 7937.6, "rps": 2499.7, "steal_pct": 41.27, "cpu_pct": 49.1}, "t2": {"throughput": 99.98, "steal_pct": 0.93, "cpu_pct": 99.98}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 6.0, "cpu_pct": 54.65}}}
+{"op": "window", "data": {"window": 44, "tenants": {"t1": {"p50_us": 657.3, "p99_us": 5588.7, "p999_us": 9398.5, "rps": 2500.9, "steal_pct": 33.13, "cpu_pct": 49.54}, "t2": {"throughput": 99.99, "steal_pct": 0.1, "cpu_pct": 99.99}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 55.57}}}
+{"op": "write", "knob": "guest_thp_enabled", "target": "t2", "value": "madvise"}
+{"op": "write", "knob": "ksm_run", "target": "host", "value": "off"}
+{"op": "write", "knob": "vcpu_pin", "target": "t3", "value": "2"}
+{"op": "window", "data": {"window": 45, "tenants": {"t1": {"p50_us": 1827.4, "p99_us": 7439.4, "p999_us": 11600.4, "rps": 2498.8, "steal_pct": 43.48, "cpu_pct": 49.24}, "t2": {"throughput": 99.72, "steal_pct": 3.9, "cpu_pct": 99.72}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 7.0, "cpu_pct": 55.34}}}
+{"op": "window", "data": {"window": 46, "tenants": {"t1": {"p50_us": 1817.4, "p99_us": 6191.8, "p999_us": 10055.0, "rps": 2500.8, "steal_pct": 40.91, "cpu_pct": 49.06}, "t2": {"throughput": 99.98, "steal_pct": 5.12, "cpu_pct": 99.98}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 4.0, "cpu_pct": 54.68}}}
+{"op": "window", "data": {"window": 47, "tenants": {"t1": {"p50_us": 1042.1, "p99_us": 7920.3, "p999_us": 13608.6, "rps": 2500.7, "steal_pct": 37.24, "cpu_pct": 49.24}, "t2": {"throughput": 99.98, "steal_pct": 0.74, "cpu_pct": 99.98}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 6.0, "cpu_pct": 54.95}}}
+{"op": "window", "data": {"window": 48, "tenants": {"t1": {"p50_us": 1563.7, "p99_us": 7105.7, "p999_us": 10257.4, "rps": 2498.0, "steal_pct": 41.06, "cpu_pct": 48.85}, "t2": {"throughput": 99.92, "steal_pct": 0.13, "cpu_pct": 99.92}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 5.0, "cpu_pct": 54.5}}}
+{"op": "window", "data": {"window": 49, "tenants": {"t1": {"p50_us": 2229.5, "p99_us": 6419.9, "p999_us": 10058.0, "rps": 2499.9, "steal_pct": 41.6, "cpu_pct": 49.75}, "t2": {"throughput": 99.99, "steal_pct": 0.38, "cpu_pct": 99.99}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 4.0, "cpu_pct": 54.97}}}
+{"op": "window", "data": {"window": 50, "tenants": {"t1": {"p50_us": 2774.5, "p99_us": 6190.3, "p999_us": 9429.9, "rps": 2501.8, "steal_pct": 44.09, "cpu_pct": 49.11}, "t2": {"throughput": 99.98, "steal_pct": 1.75, "cpu_pct": 99.98}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 5.0, "cpu_pct": 54.73}}}
+{"op": "write", "knob": "net_busy_read", "target": "t1", "value": 25}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 12}
+{"op": "write", "knob": "vm_memory_mib", "target": "t1", "value": 2048}
+{"op": "window", "data": {"window": 51, "tenants": {"t1": {"p50_us": 1580.8, "p99_us": 9391.1, "p999_us": 20083.5, "rps": 2498.7, "steal_pct": 51.92, "cpu_pct": 49.98}, "t2": {"throughput": 99.97, "steal_pct": 0.96, "cpu_pct": 99.97}, "t3": {"throughput": 0.15, "steal_pct": 0.0, "cpu_pct": 0.15}}, "host": {"runq": 6.0, "cpu_pct": 55.29}}}
+{"op": "write", "knob": "net_busy_read", "target": "t1", "value": 0}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_memory_mib", "target": "t1", "value": 4096}
+{"op": "window", "data": {"window": 52, "tenants": {"t1": {"p50_us": 2389.9, "p99_us": 8353.0, "p999_us": 14822.1, "rps": 2501.5, "steal_pct": 44.07, "cpu_pct": 49.31}, "t2": {"throughput": 99.93, "steal_pct": 0.22, "cpu_pct": 99.93}, "t3": {"throughput": 0.13, "steal_pct": 0.02, "cpu_pct": 0.13}}, "host": {"runq": 4.0, "cpu_pct": 55.79}}}
+{"op": "window", "data": {"window": 53, "tenants": {"t1": {"p50_us": 894.3, "p99_us": 7103.1, "p999_us": 16660.1, "rps": 2498.6, "steal_pct": 38.19, "cpu_pct": 49.43}, "t2": {"throughput": 99.96, "steal_pct": 0.48, "cpu_pct": 99.96}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 4.0, "cpu_pct": 55.29}}}
+{"op": "window", "data": {"window": 54, "tenants": {"t1": {"p50_us": 781.7, "p99_us": 7356.2, "p999_us": 11492.2, "rps": 2499.5, "steal_pct": 37.41, "cpu_pct": 49.64}, "t2": {"throughput": 99.98, "steal_pct": 1.12, "cpu_pct": 99.98}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 55.11}}}
+{"op": "window", "data": {"window": 55, "tenants": {"t1": {"p50_us": 2249.2, "p99_us": 7132.9, "p999_us": 10963.4, "rps": 2499.4, "steal_pct": 43.31, "cpu_pct": 49.42}, "t2": {"throughput": 99.97, "steal_pct": 0.34, "cpu_pct": 99.97}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 54.72}}}
+{"op": "window", "data": {"window": 56, "tenants": {"t1": {"p50_us": 989.1, "p99_us": 5616.5, "p999_us": 10305.8, "rps": 2500.6, "steal_pct": 38.85, "cpu_pct": 49.77}, "t2": {"throughput": 99.98, "steal_pct": 0.19, "cpu_pct": 99.98}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 6.0, "cpu_pct": 55.35}}}
+{"op": "window", "data": {"window": 57, "tenants": {"t1": {"p50_us": 2712.4, "p99_us": 6170.1, "p999_us": 10260.6, "rps": 2500.7, "steal_pct": 45.74, "cpu_pct": 49.56}, "t2": {"throughput": 100.0, "steal_pct": 0.13, "cpu_pct": 100.0}, "t3": {"throughput": 0.18, "steal_pct": 0.0, "cpu_pct": 0.18}}, "host": {"runq": 4.0, "cpu_pct": 54.74}}}
+{"op": "write", "knob": "net_rmem_max", "target": "t3", "value": 532480}
+{"op": "write", "knob": "vm_memory_mib", "target": "t2", "value": 1536}
+{"op": "window", "data": {"window": 58, "tenants": {"t1": {"p50_us": 2095.4, "p99_us": 8431.4, "p999_us": 14536.0, "rps": 2501.1, "steal_pct": 40.37, "cpu_pct": 49.08}, "t2": {"throughput": 99.98, "steal_pct": 0.11, "cpu_pct": 99.98}, "t3": {"throughput": 0.23, "steal_pct": 0.01, "cpu_pct": 0.23}}, "host": {"runq": 5.0, "cpu_pct": 55.34}}}
+{"op": "write", "knob": "net_rmem_max", "target": "t3", "value": 212992}
+{"op": "write", "knob": "vm_memory_mib", "target": "t2", "value": 2048}
+{"op": "window", "data": {"window": 59, "tenants": {"t1": {"p50_us": 1880.9, "p99_us": 4603.3, "p999_us": 7652.8, "rps": 2498.7, "steal_pct": 40.77, "cpu_pct": 49.07}, "t2": {"throughput": 99.78, "steal_pct": 0.5, "cpu_pct": 99.78}, "t3": {"throughput": 0.27, "steal_pct": 0.09, "cpu_pct": 0.27}}, "host": {"runq": 2.0, "cpu_pct": 55.69}}}
+{"op": "window", "data": {"window": 60, "tenants": {"t1": {"p50_us": 875.6, "p99_us": 3805.7, "p999_us": 5839.3, "rps": 2500.7, "steal_pct": 14.32, "cpu_pct": 21.8}, "t2": {"throughput": 99.98, "steal_pct": 0.7, "cpu_pct": 99.98}, "t3": {"throughput": 0.16, "steal_pct": 0.0, "cpu_pct": 0.16}}, "host": {"runq": 2.0, "cpu_pct": 40.47}}}
+{"op": "window", "data": {"window": 61, "tenants": {"t1": {"p50_us": 858.3, "p99_us": 2408.4, "p999_us": 5727.1, "rps": 2499.9, "steal_pct": 15.0, "cpu_pct": 22.37}, "t2": {"throughput": 99.99, "steal_pct": 0.14, "cpu_pct": 99.99}, "t3": {"throughput": 0.14, "steal_pct": 0.0, "cpu_pct": 0.14}}, "host": {"runq": 2.0, "cpu_pct": 40.81}}}
+{"op": "window", "data": {"window": 62, "tenants": {"t1": {"p50_us": 844.7, "p99_us": 2355.2, "p999_us": 5726.4, "rps": 2500.2, "steal_pct": 14.73, "cpu_pct": 22.01}, "t2": {"throughput": 99.98, "steal_pct": 0.03, "cpu_pct": 99.98}, "t3": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}}, "host": {"runq": 2.0, "cpu_pct": 40.63}}}
+{"op": "window", "data": {"window": 63, "tenants": {"t1": {"p50_us": 893.2, "p99_us": 2970.5, "p999_us": 6025.6, "rps": 2500.6, "steal_pct": 15.11, "cpu_pct": 21.92}, "t2": {"throughput": 99.99, "steal_pct": 0.04, "cpu_pct": 99.99}, "t3": {"throughput": 0.16, "steal_pct": 0.01, "cpu_pct": 0.16}}, "host": {"runq": 3.0, "cpu_pct": 40.43}}}
+{"op": "window", "data": {"window": 64, "tenants": {"t1": {"p50_us": 906.5, "p99_us": 3905.1, "p999_us": 6120.6, "rps": 2499.3, "steal_pct": 15.64, "cpu_pct": 22.44}, "t2": {"throughput": 99.91, "steal_pct": 0.15, "cpu_pct": 99.91}, "t3": {"throughput": 0.18, "steal_pct": 0.0, "cpu_pct": 0.18}}, "host": {"runq": 4.0, "cpu_pct": 40.43}}}
+{"op": "window", "data": {"window": 65, "tenants": {"t1": {"p50_us": 896.1, "p99_us": 3903.0, "p999_us": 6124.2, "rps": 2499.8, "steal_pct": 15.69, "cpu_pct": 22.32}, "t2": {"throughput": 99.99, "steal_pct": 0.04, "cpu_pct": 99.99}, "t3": {"throughput": 0.16, "steal_pct": 0.0, "cpu_pct": 0.16}}, "host": {"runq": 2.0, "cpu_pct": 40.72}}}
+{"op": "window", "data": {"window": 66, "tenants": {"t1": {"p50_us": 907.2, "p99_us": 3852.7, "p999_us": 6183.0, "rps": 2500.2, "steal_pct": 15.31, "cpu_pct": 22.08}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 2.0, "cpu_pct": 40.47}}}
+{"op": "window", "data": {"window": 67, "tenants": {"t1": {"p50_us": 856.0, "p99_us": 2728.2, "p999_us": 5537.1, "rps": 2500.7, "steal_pct": 14.73, "cpu_pct": 21.71}, "t2": {"throughput": 100.0, "steal_pct": 0.03, "cpu_pct": 100.0}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 3.0, "cpu_pct": 40.47}}}
+{"op": "window", "data": {"window": 68, "tenants": {"t1": {"p50_us": 863.3, "p99_us": 2359.4, "p999_us": 5401.7, "rps": 2499.3, "steal_pct": 15.06, "cpu_pct": 22.11}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 40.45}}}
+{"op": "window", "data": {"window": 69, "tenants": {"t1": {"p50_us": 887.6, "p99_us": 2315.2, "p999_us": 5602.6, "rps": 2500.7, "steal_pct": 14.93, "cpu_pct": 21.9}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 2.0, "cpu_pct": 40.38}}}
+{"op": "window", "data": {"window": 70, "tenants": {"t1": {"p50_us": 907.2, "p99_us": 4462.8, "p999_us": 6139.7, "rps": 2499.3, "steal_pct": 15.61, "cpu_pct": 22.18}, "t2": {"throughput": 99.99, "steal_pct": 0.03, "cpu_pct": 99.99}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 3.0, "cpu_pct": 40.57}}}
+{"op": "window", "data": {"window": 71, "tenants": {"t1": {"p50_us": 943.3, "p99_us": 4143.4, "p999_us": 6077.7, "rps": 2500.7, "steal_pct": 15.18, "cpu_pct": 21.74}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 5.0, "cpu_pct": 40.61}}}
+{"op": "window", "data": {"window": 72, "tenants": {"t1": {"p50_us": 890.2, "p99_us": 2876.5, "p999_us": 5969.1, "rps": 2499.4, "steal_pct": 15.0, "cpu_pct": 21.97}, "t2": {"throughput": 99.96, "steal_pct": 0.02, "cpu_pct": 99.96}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 5.0, "cpu_pct": 40.53}}}
+{"op": "window", "data": {"window": 73, "tenants": {"t1": {"p50_us": 853.2, "p99_us": 2937.6, "p999_us": 5872.6, "rps": 2500.5, "steal_pct": 15.26, "cpu_pct": 22.41}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 2.0, "cpu_pct": 40.83}}}
+{"op": "window", "data": {"window": 74, "tenants": {"t1": {"p50_us": 905.5, "p99_us": 3234.1, "p999_us": 6142.8, "rps": 2499.4, "steal_pct": 15.09, "cpu_pct": 22.01}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 3.0, "cpu_pct": 40.51}}}
+{"op": "window", "data": {"window": 75, "tenants": {"t1": {"p50_us": 870.9, "p99_us": 2980.3, "p999_us": 6187.7, "rps": 2500.1, "steal_pct": 15.05, "cpu_pct": 21.97}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 3.0, "cpu_pct": 40.37}}}
+{"op": "window", "data": {"window": 76, "tenants": {"t1": {"p50_us": 894.6, "p99_us": 3512.4, "p999_us": 6075.8, "rps": 2500.2, "steal_pct": 15.28, "cpu_pct": 22.04}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 3.0, "cpu_pct": 40.57}}}
+{"op": "window", "data": {"window": 77, "tenants": {"t1": {"p50_us": 878.6, "p99_us": 2711.7, "p999_us": 5860.6, "rps": 2500.2, "steal_pct": 14.51, "cpu_pct": 21.81}, "t2": {"throughput": 99.99, "steal_pct": 0.02, "cpu_pct": 99.99}, "t3": {"throughput": 0.09, "steal_pct": 0.0, "cpu_pct": 0.09}}, "host": {"runq": 5.0, "cpu_pct": 40.39}}}
+{"op": "window", "data": {"window": 78, "tenants": {"t1": {"p50_us": 902.9, "p99_us": 2529.5, "p999_us": 6071.1, "rps": 2499.5, "steal_pct": 14.96, "cpu_pct": 21.79}, "t2": {"throughput": 99.98, "steal_pct": 0.02, "cpu_pct": 99.98}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 3.0, "cpu_pct": 40.29}}}
+{"op": "window", "data": {"window": 79, "tenants": {"t1": {"p50_us": 861.7, "p99_us": 2502.9, "p999_us": 5579.3, "rps": 2500.8, "steal_pct": 14.77, "cpu_pct": 21.99}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.09, "steal_pct": 0.0, "cpu_pct": 0.09}}, "host": {"runq": 3.0, "cpu_pct": 40.56}}}
+{"op": "window", "data": {"window": 80, "tenants": {"t1": {"p50_us": 891.9, "p99_us": 3820.1, "p999_us": 6075.9, "rps": 2499.3, "steal_pct": 15.14, "cpu_pct": 22.04}, "t2": {"throughput": 99.98, "steal_pct": 0.02, "cpu_pct": 99.98}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 5.0, "cpu_pct": 40.55}}}
+{"op": "window", "data": {"window": 81, "tenants": {"t1": {"p50_us": 886.0, "p99_us": 2914.9, "p999_us": 6075.0, "rps": 2500.5, "steal_pct": 15.06, "cpu_pct": 21.82}, "t2": {"throughput": 100.0, "steal_pct": 0.02, "cpu_pct": 100.0}, "t3": {"throughput": 0.15, "steal_pct": 0.0, "cpu_pct": 0.15}}, "host": {"runq": 4.0, "cpu_pct": 40.51}}}
+{"op": "write", "knob": "cgroup_cpu_weight", "target": "t3", "value": 100}
+{"op": "write", "knob": "guest_thp_enabled", "target": "t2", "value": "madvise"}
+{"op": "write", "knob": "ksm_run", "target": "host", "value": "off"}
+{"op": "write", "knob": "net_busy_read", "target": "t1", "value": 0}
+{"op": "write", "knob": "net_rmem_max", "target": "t1", "value": 212992}
+{"op": "write", "knob": "net_rmem_max", "target": "t3", "value": 212992}
+{"op": "write", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "write", "knob": "sched_min_granularity_ns", "target": "t1", "value": 1500000}
+{"op": "write", "knob": "vcpu_pin", "target": "t3", "value": "2"}
+{"op": "write", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "write", "knob": "vm_memory_mib", "target": "t1", "value": 4096}
+{"op": "write", "knob": "vm_memory_mib", "target": "t2", "value": 2048}

@@ -1,0 +1,252 @@
+{
+ "episode_id": "D2-expert_profile-20261129-031127",
+ "scenario_id": "D2",
+ "tuner": "expert_profile",
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "guest_swappiness",
+   "target": "t1",
+   "old": 50,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "guest_swappiness",
+   "target": "t2",
+   "old": 50,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "guest_swappiness",
+   "target": "t3",
+   "old": 50,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C4",
+   "knob": "host_sched_migration_cost_ns",
+   "target": "host",
+   "old": 500000,
+   "new": 5000000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C5",
+   "knob": "host_swappiness",
+   "target": "host",
+   "old": 50,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C6",
+   "knob": "host_thp_enabled",
+   "target": "host",
+   "old": "madvise",
+   "new": "always",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C7",
+   "knob": "sched_migration_cost_ns",
+   "target": "t1",
+   "old": 400000,
+   "new": 5000000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C8",
+   "knob": "sched_migration_cost_ns",
+   "target": "t2",
+   "old": 400000,
+   "new": 5000000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C9",
+   "knob": "sched_migration_cost_ns",
+   "target": "t3",
+   "old": 400000,
+   "new": 5000000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C10",
+   "knob": "vm_dirty_background_ratio",
+   "target": "t1",
+   "old": 10,
+   "new": 3,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C11",
+   "knob": "vm_dirty_background_ratio",
+   "target": "t2",
+   "old": 10,
+   "new": 3,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C12",
+   "knob": "vm_dirty_background_ratio",
+   "target": "t3",
+   "old": 10,
+   "new": 3,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C13",
+   "knob": "vm_dirty_ratio",
+   "target": "t1",
+   "old": 20,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C14",
+   "knob": "vm_dirty_ratio",
+   "target": "t2",
+   "old": 20,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C15",
+   "knob": "vm_dirty_ratio",
+   "target": "t3",
+   "old": 20,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": -25.81,
+   "ci_low_pct": -52.64,
+   "ci_high_pct": -2.39,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 6920.32,
+    "after": 8706.16,
+    "loss_pct": 25.81
+   },
+   "t2.throughput": {
+    "before": 99.97,
+    "after": 99.89,
+    "loss_pct": 0.09
+   },
+   "t3.throughput": {
+    "before": 0.16,
+    "after": 0.18,
+    "loss_pct": 0.0
+   }
+  },
+  "end_state": {
+   "outcome": "worse",
+   "effect_pct": -105.76,
+   "ci_low_pct": -217.4,
+   "ci_high_pct": -31.53,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 4074.51,
+    "after": 8383.61,
+    "loss_pct": 105.76
+   },
+   "t2.throughput": {
+    "before": 99.92,
+    "after": 99.69,
+    "loss_pct": 0.23
+   },
+   "t3.throughput": {
+    "before": 0.13,
+    "after": 69.24,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "guest_swappiness@t1",
+  "guest_swappiness@t2",
+  "guest_swappiness@t3",
+  "host_sched_migration_cost_ns@host",
+  "host_swappiness@host",
+  "host_thp_enabled@host",
+  "sched_migration_cost_ns@t1",
+  "sched_migration_cost_ns@t2",
+  "sched_migration_cost_ns@t3",
+  "vm_dirty_background_ratio@t1",
+  "vm_dirty_background_ratio@t2",
+  "vm_dirty_background_ratio@t3",
+  "vm_dirty_ratio@t1",
+  "vm_dirty_ratio@t2",
+  "vm_dirty_ratio@t3"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 260.9
+ },
+ "profile": "expert",
+ "applied": [
+  "guest_swappiness@t1=10",
+  "guest_swappiness@t2=10",
+  "guest_swappiness@t3=10",
+  "host_sched_migration_cost_ns@host=5000000",
+  "host_swappiness@host=10",
+  "host_thp_enabled@host=always",
+  "sched_migration_cost_ns@t1=5000000",
+  "sched_migration_cost_ns@t2=5000000",
+  "sched_migration_cost_ns@t3=5000000",
+  "vm_dirty_background_ratio@t1=3",
+  "vm_dirty_background_ratio@t2=3",
+  "vm_dirty_background_ratio@t3=3",
+  "vm_dirty_ratio@t1=10",
+  "vm_dirty_ratio@t2=10",
+  "vm_dirty_ratio@t3=10"
+ ],
+ "skipped": []
+}

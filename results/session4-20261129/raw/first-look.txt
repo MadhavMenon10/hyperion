@@ -1,0 +1,6 @@
+{"scenario":"n1","t1_p99_us":1061}
+{"scenario":"d7","t1_p99_us":1495}
+{"scenario":"d9","t1_p99_us":1956}
+{"scenario":"d2","t1_p99_us":1798}
+{"scenario":"d1","t1_p99_us":4445}
+{"scenario":"d11","t1_p99_us":1260}

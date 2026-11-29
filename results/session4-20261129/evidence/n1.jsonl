@@ -1,0 +1,141 @@
+{"op": "window", "data": {"window": 6, "tenants": {"t1": {"p50_us": 381.3, "p99_us": 1074.5, "p999_us": 1504.1, "rps": 2500.7, "steal_pct": 1.61, "cpu_pct": 26.65}, "t2": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}, "t3": {"throughput": 0.39, "steal_pct": 0.03, "cpu_pct": 0.39}}, "host": {"runq": 3.0, "cpu_pct": 18.07}}}
+{"op": "window", "data": {"window": 7, "tenants": {"t1": {"p50_us": 380.5, "p99_us": 1059.3, "p999_us": 1205.8, "rps": 2499.3, "steal_pct": 1.54, "cpu_pct": 26.11}, "t2": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}, "t3": {"throughput": 0.15, "steal_pct": 0.01, "cpu_pct": 0.15}}, "host": {"runq": 1.0, "cpu_pct": 17.81}}}
+{"op": "window", "data": {"window": 8, "tenants": {"t1": {"p50_us": 380.0, "p99_us": 1050.9, "p999_us": 1154.3, "rps": 2500.3, "steal_pct": 1.61, "cpu_pct": 25.52}, "t2": {"throughput": 0.21, "steal_pct": 0.02, "cpu_pct": 0.21}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 1.0, "cpu_pct": 17.37}}}
+{"op": "window", "data": {"window": 9, "tenants": {"t1": {"p50_us": 381.2, "p99_us": 1058.4, "p999_us": 1220.5, "rps": 2499.4, "steal_pct": 1.54, "cpu_pct": 25.04}, "t2": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 2.0, "cpu_pct": 17.28}}}
+{"op": "window", "data": {"window": 10, "tenants": {"t1": {"p50_us": 382.6, "p99_us": 1059.2, "p999_us": 1249.3, "rps": 2500.9, "steal_pct": 1.68, "cpu_pct": 24.97}, "t2": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}, "t3": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}}, "host": {"runq": 5.0, "cpu_pct": 17.29}}}
+{"op": "window", "data": {"window": 11, "tenants": {"t1": {"p50_us": 380.9, "p99_us": 1061.0, "p999_us": 1221.9, "rps": 2499.4, "steal_pct": 1.55, "cpu_pct": 25.41}, "t2": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}, "t3": {"throughput": 0.15, "steal_pct": 0.01, "cpu_pct": 0.15}}, "host": {"runq": 3.0, "cpu_pct": 17.4}}}
+{"op": "window", "data": {"window": 12, "tenants": {"t1": {"p50_us": 380.5, "p99_us": 1062.9, "p999_us": 1302.1, "rps": 2500.5, "steal_pct": 1.58, "cpu_pct": 25.39}, "t2": {"throughput": 0.13, "steal_pct": 0.0, "cpu_pct": 0.13}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 1.0, "cpu_pct": 17.32}}}
+{"op": "window", "data": {"window": 13, "tenants": {"t1": {"p50_us": 381.8, "p99_us": 1052.5, "p999_us": 1111.0, "rps": 2499.5, "steal_pct": 1.63, "cpu_pct": 25.08}, "t2": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 2.0, "cpu_pct": 17.29}}}
+{"op": "window", "data": {"window": 14, "tenants": {"t1": {"p50_us": 380.8, "p99_us": 1064.9, "p999_us": 1630.1, "rps": 2500.7, "steal_pct": 1.61, "cpu_pct": 25.3}, "t2": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 4.0, "cpu_pct": 17.44}}}
+{"op": "window", "data": {"window": 15, "tenants": {"t1": {"p50_us": 380.3, "p99_us": 1056.1, "p999_us": 1154.5, "rps": 2499.3, "steal_pct": 1.58, "cpu_pct": 24.92}, "t2": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}, "t3": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}}, "host": {"runq": 2.0, "cpu_pct": 17.06}}}
+{"op": "window", "data": {"window": 16, "tenants": {"t1": {"p50_us": 380.1, "p99_us": 1051.4, "p999_us": 1231.6, "rps": 2500.7, "steal_pct": 1.71, "cpu_pct": 25.22}, "t2": {"throughput": 0.12, "steal_pct": 0.0, "cpu_pct": 0.12}, "t3": {"throughput": 0.1, "steal_pct": 0.0, "cpu_pct": 0.1}}, "host": {"runq": 1.0, "cpu_pct": 17.48}}}
+{"op": "window", "data": {"window": 17, "tenants": {"t1": {"p50_us": 388.9, "p99_us": 1083.2, "p999_us": 2497.1, "rps": 2499.3, "steal_pct": 1.8, "cpu_pct": 25.7}, "t2": {"throughput": 0.11, "steal_pct": 0.0, "cpu_pct": 0.11}, "t3": {"throughput": 0.13, "steal_pct": 0.01, "cpu_pct": 0.13}}, "host": {"runq": 4.0, "cpu_pct": 17.37}}}
+{"op": "probe", "probe": "app_stats", "target": "t1", "data": {"memcached": {"cmd_get": "213039", "conn_yields": "454", "curr_connections": "9", "evictions": "0", "get_hits": "213039", "listen_disabled_num": "0", "rejected_connections": "0", "threads": "4", "total_connections": "11"}}}
+{"op": "probe", "probe": "app_stats", "target": "t2", "data": {"memcached": {"cmd_get": "0", "conn_yields": "0", "curr_connections": "1", "evictions": "0", "get_hits": "0", "listen_disabled_num": "0", "rejected_connections": "0", "threads": "4", "total_connections": "2"}}}
+{"op": "probe", "probe": "app_stats", "target": "t3", "data": {"memcached": {"cmd_get": "0", "conn_yields": "0", "curr_connections": "1", "evictions": "0", "get_hits": "0", "listen_disabled_num": "0", "rejected_connections": "0", "threads": "4", "total_connections": "2"}}}
+{"op": "probe", "probe": "cgroup_cpu_stats", "target": "host", "data": {"t1": {"usage_usec": 45131906, "nr_throttled": 0, "throttled_usec": 0, "cpu_max": "max 100000", "cpu_weight": "100"}, "t2": {"usage_usec": 2414088, "nr_throttled": 0, "throttled_usec": 0, "cpu_max": "max 100000", "cpu_weight": "100"}, "t3": {"usage_usec": 2258369, "nr_throttled": 0, "throttled_usec": 0, "cpu_max": "max 100000", "cpu_weight": "100"}}}
+{"op": "probe", "probe": "disk_stats", "target": "host", "data": {"devices": {"nvme0n1": {"reads_s": 0.0, "writes_s": 2.0, "io_ms": 1}}, "nr_dirty": 117, "nr_writeback": 0}}
+{"op": "probe", "probe": "disk_stats", "target": "t1", "data": {"devices": {"vda": {"reads_s": 0.0, "writes_s": 0.0, "io_ms": 0}}, "nr_dirty": 314, "nr_writeback": 0}}
+{"op": "probe", "probe": "disk_stats", "target": "t2", "data": {"devices": {"vda": {"reads_s": 0.0, "writes_s": 0.0, "io_ms": 0}}, "nr_dirty": 53, "nr_writeback": 0}}
+{"op": "probe", "probe": "disk_stats", "target": "t3", "data": {"devices": {"vda": {"reads_s": 0.0, "writes_s": 0.0, "io_ms": 0}}, "nr_dirty": 52, "nr_writeback": 0}}
+{"op": "probe", "probe": "interrupts_per_cpu", "target": "host", "data": {"per_cpu": {"0": 3637, "1": 2141, "2": 121, "3": 2082}, "top_sources": [{"irq": "LOC", "name": "Local timer interrupts", "per_cpu": [3601, 1253, 104, 1178]}, {"irq": "CAL", "name": "Function call interrupts", "per_cpu": [36, 615, 10, 603]}, {"irq": "RES", "name": "Rescheduling interrupts", "per_cpu": [0, 157, 0, 183]}, {"irq": "PIN", "name": "Posted-interrupt notification event", "per_cpu": [0, 116, 0, 108]}, {"irq": "65", "name": "PCI-MSIX-0000:00:04.0 2-edge nvme0q2", "per_cpu": [0, 0, 0, 9]}, {"irq": "64", "name": "PCI-MSIX-0000:00:04.0 1-edge nvme0q1", "per_cpu": [0, 0, 7, 0]}], "interval_s": 1.0}}
+{"op": "probe", "probe": "interrupts_per_cpu", "target": "t1", "data": {"per_cpu": {"0": 3414, "1": 1987}, "top_sources": [{"irq": "49", "name": "PCI-MSI 524290-edge virtio0-output.0", "per_cpu": [1770, 0]}, {"irq": "48", "name": "PCI-MSI 524289-edge virtio0-input.0", "per_cpu": [0, 1574]}, {"irq": "CAL", "name": "Function call interrupts", "per_cpu": [1043, 5]}, {"irq": "LOC", "name": "Local timer interrupts", "per_cpu": [582, 396]}, {"irq": "RES", "name": "Rescheduling interrupts", "per_cpu": [18, 0]}, {"irq": "39", "name": "PCI-MSI 1572865-edge virtio1-virtqueues", "per_cpu": [0, 12]}], "interval_s": 1.0}}
+{"op": "probe", "probe": "interrupts_per_cpu", "target": "t2", "data": {"per_cpu": {"0": 31}, "top_sources": [{"irq": "LOC", "name": "Local timer interrupts", "per_cpu": [18]}, {"irq": "39", "name": "PCI-MSI 1572865-edge virtio1-virtqueues", "per_cpu": [12]}, {"irq": "44", "name": "PCI-MSI 524289-edge virtio0-input.0", "per_cpu": [1]}], "interval_s": 1.0}}
+{"op": "probe", "probe": "interrupts_per_cpu", "target": "t3", "data": {"per_cpu": {"0": 42}, "top_sources": [{"irq": "LOC", "name": "Local timer interrupts", "per_cpu": [30]}, {"irq": "39", "name": "PCI-MSI 1572865-edge virtio1-virtqueues", "per_cpu": [12]}], "interval_s": 1.0}}
+{"op": "probe", "probe": "kernel_log", "target": "host", "data": {"lines": ["[    0.000000] x86/tme: Unknown policy is active: 0x2", "[    0.000000] x86/mktme: No known encryption algorithm is supported: 0x0", "[    0.288176] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge", "[    1.127492] i8042: Warning: Keylock active", "[    1.138166] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.", "[   10.570240] block nvme0n1: the capability attribute has been deprecated.", "[   13.789790] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.", "[   13.913255] systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring.", "[   25.179757] kauditd_printk_skb: 17 callbacks suppressed", "[   30.641491] kauditd_printk_skb: 8 callbacks suppressed", "[  648.442665] kauditd_printk_skb: 2 callbacks suppressed", "[  661.416257] kauditd_printk_skb: 2 callbacks suppressed", "[  673.631581] kauditd_printk_skb: 2 callbacks suppressed", "[  802.164774] kauditd_printk_skb: 2 callbacks suppressed", "[  873.820020] kauditd_printk_skb: 2 callbacks suppressed", "[ 1030.657928] kauditd_printk_skb: 5 callbacks suppressed", "[ 1187.386597] kauditd_printk_skb: 7 callbacks suppressed", "[ 1348.396280] kauditd_printk_skb: 2 callbacks suppressed", "[ 1505.427930] kauditd_printk_skb: 6 callbacks suppressed", "[ 1661.536859] kauditd_printk_skb: 4 callbacks suppressed", "[ 2072.627063] kauditd_printk_skb: 2 callbacks suppressed"]}}
+{"op": "probe", "probe": "kernel_log", "target": "t1", "data": {"lines": ["[    4.365404] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.", "[    8.504726] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.", "[    8.522601] systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring."]}}
+{"op": "probe", "probe": "kernel_log", "target": "t2", "data": {"lines": ["[    5.053588] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.", "[    8.476411] clocksource: Long readout interval, skipping watchdog check: cs_nsec: 1560052652 wd_nsec: 1560052587", "[    9.167769] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.", "[    9.194128] systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring."]}}
+{"op": "probe", "probe": "kernel_log", "target": "t3", "data": {"lines": ["[    5.017412] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.", "[    8.485109] clocksource: Long readout interval, skipping watchdog check: cs_nsec: 1610775804 wd_nsec: 1610775615", "[    9.215355] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.", "[    9.239645] systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring."]}}
+{"op": "probe", "probe": "memory_stats", "target": "host", "data": {"meminfo_kb": {"MemTotal": 16083012, "MemFree": 1130768, "MemAvailable": 8632576, "AnonHugePages": 6602752, "HugePages_Total": 0, "HugePages_Free": 0, "SwapTotal": 0, "SwapFree": 0}, "vmstat": {"compact_stall": 0, "compact_fail": 0, "thp_fault_alloc": 38581, "thp_collapse_alloc": 90, "nr_dirty": 558, "nr_writeback": 0, "pswpin": 0, "pswpout": 0}, "ksm": {"pages_sharing": 0, "pages_shared": 0, "full_scans": 0}}}
+{"op": "probe", "probe": "memory_stats", "target": "t1", "data": {"meminfo_kb": {"MemTotal": 4005688, "MemFree": 3539628, "MemAvailable": 3579244, "AnonHugePages": 0, "HugePages_Total": 0, "HugePages_Free": 0, "SwapTotal": 2097148, "SwapFree": 2097148}, "vmstat": {"compact_stall": 0, "compact_fail": 0, "thp_fault_alloc": 0, "thp_collapse_alloc": 0, "nr_dirty": 102, "nr_writeback": 0, "pswpin": 0, "pswpout": 0}}}
+{"op": "probe", "probe": "memory_stats", "target": "t2", "data": {"meminfo_kb": {"MemTotal": 2010952, "MemFree": 1477348, "MemAvailable": 1671384, "AnonHugePages": 0, "HugePages_Total": 0, "HugePages_Free": 0, "SwapTotal": 2097148, "SwapFree": 2097148}, "vmstat": {"compact_stall": 0, "compact_fail": 0, "thp_fault_alloc": 0, "thp_collapse_alloc": 0, "nr_dirty": 92, "nr_writeback": 0, "pswpin": 0, "pswpout": 0}}}
+{"op": "probe", "probe": "memory_stats", "target": "t3", "data": {"meminfo_kb": {"MemTotal": 2010952, "MemFree": 1478316, "MemAvailable": 1673304, "AnonHugePages": 0, "HugePages_Total": 0, "HugePages_Free": 0, "SwapTotal": 2097148, "SwapFree": 2097148}, "vmstat": {"compact_stall": 0, "compact_fail": 0, "thp_fault_alloc": 0, "thp_collapse_alloc": 0, "nr_dirty": 344, "nr_writeback": 0, "pswpin": 0, "pswpout": 0}}}
+{"op": "probe", "probe": "network_stats", "target": "host", "data": {"interfaces": {"enp39s0": {"rx_pkts_s": 0.0, "rx_drop": 0, "tx_pkts_s": 0.0, "tx_drop": 0}, "virbr0": {"rx_pkts_s": 2503.0, "rx_drop": 0, "tx_pkts_s": 2503.0, "tx_drop": 0}, "vnet33": {"rx_pkts_s": 2503.0, "rx_drop": 0, "tx_pkts_s": 2503.0, "tx_drop": 0}, "vnet34": {"rx_pkts_s": 0.0, "rx_drop": 0, "tx_pkts_s": 0.0, "tx_drop": 0}, "vnet35": {"rx_pkts_s": 0.0, "rx_drop": 0, "tx_pkts_s": 0.0, "tx_drop": 0}}, "tcp_retrans_segs": 9, "listen_overflows": 0}}
+{"op": "probe", "probe": "network_stats", "target": "t1", "data": {"interfaces": {"enp1s0": {"rx_pkts_s": 2689.0, "rx_drop": 1, "tx_pkts_s": 2688.0, "tx_drop": 0}}, "tcp_retrans_segs": 1, "listen_overflows": 0}}
+{"op": "probe", "probe": "network_stats", "target": "t2", "data": {"interfaces": {"enp1s0": {"rx_pkts_s": 1.0, "rx_drop": 1, "tx_pkts_s": 0.0, "tx_drop": 0}}, "tcp_retrans_segs": 0, "listen_overflows": 0}}
+{"op": "probe", "probe": "network_stats", "target": "t3", "data": {"interfaces": {"enp1s0": {"rx_pkts_s": 0.0, "rx_drop": 0, "tx_pkts_s": 0.0, "tx_drop": 0}}, "tcp_retrans_segs": 0, "listen_overflows": 0}}
+{"op": "probe", "probe": "perf_counters", "target": "host", "data": {"scope": "host", "counters": {"cycles": 1345423814, "instructions": 1294495419, "ipc": 0.962}}}
+{"op": "probe", "probe": "perf_counters", "target": "t1", "data": {"scope": "t1 qemu threads", "counters": {"cycles": 282699203, "instructions": 160784670, "ipc": 0.569}}}
+{"op": "probe", "probe": "perf_counters", "target": "t2", "data": {"scope": "t2 qemu threads", "counters": {"cycles": 2577552, "instructions": 1320272, "ipc": 0.512}}}
+{"op": "probe", "probe": "perf_counters", "target": "t3", "data": {"scope": "t3 qemu threads", "counters": {"cycles": 2509356, "instructions": 1321698, "ipc": 0.527}}}
+{"op": "probe", "probe": "process_list", "target": "t1", "data": {"top": [{"name": "memcached", "cpu_pct": 3.7, "pid": 636}, {"name": "systemd", "cpu_pct": 1.9, "pid": 1}, {"name": "kworker/u4:1-fl", "cpu_pct": 0.2, "pid": 88}, {"name": "systemd-journal", "cpu_pct": 0.1, "pid": 408}, {"name": "snapd", "cpu_pct": 0.1, "pid": 644}, {"name": "kthreadd", "cpu_pct": 0.0, "pid": 2}, {"name": "rcu_gp", "cpu_pct": 0.0, "pid": 3}, {"name": "rcu_par_gp", "cpu_pct": 0.0, "pid": 4}, {"name": "slub_flushwq", "cpu_pct": 0.0, "pid": 5}, {"name": "netns", "cpu_pct": 0.0, "pid": 6}, {"name": "kworker/0:0-eve", "cpu_pct": 0.0, "pid": 7}, {"name": "kworker/0:0H-ev", "cpu_pct": 0.0, "pid": 8}, {"name": "kworker/u4:0-ev", "cpu_pct": 0.0, "pid": 9}, {"name": "mm_percpu_wq", "cpu_pct": 0.0, "pid": 10}, {"name": "rcu_tasks_rude_", "cpu_pct": 0.0, "pid": 11}]}}
+{"op": "probe", "probe": "process_list", "target": "t2", "data": {"top": [{"name": "systemd", "cpu_pct": 2.0, "pid": 1}, {"name": "rcu_sched", "cpu_pct": 0.1, "pid": 14}, {"name": "kworker/u2:1-ev", "cpu_pct": 0.1, "pid": 76}, {"name": "snapd", "cpu_pct": 0.1, "pid": 619}, {"name": "kthreadd", "cpu_pct": 0.0, "pid": 2}, {"name": "rcu_gp", "cpu_pct": 0.0, "pid": 3}, {"name": "rcu_par_gp", "cpu_pct": 0.0, "pid": 4}, {"name": "slub_flushwq", "cpu_pct": 0.0, "pid": 5}, {"name": "netns", "cpu_pct": 0.0, "pid": 6}, {"name": "kworker/0:0-cgw", "cpu_pct": 0.0, "pid": 7}, {"name": "kworker/0:0H-ev", "cpu_pct": 0.0, "pid": 8}, {"name": "kworker/u2:0-ev", "cpu_pct": 0.0, "pid": 9}, {"name": "mm_percpu_wq", "cpu_pct": 0.0, "pid": 10}, {"name": "rcu_tasks_rude_", "cpu_pct": 0.0, "pid": 11}, {"name": "rcu_tasks_trace", "cpu_pct": 0.0, "pid": 12}]}}
+{"op": "probe", "probe": "process_list", "target": "t3", "data": {"top": [{"name": "systemd", "cpu_pct": 1.9, "pid": 1}, {"name": "rcu_sched", "cpu_pct": 0.1, "pid": 14}, {"name": "kworker/u2:1-ev", "cpu_pct": 0.1, "pid": 76}, {"name": "snapd", "cpu_pct": 0.1, "pid": 620}, {"name": "kthreadd", "cpu_pct": 0.0, "pid": 2}, {"name": "rcu_gp", "cpu_pct": 0.0, "pid": 3}, {"name": "rcu_par_gp", "cpu_pct": 0.0, "pid": 4}, {"name": "slub_flushwq", "cpu_pct": 0.0, "pid": 5}, {"name": "netns", "cpu_pct": 0.0, "pid": 6}, {"name": "kworker/0:0-cgr", "cpu_pct": 0.0, "pid": 7}, {"name": "kworker/0:0H-ev", "cpu_pct": 0.0, "pid": 8}, {"name": "kworker/u2:0-wr", "cpu_pct": 0.0, "pid": 9}, {"name": "mm_percpu_wq", "cpu_pct": 0.0, "pid": 10}, {"name": "rcu_tasks_rude_", "cpu_pct": 0.0, "pid": 11}, {"name": "rcu_tasks_trace", "cpu_pct": 0.0, "pid": 12}]}}
+{"op": "probe", "probe": "runqueue_delay", "target": "host", "data": {"wait_ms_per_cpu": {"0": 170.506, "1": 60.28, "2": 0.28, "3": 68.006}}}
+{"op": "probe", "probe": "runqueue_delay", "target": "t1", "data": {"wait_ms_per_cpu": {"0": 12.558, "1": 10.304}}}
+{"op": "probe", "probe": "runqueue_delay", "target": "t2", "data": {"wait_ms_per_cpu": {"0": 607.25}}}
+{"op": "probe", "probe": "runqueue_delay", "target": "t3", "data": {"wait_ms_per_cpu": {"0": 1.097}}}
+{"op": "probe", "probe": "swap_stats", "target": "host", "data": {"swap_total_kb": 0, "swap_free_kb": 0, "pswpin_per_s": 0.0, "pswpout_per_s": 0.0}}
+{"op": "probe", "probe": "swap_stats", "target": "t1", "data": {"swap_total_kb": 2097148, "swap_free_kb": 2097148, "pswpin_per_s": 0.0, "pswpout_per_s": 0.0}}
+{"op": "probe", "probe": "swap_stats", "target": "t2", "data": {"swap_total_kb": 2097148, "swap_free_kb": 2097148, "pswpin_per_s": 0.0, "pswpout_per_s": 0.0}}
+{"op": "probe", "probe": "swap_stats", "target": "t3", "data": {"swap_total_kb": 2097148, "swap_free_kb": 2097148, "pswpin_per_s": 0.0, "pswpout_per_s": 0.0}}
+{"op": "probe", "probe": "thread_placement", "target": "host", "data": {"t1": {"vcpu_threads_on_cpus": [3, 1]}, "t2": {"vcpu_threads_on_cpus": [2]}, "t3": {"vcpu_threads_on_cpus": [2]}, "topology": {"host_cpus": 4, "sibling_groups": [[0, 2], [1, 3]], "vcpu_pins": {"t1": "1,3", "t2": "2", "t3": "2"}}}}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t1", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t2", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_max_pct", "target": "t3", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t1", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t2", "value": 100}
+{"op": "read", "knob": "cgroup_cpu_weight", "target": "t3", "value": 100}
+{"op": "read", "knob": "cpuidle_governor", "target": "t1", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t2", "value": "haltpoll"}
+{"op": "read", "knob": "cpuidle_governor", "target": "t3", "value": "haltpoll"}
+{"op": "read", "knob": "emulator_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "emulator_pin", "target": "t2", "value": "2"}
+{"op": "read", "knob": "emulator_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t1", "value": "0,1"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t2", "value": "0"}
+{"op": "read", "knob": "guest_irq_affinity", "target": "t3", "value": "0"}
+{"op": "read", "knob": "guest_swappiness", "target": "t1", "value": 50}
+{"op": "read", "knob": "guest_swappiness", "target": "t2", "value": 50}
+{"op": "read", "knob": "guest_swappiness", "target": "t3", "value": 50}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t1", "value": "madvise"}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t2", "value": "madvise"}
+{"op": "read", "knob": "guest_thp_enabled", "target": "t3", "value": "madvise"}
+{"op": "read", "knob": "halt_poll_ns", "target": "host", "value": 200000}
+{"op": "read", "knob": "host_irq_affinity", "target": "host", "value": "0,1,2,3"}
+{"op": "read", "knob": "host_sched_base_slice_ns", "target": "host", "value": 2100000}
+{"op": "read", "knob": "host_sched_migration_cost_ns", "target": "host", "value": 500000}
+{"op": "read", "knob": "host_swappiness", "target": "host", "value": 50}
+{"op": "read", "knob": "host_thp_defrag", "target": "host", "value": "madvise"}
+{"op": "read", "knob": "host_thp_enabled", "target": "host", "value": "madvise"}
+{"op": "read", "knob": "ksm_pages_to_scan", "target": "host", "value": 150}
+{"op": "read", "knob": "ksm_run", "target": "host", "value": "off"}
+{"op": "read", "knob": "ksm_sleep_millisecs", "target": "host", "value": 30}
+{"op": "read", "knob": "memcached_max_conns", "target": "t1", "value": 1024}
+{"op": "read", "knob": "memcached_max_conns", "target": "t2", "value": 1024}
+{"op": "read", "knob": "memcached_max_conns", "target": "t3", "value": 1024}
+{"op": "read", "knob": "memcached_threads", "target": "t1", "value": 4}
+{"op": "read", "knob": "memcached_threads", "target": "t2", "value": 4}
+{"op": "read", "knob": "memcached_threads", "target": "t3", "value": 4}
+{"op": "read", "knob": "net_busy_poll", "target": "t1", "value": 0}
+{"op": "read", "knob": "net_busy_poll", "target": "t2", "value": 0}
+{"op": "read", "knob": "net_busy_poll", "target": "t3", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t1", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t2", "value": 0}
+{"op": "read", "knob": "net_busy_read", "target": "t3", "value": 0}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t1", "value": 2000}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t2", "value": 2000}
+{"op": "read", "knob": "net_netdev_max_backlog", "target": "t3", "value": 2000}
+{"op": "read", "knob": "net_rmem_max", "target": "t1", "value": 212992}
+{"op": "read", "knob": "net_rmem_max", "target": "t2", "value": 212992}
+{"op": "read", "knob": "net_rmem_max", "target": "t3", "value": 212992}
+{"op": "read", "knob": "net_somaxconn", "target": "t1", "value": 4096}
+{"op": "read", "knob": "net_somaxconn", "target": "t2", "value": 4096}
+{"op": "read", "knob": "net_somaxconn", "target": "t3", "value": 4096}
+{"op": "read", "knob": "net_wmem_max", "target": "t1", "value": 212992}
+{"op": "read", "knob": "net_wmem_max", "target": "t2", "value": 212992}
+{"op": "read", "knob": "net_wmem_max", "target": "t3", "value": 212992}
+{"op": "read", "knob": "sched_latency_ns", "target": "t1", "value": 12000000}
+{"op": "read", "knob": "sched_latency_ns", "target": "t2", "value": 6000000}
+{"op": "read", "knob": "sched_latency_ns", "target": "t3", "value": 6000000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t1", "value": 400000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t2", "value": 400000}
+{"op": "read", "knob": "sched_migration_cost_ns", "target": "t3", "value": 400000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t1", "value": 1500000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t2", "value": 750000}
+{"op": "read", "knob": "sched_min_granularity_ns", "target": "t3", "value": 750000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t1", "value": 2000000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t2", "value": 1000000}
+{"op": "read", "knob": "sched_wakeup_granularity_ns", "target": "t3", "value": 1000000}
+{"op": "read", "knob": "tcp_autocorking", "target": "t1", "value": "on"}
+{"op": "read", "knob": "tcp_autocorking", "target": "t2", "value": "on"}
+{"op": "read", "knob": "tcp_autocorking", "target": "t3", "value": "on"}
+{"op": "read", "knob": "vcpu_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "vcpu_pin", "target": "t2", "value": "2"}
+{"op": "read", "knob": "vcpu_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "vhost_pin", "target": "t1", "value": "1,3"}
+{"op": "read", "knob": "vhost_pin", "target": "t2", "value": "2"}
+{"op": "read", "knob": "vhost_pin", "target": "t3", "value": "2"}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t1", "value": 10}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t2", "value": 10}
+{"op": "read", "knob": "vm_dirty_background_ratio", "target": "t3", "value": 10}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t1", "value": 2500}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t2", "value": 2500}
+{"op": "read", "knob": "vm_dirty_expire_centisecs", "target": "t3", "value": 2500}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t1", "value": 20}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t2", "value": 20}
+{"op": "read", "knob": "vm_dirty_ratio", "target": "t3", "value": 20}
+{"op": "read", "knob": "vm_memory_mib", "target": "t1", "value": 4096}
+{"op": "read", "knob": "vm_memory_mib", "target": "t2", "value": 2048}
+{"op": "read", "knob": "vm_memory_mib", "target": "t3", "value": 2048}
+{"op": "topology", "data": {"host_cpus": 4, "sibling_groups": [[0, 2], [1, 3]], "vcpu_pins": {"t1": "1,3", "t2": "2", "t3": "2"}}}

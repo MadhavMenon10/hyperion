@@ -1,0 +1,6 @@
+[03:34:35] stopping the workload and pausing t2 and t3 so both CPU runs use CPU 3 with an idle sibling; this takes about 4 minutes
+measure                                                L1             t1   overhead
+cpu matrixprod bogo-ops/s                           475.6          459.8       3.3%
+disk 4k randwrite IOPS (t1 hits host page cache)         3090.4        15302.6    -395.2%
+network Gbit/s (L1 loopback vs L1->t1)               52.7           16.9      67.9%
+[03:37:17] overhead measured; testbed reset

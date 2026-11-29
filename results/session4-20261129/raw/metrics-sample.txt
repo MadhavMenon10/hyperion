@@ -1,0 +1,2 @@
+{"window":6,"tenants":{"t1":{"p50_us":440.2,"p99_us":1189.6,"p999_us":1487.2,"rps":2500.0,"steal_pct":0.02,"cpu_pct":16.49},"t2":{"throughput":0.16,"steal_pct":0.0,"cpu_pct":0.16},"t3":{"throughput":0.64,"steal_pct":0.01,"cpu_pct":0.64}},"host":{"runq":3.0,"cpu_pct":11.86}}
+{"window":7,"tenants":{"t1":{"p50_us":446.9,"p99_us":978.0,"p999_us":1227.0,"rps":2499.3,"steal_pct":0.01,"cpu_pct":14.8},"t2":{"throughput":0.14,"steal_pct":0.0,"cpu_pct":0.14},"t3":{"throughput":0.15,"steal_pct":0.0,"cpu_pct":0.15}},"host":{"runq":2.0,"cpu_pct":10.39}}

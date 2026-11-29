@@ -1,0 +1,1 @@
+{"knob":"memcached_threads","target":"t1","old":4,"changed":{"value":2,"read_back":2,"service_threads":2},"restored":{"value":4,"read_back":4,"service_threads":4},"status":"ok"}
