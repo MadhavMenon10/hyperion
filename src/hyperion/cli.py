@@ -11,7 +11,6 @@ from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.backend.replay import RecordingBackend, ReplayBackend
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
-from hyperion.calibrate import calibrate
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
@@ -21,6 +20,7 @@ from hyperion.harness import EpisodeConfig
 from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
+from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.snapshot import snapshot_evidence
 from hyperion.testbed import prepare
@@ -111,10 +111,11 @@ def _parser() -> argparse.ArgumentParser:
     snap.add_argument("--testbed", type=Path)
     snap.add_argument("--out", type=Path, required=True)
 
-    cal = sub.add_parser("calibrate", help="reset and inject a scenario, record idle windows, then A/A pieces that rewrite a knob with the value it already has")
+    cal = sub.add_parser("record-calibration", help="reset and inject a scenario, skip the first windows, then record A/A pieces around a long idle stretch")
     cal.add_argument("--scenario", type=Path, required=True)
-    cal.add_argument("--idle-windows", type=int, default=264, help="windows recorded with nothing changed (264 = 22 minutes)")
-    cal.add_argument("--aa-pieces", type=int, default=4, help="old/new/new/old pieces where 'new' is the same value as 'old'")
+    cal.add_argument("--skip-windows", type=int, default=20, help="windows measured but not recorded right after reset and inject, to leave out the post-reset spike")
+    cal.add_argument("--idle-windows", type=int, default=500, help="windows recorded with nothing changed (500 = about 42 minutes)")
+    cal.add_argument("--aa-pieces", type=int, default=6, help="old/new/new/old pieces where 'new' is the same value as 'old'; half before the idle stretch, half after")
     cal.add_argument("--block-windows", type=int, default=3)
     cal.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     cal.add_argument("--testbed", type=Path)
@@ -298,11 +299,13 @@ def cmd_snapshot_evidence(args) -> int:
     return 0
 
 
-def cmd_calibrate(args) -> int:
+def cmd_record_calibration(args) -> int:
     scenario = load_scenario(args.scenario)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        summary = calibrate(_backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows)
+        summary = record_calibration(
+            _backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.idle_windows, args.aa_pieces, args.block_windows, args.skip_windows
+        )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     args.out.with_suffix(".json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
@@ -335,8 +338,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_analyze(args)
     if args.command == "snapshot-evidence":
         return cmd_snapshot_evidence(args)
-    if args.command == "calibrate":
-        return cmd_calibrate(args)
+    if args.command == "record-calibration":
+        return cmd_record_calibration(args)
     if args.command == "capture-stock":
         return cmd_capture_stock(args)
     if args.command == "check-backend":
