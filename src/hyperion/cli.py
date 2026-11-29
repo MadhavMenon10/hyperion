@@ -45,6 +45,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-llm-calls", type=int, default=80)
     p.add_argument("--max-seconds", type=float, default=1800.0)
     p.add_argument("--baseline-windows", type=int, default=12)
+    p.add_argument("--skip-windows", type=int, default=20, help="windows numbered this or below after the reset are measured and dropped before the baseline, the post-reset spike (default 20)")
     p.add_argument("--block-windows", type=int, default=3)
     p.add_argument("--stable-windows", type=int, default=20)
     p.add_argument("--out", type=Path, default=Path("runs"))
@@ -138,6 +139,7 @@ def _config(args) -> EpisodeConfig:
     )
     return EpisodeConfig(
         baseline_windows=args.baseline_windows,
+        skip_windows=args.skip_windows,
         block_windows=args.block_windows,
         stable_windows=args.stable_windows,
         limits=limits,
