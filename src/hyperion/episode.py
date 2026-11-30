@@ -34,7 +34,7 @@ class Episode(Harness):
     ):
         super().__init__(task, backend, catalog, config, out_dir, episode_id)
         self.engineer = engineer
-        self.reviewer = Reviewer(reviewer, catalog, self.governor, self.audit)
+        self.reviewer = Reviewer(reviewer, catalog, self.governor, self.audit, screening=self.config.screening)
         self.toolbox = Toolbox(self)
         self.messages: list[dict[str, Any]] = []
         self.system = engineer_system(self.config.screening)

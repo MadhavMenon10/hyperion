@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from hyperion.budget import SCREEN_EXPERIMENT_COST
 from hyperion.gate import (
     MAX_SCREEN_CANDIDATES,
     MIN_SCREEN_CANDIDATES,
@@ -24,8 +23,8 @@ from hyperion.models import (
     ScreenDesign,
     metric_value,
 )
-from hyperion.runner import RunnerError
-from hyperion.screening import NOTE, design
+from hyperion.runner import RunnerError, screen_cost
+from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
 from hyperion.untrusted import wrap_untrusted
 
 if TYPE_CHECKING:
@@ -153,7 +152,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "screen_changes",
-        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately, so this is cheaper than testing them one at a time: 3 to 6 estimates for the cost of 2 experiments. Use it when several hypotheses are still open and the evidence does not single one out. A screen cannot be committed: confirm the best candidate with propose_experiment.",
+        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment.",
         "input_schema": _SCREEN,
     },
     {
@@ -309,9 +308,13 @@ class Toolbox:
 
     def definitions(self) -> list[dict[str, Any]]:
         if self.ep.config.screening:
-            return TOOL_DEFS
+            return json.loads(json.dumps(TOOL_DEFS).replace("Costs 2 experiments.", f"Costs {self.screen_cost_for_description()} experiments with the current experiment length."))
         kept = [t for t in TOOL_DEFS if t["name"] != "screen_changes"]
         return json.loads(json.dumps(kept).replace(" and screens (S)", ""))
+
+    def screen_cost_for_description(self) -> int:
+        block = self.ep.config.block_windows
+        return max(screen_cost(design_runs(k), block) for k in range(MIN_CANDIDATES, MAX_CANDIDATES + 1))
 
     def tool_names(self) -> list[str]:
         return [t["name"] for t in self.definitions()]
@@ -499,15 +502,16 @@ class Toolbox:
             ep.audit.write("gate_reject", screen=screen.id, reasons=gate.reasons)
             return {"screen_id": screen.id, "status": "rejected_by_safety_gate", "reasons": gate.reasons}
         left = ep.governor.experiments_left()
-        if left < SCREEN_EXPERIMENT_COST:
-            screen.gate_reasons = [f"a screen needs {SCREEN_EXPERIMENT_COST} experiments; {left} left"]
+        cost = screen_cost(len(rows), ep.config.block_windows)
+        if left < cost:
+            screen.gate_reasons = [f"a screen costs {cost} experiments with the current experiment length; {left} left"]
             raise ToolError(screen.gate_reasons[0])
         review = ep.reviewer.review_screen(screen, st)
         screen.review = review.model_dump()
         ep.audit.write("review", screen=screen.id, **screen.review)
         if review.decision != "approve":
             return {"screen_id": screen.id, "status": "rejected_by_reviewer", "review": screen.review}
-        ep.governor.take_experiment(SCREEN_EXPERIMENT_COST)
+        ep.governor.take_experiment(cost)
         ep.audit.write(
             "screen_start",
             screen=screen.id,
