@@ -2,6 +2,8 @@
 
 Hyperion is an LLM agent that does the job of a performance engineer on a multi-tenant KVM host. Given a workload, a goal and a budget, it investigates with read-only probes, names the cause of a problem, tests each change in a controlled experiment, and keeps only what measurably helps. It must also recognize when the right move is to change nothing.
 
+Team members and AI agents: start with [docs/team-context.md](docs/team-context.md) (project state, rules, who does what).
+
 
 ## Status
 
