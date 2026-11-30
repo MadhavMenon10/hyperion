@@ -13,6 +13,7 @@ FALLBACK_PRICE = (10.00, 50.00)
 CHARS_PER_TOKEN_FLOOR = 3
 CACHE_WRITE_MULTIPLIER = 1.25
 CACHE_READ_MULTIPLIER = 0.05
+SCREEN_EXPERIMENT_COST = 2
 
 
 class BudgetExceeded(Exception):
@@ -93,10 +94,10 @@ class Governor:
     def experiments_left(self) -> int:
         return self.limits.max_experiments - self.experiments
 
-    def take_experiment(self) -> None:
-        if self.experiments >= self.limits.max_experiments:
+    def take_experiment(self, count: int = 1) -> None:
+        if self.experiments + count > self.limits.max_experiments:
             raise BudgetExceeded(f"experiment limit {self.limits.max_experiments} reached")
-        self.experiments += 1
+        self.experiments += count
 
     def _check_time(self) -> None:
         if self.elapsed() > self.limits.max_seconds:

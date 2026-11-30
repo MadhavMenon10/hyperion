@@ -1,14 +1,58 @@
+from collections.abc import Callable
+from dataclasses import dataclass
 from statistics import fmean
+from typing import TypeVar
 
+from hyperion import guard as guard_rules
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
 from hyperion.guard import Watch, baseline_means, check_window, harm_pct
-from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
-from hyperion.state import EpisodeState, Experiment
+from hyperion.models import (
+    KnobValue,
+    ScreenDesign,
+    ScreenResult,
+    ScreenRun,
+    Verdict,
+    WindowMetrics,
+    metric_value,
+)
+from hyperion.screening import analyse
+from hyperion.state import EpisodeState, Experiment, Screen
 from hyperion.stats import judge
 
+T = TypeVar("T")
 INTERLEAVED = ("old", "new", "new", "old")
+SCREEN_RUN_WINDOWS = 3
+SCREEN_BASELINE_WINDOWS = 3
+
+
+@dataclass
+class ScreenOutcome:
+    status: str
+    result: ScreenResult
+    windows_used: int
+    guard_trips: int
+    residue_pct: float | None
+    settled: bool | None
+
+
+class StreakGuard:
+    def __init__(self, in_a_row: int):
+        self.in_a_row = in_a_row
+        self.counts: dict[str, tuple[int, int]] = {}
+
+    def tripped(self, window: WindowMetrics, harmed: list[str]) -> list[str]:
+        out = []
+        for name in harmed:
+            last, count = self.counts.get(name, (None, 0))
+            count = count + 1 if last == window.window - 1 else 1
+            self.counts[name] = (window.window, count)
+            if count >= self.in_a_row:
+                out.append(name)
+        for name in [n for n in self.counts if n not in harmed]:
+            del self.counts[name]
+        return out
 
 
 class RunnerError(Exception):
@@ -62,23 +106,32 @@ class ExperimentRunner:
             self.backend.restart(target, kind)
 
     def run(self, exp: Experiment, restart: bool = False) -> Verdict:
-        try:
-            return self._run(exp, restart)
-        except Exception as exc:
-            restored = self._restore_after_failure(exp)
-            self.audit.write("experiment_error", experiment=exp.id, error=f"{type(exc).__name__}: {exc}", restored=restored)
-            raise RunnerError(f"{exp.id} failed and was rolled back: {type(exc).__name__}: {exc}") from exc
+        return self._guarded("experiment_error", {"experiment": exp.id}, exp.id, lambda: self._restore_after_failure(exp), lambda: self._run(exp, restart))
 
-    def _restore_after_failure(self, exp: Experiment) -> bool:
+    def _guarded(self, event: str, fields: dict[str, str], owner: str, restore: Callable[[], bool], body: Callable[[], T]) -> T:
+        try:
+            return body()
+        except Exception as exc:
+            restored = restore()
+            self.audit.write(event, error=f"{type(exc).__name__}: {exc}", restored=restored, **fields)
+            raise RunnerError(f"{owner} failed and was rolled back: {type(exc).__name__}: {exc}") from exc
+
+    def _write_back(self, values: dict[tuple[str, str], KnobValue]) -> bool:
         ok = True
-        for cid in exp.change_ids:
-            ch = self.state.changes[cid]
+        for (knob, target), value in values.items():
             try:
-                self.backend.write_knob(self.catalog.get(ch.knob), ch.target, ch.old)
+                self.backend.write_knob(self.catalog.get(knob), target, value)
             except Exception:
                 ok = False
-            self.state.current[(ch.knob, ch.target)] = ch.old
         return ok
+
+    def _restore_after_failure(self, exp: Experiment) -> bool:
+        values = {}
+        for cid in exp.change_ids:
+            ch = self.state.changes[cid]
+            values[(ch.knob, ch.target)] = ch.old
+            self.state.current[(ch.knob, ch.target)] = ch.old
+        return self._write_back(values)
 
     def _run(self, exp: Experiment, restart: bool) -> Verdict:
         old = {(c.knob, c.target): self.current_value(c.knob, c.target) for c in exp.change_set.changes}
@@ -124,11 +177,16 @@ class ExperimentRunner:
         return verdict
 
     def _settle(self, exp: Experiment, verdict: Verdict, reference: list[WindowMetrics], recent: list[WindowMetrics]) -> None:
+        outcome = self._settle_to(exp.id, reference, recent)
+        if outcome is not None:
+            verdict.residue_pct, verdict.settled = outcome
+
+    def _settle_to(self, owner: str, reference: list[WindowMetrics], recent: list[WindowMetrics]) -> tuple[float | None, bool] | None:
         goal = self.state.task.goal
         limit = self.state.task.guard_max_harm_pct
         ref = self._series(reference, goal.tenant, goal.metric)
         if not ref:
-            return
+            return None
         base = fmean(ref)
         seen = list(recent)
         extra = 0
@@ -138,18 +196,69 @@ class ExperimentRunner:
             if len(vals) >= self.block_windows:
                 residue = round(harm_pct(fmean(vals), base, goal.direction), 2)
                 if residue <= limit:
-                    verdict.residue_pct = residue
-                    verdict.settled = True
                     if extra:
-                        self.audit.write("settled", experiment=exp.id, residue_pct=residue, extra_windows=extra)
-                    return
+                        self.audit.write("settled", experiment=owner, residue_pct=residue, extra_windows=extra)
+                    return residue, True
             if extra >= self.settle_windows:
-                verdict.residue_pct = residue
-                verdict.settled = False
-                self.audit.write("residue", experiment=exp.id, residue_pct=residue, extra_windows=extra)
-                return
+                self.audit.write("residue", experiment=owner, residue_pct=residue, extra_windows=extra)
+                return residue, False
             seen.append(self._measure())
             extra += 1
+
+    def run_screen(self, screen: Screen, design: ScreenDesign) -> ScreenOutcome:
+        old = {(c.knob, c.target): self.current_value(c.knob, c.target) for c in screen.candidates}
+        return self._guarded("screen_error", {"screen": screen.id}, screen.id, lambda: self._write_back(old), lambda: self._run_screen(screen, design, old))
+
+    def _run_screen(self, screen: Screen, design: ScreenDesign, old: dict[tuple[str, str], KnobValue]) -> ScreenOutcome:
+        keys = list(old)
+        new = {(c.knob, c.target): c.value for c in screen.candidates}
+        limit = self.state.task.guard_max_harm_pct
+        in_a_row = getattr(guard_rules, "WINDOWS_IN_A_ROW", 1)
+        baseline = [self._measure() for _ in range(SCREEN_BASELINE_WINDOWS)]
+        means = baseline_means(baseline, self.watches)
+        history_start = len(self.history) - len(baseline)
+        runs: list[ScreenRun] = []
+        applied = dict(old)
+        trips = 0
+        status = "measured"
+        for index, row in enumerate(design.rows):
+            wanted = {key: (new[key] if flag else old[key]) for key, flag in zip(keys, row, strict=True)}
+            changed = {key: value for key, value in wanted.items() if applied[key] != value}
+            self._apply(changed)
+            applied.update(changed)
+            streak = StreakGuard(in_a_row)
+            measured: list[WindowMetrics] = []
+            censored = False
+            for _ in range(SCREEN_RUN_WINDOWS):
+                w = self._measure()
+                measured.append(w)
+                harmed = streak.tripped(w, check_window(w, means, limit))
+                if harmed:
+                    censored = True
+                    trips += 1
+                    back = {key: value for key, value in old.items() if applied[key] != value}
+                    self._apply(back)
+                    applied.update(back)
+                    self.audit.write("guard_revert", screen=screen.id, run=index, harmed=harmed, window=w.window)
+                    break
+            runs.append(ScreenRun(row=row, windows=measured, censored=censored))
+            self.audit.write("screen_run", screen=screen.id, run=index, row=row, windows=[w.window for w in measured], censored=censored)
+            if trips * 2 > len(design.rows):
+                status = "stopped_by_guard"
+                break
+        back = {key: value for key, value in old.items() if applied[key] != value}
+        self._apply(back)
+        goal = self.state.task.goal
+        result = analyse(baseline, runs, goal, self.watches, self.state.task.fairness_max_loss_pct)
+        settled = self._settle_to(screen.id, baseline, [])
+        return ScreenOutcome(
+            status=status,
+            result=result,
+            windows_used=len(self.history) - history_start,
+            guard_trips=trips,
+            residue_pct=settled[0] if settled else None,
+            settled=settled[1] if settled else None,
+        )
 
     def _series(self, windows: list[WindowMetrics], tenant: str, metric: str) -> list[float]:
         values = [metric_value(w, tenant, metric) for w in windows]

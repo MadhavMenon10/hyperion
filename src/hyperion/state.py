@@ -2,7 +2,16 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from hyperion.models import CauseClass, ChangeSet, KnobValue, Report, Task, Verdict
+from hyperion.models import (
+    CauseClass,
+    Change,
+    ChangeSet,
+    KnobValue,
+    Report,
+    ScreenResult,
+    Task,
+    Verdict,
+)
 
 HypothesisStatus = Literal["open", "supported", "refuted"]
 
@@ -42,12 +51,31 @@ class Experiment(BaseModel):
     status: Literal["rejected", "measured", "committed", "reverted", "guard_reverted"] = "rejected"
 
 
+class Screen(BaseModel):
+    id: str
+    candidates: list[Change]
+    hypothesis_ids: list[str]
+    evidence_ids: list[str]
+    rationale: str = ""
+    seed: int = 0
+    rows: list[list[int]] = Field(default_factory=list)
+    gate_reasons: list[str] = Field(default_factory=list)
+    review: dict[str, Any] | None = None
+    status: Literal["rejected", "measured", "stopped_by_guard"] = "rejected"
+    result: ScreenResult | None = None
+    windows_used: int = 0
+    guard_trips: int = 0
+    residue_pct: float | None = None
+    settled: bool | None = None
+
+
 class EpisodeState:
     def __init__(self, task: Task):
         self.task = task
         self.evidence: dict[str, Evidence] = {}
         self.hypotheses: dict[str, Hypothesis] = {}
         self.experiments: dict[str, Experiment] = {}
+        self.screens: dict[str, Screen] = {}
         self.changes: dict[str, AppliedChange] = {}
         self.baseline: dict[tuple[str, str], KnobValue] = {}
         self.current: dict[tuple[str, str], KnobValue] = {}
@@ -93,6 +121,33 @@ class EpisodeState:
         exp = Experiment(id=xid, change_set=change_set)
         self.experiments[xid] = exp
         return exp
+
+    def new_screen(self, candidates: list[Change], hypothesis_ids: list[str], evidence_ids: list[str], rationale: str, seed: int) -> Screen:
+        sid = self._next("S", self.screens)
+        screen = Screen(id=sid, candidates=candidates, hypothesis_ids=hypothesis_ids, evidence_ids=evidence_ids, rationale=rationale, seed=seed)
+        self.screens[sid] = screen
+        return screen
+
+    def screens_view(self) -> dict[str, Any]:
+        return {
+            "count": sum(1 for s in self.screens.values() if s.status != "rejected"),
+            "windows": sum(s.windows_used for s in self.screens.values()),
+            "items": [
+                {
+                    "id": s.id,
+                    "status": s.status,
+                    "candidates": [c.model_dump() for c in s.candidates],
+                    "windows_used": s.windows_used,
+                    "guard_trips": s.guard_trips,
+                    "residue_pct": s.residue_pct,
+                    "settled": s.settled,
+                    "gate_reasons": s.gate_reasons,
+                    "ranking": s.result.ranking if s.result else None,
+                    "labels": [c.label for c in s.result.candidates] if s.result else None,
+                }
+                for s in self.screens.values()
+            ],
+        }
 
     def measured_experiments(self) -> int:
         return sum(1 for e in self.experiments.values() if e.status != "rejected")
