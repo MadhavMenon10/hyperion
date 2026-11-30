@@ -8,7 +8,7 @@ import yaml
 
 from hyperion.analysis import analyze, load_grades, to_markdown
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
-from hyperion.backend.replay import RecordingBackend, ReplayBackend
+from hyperion.backend.replay import RecordingBackend, ReplayBackend, recorded_skip
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
@@ -16,7 +16,7 @@ from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
-from hyperion.harness import EpisodeConfig
+from hyperion.harness import DEFAULT_SKIP_WINDOWS, EpisodeConfig
 from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
@@ -45,6 +45,13 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-llm-calls", type=int, default=80)
     p.add_argument("--max-seconds", type=float, default=1800.0)
     p.add_argument("--baseline-windows", type=int, default=12)
+    p.add_argument(
+        "--skip-windows",
+        type=int,
+        default=None,
+        help="windows numbered this or below after the reset are measured and dropped before the baseline, the post-reset spike; default 20 on kvm, 0 on scripted, "
+        "and for replay the skip the recording or its audit.jsonl records, else 0 with a warning",
+    )
     p.add_argument("--block-windows", type=int, default=3)
     p.add_argument("--stable-windows", type=int, default=20)
     p.add_argument("--out", type=Path, default=Path("runs"))
@@ -130,7 +137,28 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def _skip_windows(args) -> tuple[int, str]:
+    if args.skip_windows is not None:
+        return args.skip_windows, "flag"
+    if args.backend == "kvm":
+        return DEFAULT_SKIP_WINDOWS, "default"
+    if args.backend == "scripted":
+        return 0, "default"
+    if args.replay_file is None:
+        raise SystemExit("--backend replay needs --replay-file")
+    found = recorded_skip(args.replay_file)
+    if found is not None:
+        return found
+    print(
+        f"warning: {args.replay_file} records no skip (no meta header, and no baseline event with skip_windows in an audit.jsonl beside it), "
+        "so it predates the post-reset skip; using --skip-windows 0",
+        file=sys.stderr,
+    )
+    return 0, "legacy"
+
+
 def _config(args) -> EpisodeConfig:
+    skip, source = _skip_windows(args)
     limits = Limits(
         max_experiments=args.budget,
         max_llm_calls=args.max_llm_calls,
@@ -139,6 +167,8 @@ def _config(args) -> EpisodeConfig:
     )
     return EpisodeConfig(
         baseline_windows=args.baseline_windows,
+        skip_windows=skip,
+        skip_source=source,
         block_windows=args.block_windows,
         stable_windows=args.stable_windows,
         limits=limits,
