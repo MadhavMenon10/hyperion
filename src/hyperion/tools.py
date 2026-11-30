@@ -153,7 +153,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "screen_changes",
-        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment.",
+        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately, so this is cheaper than testing them one at a time: 3 to 6 estimates for the cost of 2 experiments. Use it when several hypotheses are still open and the evidence does not single one out. A screen cannot be committed: confirm the best candidate with propose_experiment.",
         "input_schema": _SCREEN,
     },
     {
@@ -310,12 +310,18 @@ class Toolbox:
     def definitions(self) -> list[dict[str, Any]]:
         if self.ep.config.screening:
             return TOOL_DEFS
-        return [t for t in TOOL_DEFS if t["name"] != "screen_changes"]
+        kept = [t for t in TOOL_DEFS if t["name"] != "screen_changes"]
+        return json.loads(json.dumps(kept).replace(" and screens (S)", ""))
+
+    def tool_names(self) -> list[str]:
+        return [t["name"] for t in self.definitions()]
 
     def dispatch(self, name: str, raw: Any) -> tuple[dict[str, Any], bool]:
+        if name in PROBES:
+            return {"error": f"{name!r} is a probe, not a tool. Call run_probe with probe={name!r} and a target."}, True
         model = INPUTS.get(name)
         if model is None or (name == "screen_changes" and not self.ep.config.screening):
-            return {"error": f"unknown tool {name!r}"}, True
+            return {"error": f"unknown tool {name!r}. Valid tools: {', '.join(self.tool_names())}"}, True
         try:
             args = model.model_validate(raw)
         except ValidationError as exc:

@@ -335,8 +335,10 @@ def test_no_screening_removes_the_tool_and_step_five(tmp_path):
     ep, _, _ = make([], [], tmp_path=tmp_path, screening=False)
     assert "screen_changes" not in [t["name"] for t in ep.toolbox.definitions()]
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
-    assert is_error and out["error"] == "unknown tool 'screen_changes'"
-    assert "screen_changes" not in ep.system
+    assert is_error and out["error"].startswith("unknown tool 'screen_changes'. Valid tools: ")
+    assert "screen" not in out["error"].split("Valid tools:")[1].lower()
+    assert "screen" not in ep.system.lower()
+    assert "screen" not in json.dumps(ep.toolbox.definitions()).lower()
     steps = ep.system.split("Working method, step by step:")[1].split("Rules:")[0].strip().splitlines()
     assert [s.split(".")[0] for s in steps] == ["1", "2", "3", "4", "5", "6", "7", "8"]
     assert steps[4].startswith("5. Test one hypothesis per experiment")
@@ -370,8 +372,10 @@ def test_the_cli_flag_turns_screening_off():
 def test_the_tool_definition_matches_the_input_model():
     tool = next(t for t in TOOL_DEFS if t["name"] == "screen_changes")
     assert tool["description"] == (
-        "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. "
-        "Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment."
+        "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately, "
+        "so this is cheaper than testing them one at a time: 3 to 6 estimates for the cost of 2 experiments. Use it when "
+        "several hypotheses are still open and the evidence does not single one out. A screen cannot be committed: "
+        "confirm the best candidate with propose_experiment."
     )
     assert set(tool["input_schema"]["properties"]) == {"candidates", "evidence_ids", "rationale"}
     item = tool["input_schema"]["properties"]["candidates"]["items"]
@@ -505,3 +509,37 @@ def test_an_experiment_that_was_not_measured_or_a_screen_not_run_cannot_be_cited
     ep.toolbox.dispatch("screen_changes", screen_args())
     out, is_error = ep.toolbox.dispatch("record_hypothesis", hypothesis(["X1", "S1"]))
     assert is_error and out["error"] == "unknown evidence ids: ['X1', 'S1']. Valid ids: E1"
+
+
+def test_the_ablation_prompt_has_no_mention_of_screening_anywhere():
+    assert "screen" not in engineer_system(False).lower()
+    assert "Change the system only through propose_experiment (or schedule_restart for knobs that need a restart). Each experiment tests one hypothesis" in engineer_system(False)
+    assert "Test one hypothesis per experiment, and predict" in engineer_system(False)
+
+
+def test_the_screening_prompt_mentions_the_tool_in_the_base_and_in_step_five():
+    text = engineer_system(True)
+    base, method = text.split("Working method, step by step:")
+    assert "propose_experiment, screen_changes (to compare 3 to 6 candidate changes at once), or schedule_restart" in base
+    assert "Each propose_experiment tests one hypothesis" in base
+    steps = method.split("Rules:")[0].strip().splitlines()
+    assert "screen_changes" in steps[4]
+    assert steps[5].startswith("6. Outside a screen, test one hypothesis per experiment")
+
+
+def test_a_probe_name_called_as_a_tool_points_to_run_probe(tmp_path):
+    ep, _, _ = make([], [], tmp_path=tmp_path)
+    out, is_error = ep.toolbox.dispatch("thread_placement", {"target": "host"})
+    assert is_error
+    assert out["error"] == "'thread_placement' is a probe, not a tool. Call run_probe with probe='thread_placement' and a target."
+
+
+def test_an_unknown_tool_error_lists_the_valid_tools(tmp_path):
+    ep, _, _ = make([], [], tmp_path=tmp_path)
+    out, is_error = ep.toolbox.dispatch("do_magic", {})
+    assert is_error and out["error"].startswith("unknown tool 'do_magic'. Valid tools: snapshot_metrics, ")
+    assert "screen_changes" in out["error"] and "submit_report" in out["error"]
+    off, _, _ = make([], [], tmp_path=tmp_path, screening=False)
+    out, _ = off.toolbox.dispatch("do_magic", {})
+    assert "screen" not in out["error"].lower()
+    assert "submit_report" in out["error"]

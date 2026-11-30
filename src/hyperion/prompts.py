@@ -21,10 +21,21 @@ ENGINEER_RULES = """Rules:
 Cause classes: cpu, memory, interrupts, network, disk, virtualization, application, none (nothing is wrong), outside_tuning (something is wrong but tuning cannot fix it)."""
 
 
+PLAIN_CHANGE_BULLET = "Change the system only through propose_experiment (or schedule_restart for knobs that need a restart). Each experiment tests one hypothesis"
+SCREEN_CHANGE_BULLET = "Change the system only through propose_experiment, screen_changes (to compare 3 to 6 candidate changes at once), or schedule_restart for knobs that need a restart. Each propose_experiment tests one hypothesis"
+ONE_HYPOTHESIS_STEP = "Test one hypothesis per experiment, and predict which metric of which tenant should move."
+SCREEN_ONE_HYPOTHESIS_STEP = "Outside a screen, test one hypothesis per experiment, and predict which metric of which tenant should move."
+
+
 def engineer_system(screening: bool = True) -> str:
-    steps = WORKING_METHOD_STEPS if screening else WORKING_METHOD_STEPS[:SCREENING_STEP] + WORKING_METHOD_STEPS[SCREENING_STEP + 1:]
+    base = ENGINEER_BASE
+    if screening:
+        steps = [SCREEN_ONE_HYPOTHESIS_STEP if s == ONE_HYPOTHESIS_STEP else s for s in WORKING_METHOD_STEPS]
+        base = base.replace(PLAIN_CHANGE_BULLET, SCREEN_CHANGE_BULLET)
+    else:
+        steps = WORKING_METHOD_STEPS[:SCREENING_STEP] + WORKING_METHOD_STEPS[SCREENING_STEP + 1:]
     method = WORKING_METHOD_HEAD + "\n" + "\n".join(f"{i}. {text}" for i, text in enumerate(steps, start=1))
-    return ENGINEER_BASE + "\n\n" + method + "\n\n" + ENGINEER_RULES
+    return base + "\n\n" + method + "\n\n" + ENGINEER_RULES
 
 
 ENGINEER_SYSTEM = engineer_system(True)
