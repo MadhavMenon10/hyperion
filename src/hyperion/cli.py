@@ -80,7 +80,8 @@ def _parser() -> argparse.ArgumentParser:
     qual.add_argument("--runs", type=int, default=6, help="number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
     qual.add_argument("--attempt", type=int, default=1, help="attempt number for this scenario on this testbed; it sets the default seed and is recorded")
     qual.add_argument("--seed", type=int, help="seed for the block orders; default is derived from the scenario id and --attempt")
-    qual.add_argument("--windows", type=int, default=24, help="windows averaged per run, after one extra window is measured and dropped (24 matches the session 3 references)")
+    qual.add_argument("--windows", type=int, default=24, help="windows measured per run, after the skipped windows and the first-window drop (24 matches the session 3 references)")
+    qual.add_argument("--skip-windows", type=int, default=20, help="windows numbered this or below after the reset are measured and dropped, the post-reset spike (default 20)")
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
 
@@ -248,7 +249,7 @@ def cmd_qualify(args) -> int:
         testbed = load_testbed(args.testbed)
         settle = lambda: time.sleep(testbed.warmup_s)
     try:
-        outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle, args.attempt, args.seed)
+        outcome = qualify(scenario, clean, load_catalog(), _backend_factory(args), args.runs, args.windows, settle, args.attempt, args.seed, args.skip_windows)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     print(json.dumps(outcome, indent=1))
