@@ -2,7 +2,7 @@
 
 **Read this first.** This file is the shared starting point for everyone on the team and for every AI agent working in this repo. It says what the project is, where it stands, what each person is doing and why, and the rules we work by. Decisions are recorded in `docs/decisions.md`; if this file and that one ever disagree, `docs/decisions.md` wins.
 
-- **Last updated:** 2026-11-30, `main` at `89abf93`.
+- **Last updated:** 2026-11-30 (evening), `main` at `e27aec7`.
 - **Maintained by:** Najam. Anyone can propose a correction in a PR.
 - **This file replaces** the per-person context files emailed on Nov 28. Those are out of date.
 
@@ -30,7 +30,7 @@
 - **AWS:** only Madhav and Najam run AWS steps, each in their own account on their own testbed, one session at a time per testbed. Ask before spending money or changing resources. No GitHub credentials on a testbed, ever: code goes in as a `git bundle`, and results come out with `collect_results.sh`, then `scripts/push_results.sh` on a laptop.
 - **Results branches** (`results/<session>`) are never merged into `main`.
 - **Real results only:** results from the replay backend or the scripted LLM are never reported as findings.
-- **The freeze:** after Gate 2 (Dec 6), the agent's prompts and tools are frozen; only bug fixes.
+- **The freeze (decided Nov 30):** the agent can change freely until the first held-out final run starts. After that, a change is allowed only if every completed episode it affects is re-run on the new version (all tuners for a scenario must use the same agent version) and the change and its reason are logged in `docs/decisions.md`. Najam can override even that, and if he does, the report states that the agent changed mid-evaluation and why. The reason: the held-out results are only believable if the agent wasn't tuned after seeing held-out data.
 
 ## 3. Where things stand (Nov 30)
 
@@ -192,8 +192,8 @@ An experiment alternates old and new settings in old/new/new/old blocks of 3 win
 **One episode:** reset, start the workload, inject the fault if any; skip the post-reset windows and measure a baseline; the Engineer investigates, proposes, gets reviewed and measured; commits or reverts; submits a report; kept changes are scored against the starting settings; VMs restored.
 
 **Coming changes:**
-- **Experiment screening** (section 11), with a Dec 2 evening freeze: if it isn't merged and working on replayed episodes by then, the final runs use today's one-change-at-a-time agent.
-- **The guard rule:** "2 windows in a row more than 20% worse" instead of 1 window, pending Madhav's agreement.
+- **Experiment screening** (section 11). Committed: it ships in the final runs. Dec 2 (merged, live Lumen episodes clean, real-guard simulation) and Dec 5 (Session 6 on hardware) are fix-by deadlines, not keep-or-drop points. The `--no-screening` switch stays, for the ablation (Hyperion with and without screening) and as a last-resort emergency switch.
+- **The guard (Madhav, #22, approved):** a watch trips only on 2 consecutive windows more than 20% worse; idle non-goal tenants (baseline median below 5) are not watched; a latency goal also watches the goal tenant's requests/s, so a dead Memcached no longer reads as an improvement. On the 4b recordings, false trips with no change drop from 41%, 29% and 36% (n1, d2, d4) to 5.8%, 10.5% and 0%.
 
 ## 11. Experiment screening (the professor's suggestion, Nov 29)
 
@@ -208,11 +208,13 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 **Results, healthy and bursty noise, 24-window experiments:** screen + confirm + pair found the fix in every scenario (100%), including the cancellation case and fixes needing two knobs together, and committed a useless change in 0 to 4% of episodes. One at a time found a single fix 92 to 93% of the time, never found a two-knob fix, and committed useless changes much more often when nothing was wrong.
 
-**The catch is the guard.** On d2 noise, the current one-window guard trips in 16 to 19% of experiments with no change at all, and in more than half of the screen's runs, so the screen drops to 68% on the 47% fix (98 to 100% without the guard). "2 windows in a row" halves those false trips (7 to 10%) and still catches 97% of a +40% harm one window later; the screen then reaches about 94% at 24 windows.
+**The catch was the guard.** The old one-window guard tripped on noise often enough (it was also watching idle tenants, which the simulation didn't model) to cut the screen to 68% on the 47% fix in d2 noise (98 to 100% without the guard). With "2 windows in a row" on t1, the screen reached about 94% at 24 windows. Madhav's #22 is the real fix (section 10). The screening PR reruns the simulation with the real guard watching every tenant.
 
 **Not verified:** one recording per noise state; thresholds shift between runs; a fix is modeled as a shift on the faulted noise; one washout window per change; only t1's p99 is modeled (not other tenants); the decision rule is a calibrated regression, not the Dec 2 verdict rule.
 
-**Plan:** the harness (code, not the LLM) builds the design from the agent's shortlist, runs it with the gate and reviewer checking every run, analyses it, confirms the winner and tries the top pair. Restart-only knobs stay one at a time. The simulation goes into `scripts/` as evidence.
+**How it works in the agent (Najam's decisions, Nov 30):** a new tool, `screen_changes`, takes 3 to 6 candidate changes. The harness (code, not the LLM) builds a resolution IV design, the gate checks every candidate and every run's combination, the reviewer approves once, and the runner measures 16 short runs with the guard on every window and everything rolled back. It costs 2 of the episode's 6 experiments. A screen only ranks candidates and can never be committed: the agent confirms the best one with a normal `propose_experiment` (and tries the top two together if that fails). Restart-only knobs can't be screened. Built in two PRs (S1 engine, S2 agent wiring).
+
+**The professor's follow-up** ("you don't try a specific method only once") is the multi-pool idea from covid testing (each sample in several pools, then a second round). Our design already does this: each candidate is on in 8 of 16 runs with different companions, and nothing is kept without a solo retest. A rescreen of inconclusive candidates is being simulated before it goes into the prompt.
 
 ## 12. LLMs, budget and the pilot
 
@@ -244,7 +246,7 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 ### Najam: decisions, statistics, code review, CI, his testbed
 - Holds the project decisions. Reviews and fixes code (his Claude Code agent opens most of his PRs).
-- **Dec 2:** experiment length and verdict scale (#10); post-reset skip length; whether to redo the noise study; the screening freeze; the final model from the pilot; the final-run budget.
+- **Dec 2:** experiment length and verdict scale (#10); post-reset skip length; whether to redo the noise study; screening fix-by check; the final model from the pilot; the final-run budget.
 - **Now:** experiment screening; testbed ID code (after #10); full CI (Go tests, gitleaks, pinned tools); the $1 per-episode cap and teardown fixes; code review.
 - **Testbed:** build najam-1 (runbook `docs/testbed-setup.md`), compare its stock profile with `profiles.yaml`. **Session 5 (Dec 3 to 4):** qualify scenarios. **Session 6 (Dec 5):** the live agent on dev scenarios. **Dec 7 to 10:** final runs for his half.
 
@@ -274,13 +276,13 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 | Date | Milestone |
 | --- | --- |
-| Mon Nov 30 | Screening built; guard decision; pilot running |
+| Mon Nov 30 | Screening being built; guard fix approved (#22); pilot running |
 | Tue Dec 1 | najam-1 ready |
-| Wed Dec 2 | Verdict length and scale, skip length, final model, screening freeze, final-run budget |
+| Wed Dec 2 | Verdict length and scale, skip length, final model, final-run budget; screening merged (fix-by) |
 | Thu Dec 3 to Fri Dec 4 | Session 5 (najam-1) and qualification on both testbeds |
-| Sat Dec 5 | Session 6: the live agent |
-| Sun Dec 6 | **Gate 2:** at least 12 qualified scenarios, all 7 tuners run on hardware, prompts and tools frozen |
-| Dec 7 to 10 | Final runs, split by scenario across the two testbeds |
+| Sat Dec 5 | Session 6: the live agent, including screening on hardware (fix-by) |
+| Sun Dec 6 | **Gate 2:** at least 12 qualified scenarios, all 7 tuners run on hardware |
+| Dec 7 to 10 | Final runs, split by scenario across the two testbeds. The agent is frozen from the first held-out run (section 2) |
 | Dec 11 to 13 | Analysis, report, demo |
 
 **Cut list,** dropped in this order if time runs short: the playbook, restart-only knobs, the ablations, random search, the expert profile. **Never cut:** Hyperion against Bayesian optimization and the one-shot LLM on the Diagnose and Do-nothing scenarios, with the held-out split and diagnosis accuracy reported.
