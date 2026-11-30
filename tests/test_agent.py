@@ -16,6 +16,7 @@ from hyperion.llm import (
     RecordingLlm,
     ScriptedLlm,
 )
+from hyperion.models import HOST_METRICS, TENANT_METRICS
 from hyperion.reviewer import REVIEW_TOOL
 from hyperion.scenario import load_scenario
 from hyperion.tools import TOOL_DEFS
@@ -430,3 +431,38 @@ def test_a_bad_prediction_metric_never_reaches_the_gate_or_the_grader(tmp_path):
     out, is_error = ep.toolbox.dispatch("propose_experiment", prediction("t1", "p99_latency_us"))
     assert is_error and out["error"] == "invalid input"
     assert not ep.state.view()["experiments"]
+
+
+def series_args(tenant, metric):
+    return {"tenant": tenant, "metric": metric, "last_n": 5}
+
+
+def test_query_timeseries_returns_a_series_for_a_metric_that_fits(tmp_path):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    ep.toolbox.dispatch("snapshot_metrics", {})
+    for tenant, metric in [("t1", "p99_us"), ("host", "runq"), ("t1", "cpu_pct"), ("host", "cpu_pct")]:
+        out, is_error = ep.toolbox.dispatch("query_timeseries", series_args(tenant, metric))
+        assert not is_error and len(out["result"]["series"]) == 1, (tenant, metric)
+
+
+@pytest.mark.parametrize(
+    "tenant,metric,kind",
+    [("t1", "runq", "tenant"), ("host", "p99_us", "host"), ("t1", "p99_latency_us", "tenant"), ("host", "p99_latency_us", "host")],
+)
+def test_query_timeseries_refuses_a_metric_that_does_not_fit_the_tenant(tmp_path, tenant, metric, kind):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    ep.toolbox.dispatch("snapshot_metrics", {})
+    out, is_error = ep.toolbox.dispatch("query_timeseries", series_args(tenant, metric))
+    assert is_error and out["error"] == "invalid input"
+    detail = out["details"][0]
+    assert detail["loc"] == ("metric",) and detail["type"] == "metric_not_for_tenant"
+    assert f"metric {metric} is not a {kind} metric; use one of:" in detail["msg"]
+    allowed = HOST_METRICS if kind == "host" else TENANT_METRICS
+    assert all(m in detail["msg"] for m in allowed)
+    json.dumps(out)
+
+
+def test_query_timeseries_still_refuses_an_unknown_tenant(tmp_path):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    out, is_error = ep.toolbox.dispatch("query_timeseries", series_args("t9", "p99_us"))
+    assert is_error and "invalid target" in out["error"]
