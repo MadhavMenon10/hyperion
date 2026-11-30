@@ -267,7 +267,7 @@ For a long run you will not watch, use `unattended.sh`. It runs the command in t
 scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 > /var/lib/hyperion/qualify-d2-a1.json'
 ```
 
-Run time for the 18-run qualify at 24 windows (25 measured per run, one is dropped): measuring is 18 x 25 x 5 s = 37.5 minutes. Each run also sleeps the testbed's `warmup_s` twice (30 s each, once after the reset and once in `settle`), which is 18 minutes. Add 18 resets. At the 2 to 3 minute reset target, the total is about 1.5 to 1.8 hours. If a reset still takes 13 minutes, as the first one did, it is about 4.8 hours. Six hours covers both. Change it once Session 4 has measured the reset time. After it shuts down, start the instance again (section 11) to collect results.
+Run time for the 18-run qualify at 24 windows: each run now measures from the first window after its warmup (about window 7) to window 45 (windows up to 20 are the post-reset spike and are dropped, window 21 is the first-window drop, windows 22 to 45 are measured), which is about 39 windows, so 18 x 39 x 5 s = 58.5 minutes. Each run also sleeps the testbed's `warmup_s` twice (30 s each, once after the reset and once in `settle`), which is 18 minutes. Add 18 resets. At the 2 to 3 minute reset target, the total is about 1.9 to 2.2 hours. If a reset still takes 13 minutes, as the first one did, it is about 5.2 hours. Six hours covers both. Change it once Session 4 has measured the reset time. After it shuts down, start the instance again (section 11) to collect results.
 
 ## 10. Results out
 
