@@ -125,6 +125,29 @@ Recommendation: (b).
 Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29
 
+## 14. Head-to-head comparisons use intervals
+
+Question: does criterion 1's "more often than the one-shot LLM" pass on the point estimate, as decision 6 allows for the fixed targets?
+Why it matters: decision 6 lets a rate pass on its point estimate against a fixed target. A head-to-head comparison at about 10 episodes per tuner can show a large gap by chance.
+Options: (a) point estimate only; (b) the 95% interval for the difference of the two rates must exclude zero, with the point estimate reported beside it.
+Facts: the interval is Newcombe's hybrid score interval for the difference of two proportions (Wilson-based). Hyperion must also reach the 70% target. With 10 episodes each, Hyperion needs at least this many correct for a given one-shot count:
+
+| One-shot correct | Hyperion needs |
+| --- | --- |
+| 0 of 10 | 7 |
+| 1 of 10 | 7 |
+| 2 of 10 | 7 |
+| 3 of 10 | 8 |
+| 4 of 10 | 9 |
+| 5 of 10 | 10 |
+| 6 of 10 | 10 |
+| 7 of 10 or more | impossible |
+
+Criteria 2 and 4 follow the same idea: they pass only if a two-sided 95% t-interval for the mean paired log difference over scenarios is above zero. The t-interval replaced a percentile bootstrap, which passed a true zero difference at 13% with 3 scenarios and 7% with 6 (nominal 2.5%). The exact sign-flip p is reported beside it and is not used to decide.
+Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
+Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
+Decided by / date: Najam, 2026-11-29
+
 ## 15. Guard rule and watches
 
 Question: when should the guard revert an experiment, and which metrics should it watch?
@@ -133,4 +156,4 @@ Options: (a) keep one window more than 20% worse on every watch; (b) two windows
 Facts: t2 and t3 "throughput" is the guest's cpu_pct. An idle guest reads 0.1 to 0.25%, so a drop from 0.24 to 0.13 counts as 45% harm. On the Session 4b calibration recordings with D2's task, the real guard tripped in 41% (n1), 29% (d2) and 36% (d4) of 24-window experiments with no change, mostly on t2/t3 throughput, and marked 16%, 11% and 8% unfair. In the Session 3 and 4 episodes, 7 of the 14 guard reverts named t3.throughput, an idle guest. The load generator reports p99 0 and rps 0 when t1 stops answering, which the guard read as an improvement; t1 rps stays within 2,497 to 2,502 in every recorded window. Two windows in a row halves d2's false trips from t1 noise (19% to 10%) and catches 97% of a +40% harm, one window (5 s) later. A real D2 fix cannot trip the guard: healthy windows never exceed 892 us, and the lowest d2 reference is 1,887 us.
 Recommendation: (c). With it, the same recordings give 6% (n1), 10.5% (d2) and 0% (d4) no-change trips, 0% unfair, and catch 99%, 97% and 100% of a +40% harm.
 Decision: (c). A watch trips on two consecutive windows (by window number) more than guard_max_harm_pct worse. Non-goal tenants are watched only if their baseline median is at least 5 (cpu_pct units). A latency goal adds the goal tenant's rps. Explicit task constraints are always watched.
-Decided by / date: Madhav (guard owner), proposed by Najam in his screening email, 2026-11-30; pending Najam's review
+Decided by / date: Madhav (guard owner), proposed by Najam in his screening email, 2026-11-30; approved by Najam in the review of PR #22
