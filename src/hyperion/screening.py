@@ -16,7 +16,8 @@ from hyperion.models import (
 
 NOTE = (
     "Screen estimates ignore window-to-window correlation, so their intervals are too narrow. "
-    "A screen ranks candidates for confirmation and cannot be committed."
+    "A screen ranks candidates for confirmation and cannot be committed. "
+    "With no real effect, about half of screens still show at least one worth_confirming candidate by chance; only a confirmed propose_experiment counts."
 )
 MIN_CANDIDATES = 3
 MAX_CANDIDATES = 6
@@ -29,7 +30,7 @@ SINGULAR = 1e-9
 BASE_COLUMNS = {3: 3, 4: 3, 5: 4, 6: 4}
 GENERATORS: dict[int, list[tuple[int, ...]]] = {3: [], 4: [(0, 1, 2)], 5: [(0, 1, 2, 3)], 6: [(0, 1, 2), (1, 2, 3)]}
 REPLICATES = {3: 2, 4: 2, 5: 1, 6: 1}
-LABEL_ORDER = {"likely_helpful": 0, "unclear": 1, "likely_harmful": 2, "not_estimable": 3}
+LABEL_ORDER = {"worth_confirming": 0, "unclear": 1, "looks_harmful": 2, "not_estimable": 3}
 
 
 def signed_rows(k: int) -> list[list[int]]:
@@ -182,7 +183,7 @@ def analyse(
                     flagged=-weffect > fairness_max_loss_pct and wz <= HARMFUL_Z,
                 )
             )
-        label: ScreenLabel = "likely_helpful" if z >= HELPFUL_Z else "likely_harmful" if z <= HARMFUL_Z else "unclear"
+        label: ScreenLabel = "worth_confirming" if z >= HELPFUL_Z else "looks_harmful" if z <= HARMFUL_Z else "unclear"
         results.append(
             CandidateResult(
                 index=c,

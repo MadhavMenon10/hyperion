@@ -32,13 +32,13 @@ Each run measures 3 windows. The runner (S2) measures a 3-window baseline segmen
 For each candidate it reports:
 - `effect_pct`, positive when the goal improves (the sign convention of `stats.relative_effect`), with its standard error and an approximate 95% interval.
 - `z`, the estimate over its standard error in the improvement direction.
-- A label: `likely_helpful` if z is at least 1.0, `likely_harmful` if z is at most -1.0, otherwise `unclear`. A candidate whose column is empty (for example every run with it on was censored) is `not_estimable`, with the reason.
+- A label: `worth_confirming` if z is at least 1.0, `looks_harmful` if z is at most -1.0, otherwise `unclear`. A candidate whose column is empty (for example every run with it on was censored) is `not_estimable`, with the reason.
 - For every other watched metric, the same regression. A candidate is flagged when its estimated harm to that metric is more than the fairness limit with z at most -1.0 in the harm direction.
 - The number of guard-censored runs it was on in.
 
-The ranking puts `likely_helpful` first by z. Every result carries this note: "Screen estimates ignore window-to-window correlation, so their intervals are too narrow. A screen ranks candidates for confirmation and cannot be committed."
+The ranking puts `worth_confirming` first by z. Every result carries this note: "Screen estimates ignore window-to-window correlation, so their intervals are too narrow. A screen ranks candidates for confirmation and cannot be committed. With no real effect, about half of screens still show at least one worth_confirming candidate by chance; only a confirmed propose_experiment counts."
 
-The z threshold of 1.0 is loose on purpose. With no real effect, each candidate has about a 16% chance of reaching it, so a screen of 4 null candidates shows at least one `likely_helpful` about half the time (51% in 200 synthetic null screens). That is why a screen can never commit anything and why the confirmation must pass the normal verdict.
+The z threshold of 1.0 is loose on purpose. With no real effect, each candidate has about a 16% chance of reaching it, so a screen of 4 null candidates shows at least one `worth_confirming` about half the time (51% in 200 synthetic null screens). That is why a screen can never commit anything and why the confirmation must pass the normal verdict.
 
 ## The simulation
 
@@ -171,7 +171,7 @@ All counts are from the tables above and the CSVs.
 - With #22's guard the loss mostly disappears. In n1 at 24 windows every screen strategy commits the single fix in 100% of episodes, and the screen-based strategies are the only ones that find the two-knob fix (99% to 100% in n1 and 74% to 84% in d2 and d4 in the second table).
 - Pooling still fails when a helpful and a harmful change cancel: 0% to 7%.
 - Screens trip the guard more than a single experiment does, because they run 16 configurations and some combinations are bad. In d2 at 36 windows with #22's guard and one window, a screen has 4.5 guard trips per episode. This is the cost of screening, and S2's rule stops a screen when more than half its runs trip.
-- Rescreening raises the share of useful commits in d2 and d4 (for example d4, 24 windows, #22's guard, 2 in a row: 94% to 98% for a single fix) and costs more useless commits when nothing is wrong in d4 (22%, against 6% for screen, confirm, pair). The agent prompt says nothing about rescreening until Najam has seen these results.
+- Rescreening raises the share of useful commits in d2 and d4 (for example d4, 24 windows, #22's guard, 2 in a row: 94% to 98% for a single fix) and costs more useless commits when nothing is wrong in d4 (22%, against 6% for screen, confirm, pair). Najam decided on 2026-11-30 that rescreening is not added to the agent prompt: it uses the budget the pair test needs and doubles useless commits when nothing is wrong. The simulation keeps the strategy as evidence.
 - d4 stays the hardest state for every strategy.
 
 ## In the agent (S2)
@@ -198,6 +198,6 @@ The prompt says nothing about rescreening. The simulation's rescreen strategy is
 - One washout window per run.
 - Only the goal metric carries the simulated effect, so the other tenants' watches show only the guard's noise trips and never a real harm from a candidate.
 - The screen's intervals are too narrow, because they ignore the correlation between neighboring windows. That is why a screen only ranks.
-- The z threshold of 1.0 labels about half of null screens with some `likely_helpful` candidate.
+- The z threshold of 1.0 labels about half of null screens with some `worth_confirming` candidate.
 - The confirmations use the verdict rule picked on Dec 2. The simulation uses its own calibrated regression and not that rule.
 - The strategies' candidate order ("good" ranking) puts a helpful candidate first 60% of the time, an assumption about the model's shortlist and not a measurement.
