@@ -172,6 +172,22 @@ All counts are from the tables above and the CSVs.
 - Rescreening raises the share of useful commits in d2 and d4 (for example d4, 24 windows, #22's guard, 2 in a row: 94% to 98% for a single fix) and costs more useless commits when nothing is wrong in d4 (22%, against 6% for screen, confirm, pair). The agent prompt says nothing about rescreening until Najam has seen these results.
 - d4 stays the hardest state for every strategy.
 
+## In the agent (S2)
+
+The agent has one more tool, `screen_changes`, and a screen is not an experiment.
+
+- **Input.** 3 to 6 candidates, each with a knob, a target, a value and the hypothesis it tests, plus evidence ids and a rationale. A knob and target pair can appear once.
+- **Gate (`gate.check_screen`).** Every candidate passes the per-change checks (catalog, range, step limit, deny-list, reserved CPUs). A restart-only knob is refused with "restart-only knobs can't be screened; use schedule_restart". Every distinct run's combination of on-candidates is checked with no cap on the number of changes (up to 6 changes in one run), and every other combination check, such as vhost pins inside the emulator pins, still applies. The hypothesis and evidence ids must exist, and fewer than 3 or more than 6 candidates is refused.
+- **Review.** The reviewer reviews once per screen. The packet lists the candidates with their current values, the number of runs and the most changes in any one run.
+- **Cost.** A screen costs 2 experiments (`SCREEN_EXPERIMENT_COST`). The tool checks that 2 are left before the review and takes them after approval.
+- **Runner (`ExperimentRunner.run_screen`).** It reads every candidate's current value, measures a 3-window baseline on the current settings, and takes the guard means from that baseline with the episode's watches. Then, for each run in the design's order, it applies that run's values and measures 3 windows. The guard watches every window with a fresh streak per run, so a streak never spans two configurations. On a trip it restores that run's knobs, writes a `guard_revert` event with the screen id and run index, marks the run censored and continues. If more than half the runs are censored, it stops, restores everything and returns `stopped_by_guard` with the analysis of what was measured. At the end it restores every candidate and settles as experiments do, with the baseline segment as the reference. Any exception restores every candidate and raises a tool error saying the system is back on its previous settings.
+- **State.** Screens live in `EpisodeState.screens` under their own ids (S1, S2, ...). They are not experiments and never committable. `commit` on a screen id is refused: "screens can't be committed; confirm a candidate with propose_experiment".
+- **Audit.** `screen_start` (candidates, hypothesis ids, design rows, seed), `screen_run` (row, window numbers, censored), `screen_result` (the full `ScreenResult`), and `guard_revert`, `gate_reject`, `review` and `screen_error` carry the screen id. The design seed is `screen_seed * 1000 + the screen's number`, so a run is reproducible.
+- **Grader.** Screens are not experiments for prediction accuracy. The result has a `screens` block (count, windows, and each screen's status, labels and ranking), and each grade has `screens` and `screen_windows`.
+- **The prompt.** Step 5 of the working method tells the agent to screen 3 to 6 candidates and then confirm the best alone with `propose_experiment`, and the top two together if that fails. `--no-screening` on `run` and `bench` removes the tool and step 5 and renumbers the rest, and `episode_start` records `screening`.
+
+The prompt says nothing about rescreening. The simulation's rescreen strategy is not in the agent.
+
 ## Limits
 
 - One recording per noise state (n1, d2, d4), at one load and on one testbed.
