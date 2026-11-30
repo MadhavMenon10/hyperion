@@ -26,8 +26,12 @@ for vm in "${VMS[@]}"; do
     wait_for_guest "$vm"
     quiet_guest_timers "$vm"
     sync_guest_clock "$vm"
+    log_guest_jobs "$vm" after_clock_sync
     ensure_dhcp_reservation "$vm"
     renew_dhcp "$vm"
+done
+for vm in "${VMS[@]}"; do
+    log_guest_jobs "$vm" before_load
 done
 "$(dirname "$0")/decoys.sh" >/dev/null
 rm -f "$LOADGEN_OUT"

@@ -543,9 +543,10 @@ def test_reset_stops_guest_timers_before_setting_the_clock_and_logs_state():
     reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
     common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
     assert reset.index("wait_for_guest") < reset.index("quiet_guest_timers") < reset.index("sync_guest_clock")
-    for unit in ("apt-daily.timer", "apt-daily-upgrade.timer", "apt-daily-upgrade.service", "unattended-upgrades.service"):
-        assert unit in common
-    assert "guest-timers.txt" in common
+    assert reset.index("sync_guest_clock") < reset.index("log_guest_jobs \"$vm\" after_clock_sync")
+    assert reset.index("after_clock_sync") < reset.index("log_guest_jobs \"$vm\" before_load") < reset.index("start_loadgen")
+    assert "guest_quiet.sh" in common and "guest-timers.txt" in common
+    assert "systemctl list-jobs" in common and "guest-jobs.txt" in common
     assert "--unit=hyperion-statelog" in reset and "hyperion-statelog" in reset.split("snapshot-revert")[0]
 
 
@@ -562,3 +563,53 @@ def test_state_log_steal_arithmetic():
     awk = prog.split('steal="$(awk -v a="$prev" -v b="$now" \'')[1].split("\')\"")[0]
     out = subprocess.run(["awk", "-v", "a=100 10000", "-v", "b=150 11000", awk], capture_output=True, text=True).stdout
     assert out == "5.00"
+
+
+def _guest_quiet(tmp_path, active_timers, active_units, snap=True, snap_ok=True):
+    import subprocess
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "calls"
+    state = tmp_path / "active"
+    state.write_text("\n".join(active_timers + active_units) + "\n")
+    triggers = {t: t.replace(".timer", ".service") for t in active_timers}
+    (bin_dir / "sudo").write_text('#!/bin/sh\necho "sudo $*" >> "$CALLS"\nexec "$@"\n')
+    (bin_dir / "systemctl").write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        '  list-units) grep "\\.timer$" "$STATE" | sed "s/$/ loaded active waiting x/" ;;\n'
+        '  show) case "$5" in ' + " ".join(f"{t}) echo {u} ;;" for t, u in triggers.items()) + " *) echo ;; esac ;;\n"
+        '  is-active) grep -qx "$3" "$STATE" ;;\n'
+        '  stop) grep -vx "$2" "$STATE" > "$STATE.new"; mv "$STATE.new" "$STATE" ;;\n'
+        "esac\n"
+    )
+    if snap:
+        (bin_dir / "snap").write_text("#!/bin/sh\n" + ("exit 0\n" if snap_ok else "exit 1\n"))
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "CALLS": str(calls), "STATE": str(state)}
+    out = subprocess.run(["bash", str(ROOT / "scripts" / "testbed" / "guest_quiet.sh")], env=env, capture_output=True, text=True, check=True)
+    return out.stdout.strip(), calls.read_text() if calls.exists() else ""
+
+
+def test_guest_quiet_stops_every_active_timer_and_the_service_it_started(tmp_path):
+    timers = ["apt-daily-upgrade.timer", "fwupd-refresh.timer", "snapd.snap-repair.timer", "systemd-tmpfiles-clean.timer"]
+    out, calls = _guest_quiet(tmp_path, timers, ["apt-daily-upgrade.service", "unattended-upgrades.service"])
+    for t in timers:
+        assert f"sudo systemctl stop {t}" in calls
+    assert "sudo systemctl stop apt-daily-upgrade.service" in calls
+    assert "sudo systemctl stop unattended-upgrades.service" in calls
+    assert "sudo snap refresh --hold" in calls
+    assert "snap-refresh-held" in out and out.endswith("timers_still_active: none")
+
+
+def test_guest_quiet_reports_none_and_a_failed_snap_hold(tmp_path):
+    out, _ = _guest_quiet(tmp_path, [], [], snap_ok=False)
+    assert out == "stopped: snap-refresh-hold-failed | timers_still_active: none"
+
+
+def test_guest_quiet_without_snap(tmp_path):
+    out, calls = _guest_quiet(tmp_path, ["man-db.timer"], [], snap=False)
+    assert out == "stopped: man-db.timer | timers_still_active: none"
+    assert "snap" not in calls
