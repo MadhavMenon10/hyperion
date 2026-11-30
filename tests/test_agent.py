@@ -466,3 +466,24 @@ def test_query_timeseries_still_refuses_an_unknown_tenant(tmp_path):
     ep, _ = build([], [], tmp_path=tmp_path)
     out, is_error = ep.toolbox.dispatch("query_timeseries", series_args("t9", "p99_us"))
     assert is_error and "invalid target" in out["error"]
+
+
+def test_recording_a_hypothesis_with_an_id_that_does_not_exist_says_how_to_add_one(tmp_path):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    ep.toolbox.dispatch("snapshot_metrics", {})
+    args = {"hypothesis_id": "H1", "statement": "s", "cause_class": "cpu", "status": "open", "evidence_ids": ["E1"]}
+    out, is_error = ep.toolbox.dispatch("record_hypothesis", args)
+    assert is_error
+    assert out["error"] == (
+        "unknown hypothesis id: H1. To add a new hypothesis, pass an empty hypothesis_id; the id is assigned and returned to you."
+    )
+    assert not ep.state.hypotheses
+    out, is_error = ep.toolbox.dispatch("record_hypothesis", {**args, "hypothesis_id": ""})
+    assert not is_error and out["hypothesis_id"] == "H1"
+
+
+def test_the_record_hypothesis_description_says_how_to_add_and_update():
+    tool = next(t for t in TOOL_DEFS if t["name"] == "record_hypothesis")
+    assert tool["description"] == (
+        "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id."
+    )

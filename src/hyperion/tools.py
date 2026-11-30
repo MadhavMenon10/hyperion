@@ -122,7 +122,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "record_hypothesis",
-        "description": "Add a hypothesis, or update one by passing its id. Pass an empty hypothesis_id to add a new one.",
+        "description": "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id.",
         "input_schema": _obj({
             "hypothesis_id": _STR,
             "statement": _STR,
