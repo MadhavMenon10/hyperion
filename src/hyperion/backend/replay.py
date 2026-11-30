@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 from hyperion.backend import Backend
 from hyperion.backend.system import BackendError
@@ -44,6 +44,33 @@ class RecordingBackend:
         out = self.inner.topology()
         self._log({"op": "topology", "data": out})
         return out
+
+
+def _valid_skip(value: Any) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def recorded_skip(path: Path) -> tuple[int, str] | None:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("op") == "window":
+            break
+        skip = rec.get("skip_windows")
+        if rec.get("op") == "meta" and _valid_skip(skip):
+            return skip, "recording"
+    audit = path.parent / "audit.jsonl"
+    if audit.exists():
+        for line in audit.read_text(encoding="utf-8").splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("event") == "baseline":
+                skip = (rec.get("data") or {}).get("skip_windows")
+                return (skip, "audit") if _valid_skip(skip) else None
+    return None
 
 
 class ReplayBackend:

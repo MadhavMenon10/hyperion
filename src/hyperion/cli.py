@@ -8,7 +8,7 @@ import yaml
 
 from hyperion.analysis import analyze, load_grades, to_markdown
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
-from hyperion.backend.replay import RecordingBackend, ReplayBackend
+from hyperion.backend.replay import RecordingBackend, ReplayBackend, recorded_skip
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
@@ -50,7 +50,7 @@ def _common(p: argparse.ArgumentParser) -> None:
         type=int,
         default=None,
         help="windows numbered this or below after the reset are measured and dropped before the baseline, the post-reset spike; default 20 on kvm, 0 on scripted, "
-        "and for replay 20 if the recording has a window above 20, else 0",
+        "and for replay the skip the recording or its audit.jsonl records, else 0 with a warning",
     )
     p.add_argument("--block-windows", type=int, default=3)
     p.add_argument("--stable-windows", type=int, default=20)
@@ -145,14 +145,15 @@ def _skip_windows(args) -> tuple[int, str]:
         return 0, "default"
     if args.replay_file is None:
         raise SystemExit("--backend replay needs --replay-file")
-    highest = max(w.window for w in ReplayBackend(args.replay_file).windows)
-    if highest > DEFAULT_SKIP_WINDOWS:
-        return DEFAULT_SKIP_WINDOWS, "recording"
+    found = recorded_skip(args.replay_file)
+    if found is not None:
+        return found
     print(
-        f"warning: {args.replay_file} has no window above {DEFAULT_SKIP_WINDOWS} (highest is {highest}), so it predates the post-reset skip; using --skip-windows 0",
+        f"warning: {args.replay_file} records no skip (no meta header, and no baseline event with skip_windows in an audit.jsonl beside it), "
+        "so it predates the post-reset skip; using --skip-windows 0",
         file=sys.stderr,
     )
-    return 0, "recording"
+    return 0, "legacy"
 
 
 def _config(args) -> EpisodeConfig:
