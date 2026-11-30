@@ -537,3 +537,28 @@ def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():
     text = (ROOT / "scripts" / "testbed" / "measure_overhead.sh").read_text()
     args = text.split("fio_args=(")[1].split(")")[0]
     assert "--fsync=1" in args and "--direct=1" in args and "page cache" not in text
+
+
+def test_reset_stops_guest_timers_before_setting_the_clock_and_logs_state():
+    reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
+    common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
+    assert reset.index("wait_for_guest") < reset.index("quiet_guest_timers") < reset.index("sync_guest_clock")
+    for unit in ("apt-daily.timer", "apt-daily-upgrade.timer", "apt-daily-upgrade.service", "unattended-upgrades.service"):
+        assert unit in common
+    assert "guest-timers.txt" in common
+    assert "--unit=hyperion-statelog" in reset and "hyperion-statelog" in reset.split("snapshot-revert")[0]
+
+
+def test_state_log_records_testbed_steal_and_t1_thread_placement():
+    text = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    assert "/proc/stat" in text and "l1_steal_pct=" in text and "vcpu=" in text and "vhost=" in text
+    assert "state-log.txt" in text
+
+
+def test_state_log_steal_arithmetic():
+    import subprocess
+
+    prog = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    awk = prog.split('steal="$(awk -v a="$prev" -v b="$now" \'')[1].split("\')\"")[0]
+    out = subprocess.run(["awk", "-v", "a=100 10000", "-v", "b=150 11000", awk], capture_output=True, text=True).stdout
+    assert out == "5.00"

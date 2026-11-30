@@ -147,6 +147,15 @@ start_loadgen() {
         /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
 }
 
+GUEST_TIMER_UNITS=(apt-daily.timer apt-daily-upgrade.timer man-db.timer motd-news.timer fstrim.timer e2scrub_all.timer logrotate.timer dpkg-db-backup.timer ua-timer.timer update-notifier-download.timer update-notifier-motd.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service)
+
+quiet_guest_timers() {
+    local vm="$1" stopped
+    mkdir -p "$STATE_DIR/raw"
+    stopped="$(gssh "$vm" "for u in ${GUEST_TIMER_UNITS[*]}; do if systemctl is-active --quiet \$u; then sudo systemctl stop \$u && printf '%s ' \$u; fi; done" 2>/dev/null || echo unknown)"
+    echo "$(date -u +%FT%TZ) $vm guest_units_stopped: ${stopped:-none}" >> "$STATE_DIR/raw/guest-timers.txt"
+}
+
 sync_guest_clock() {
     local vm="$1" guest sync
     mkdir -p "$STATE_DIR/raw"
