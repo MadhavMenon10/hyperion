@@ -1,0 +1,128 @@
+[  175.443126] t1 systemd-resolved[583]: Clock change detected. Flushing caches.
+[  175.447089] t1 systemd[1]: Starting Daily apt upgrade and clean activities...
+[  175.448066] t1 systemd[1]: Starting Daily dpkg database backup service...
+[  175.449040] t1 systemd[1]: Starting Online ext4 Metadata Check for All Filesystems...
+[  175.451150] t1 systemd[1]: Starting Rotate log files...
+[  175.452605] t1 systemd[1]: e2scrub_all.service: Deactivated successfully.
+[  175.452719] t1 systemd[1]: Finished Online ext4 Metadata Check for All Filesystems.
+[  175.890384] t1 systemd[1]: logrotate.service: Deactivated successfully.
+[  175.890574] t1 systemd[1]: Finished Rotate log files.
+[  176.073780] t1 sshd[1090]: Accepted publickey for ubuntu from 192.168.122.1 port 40940 ssh2: ED25519 SHA256:4xysYTLH61uQbjJgi5KemDbLnZbWLa5iXbdVeCI0nms
+[  176.075800] t1 sshd[1090]: pam_unix(sshd:session): session opened for user ubuntu(uid=1000) by (uid=0)
+[  176.078292] t1 systemd[1]: Started Session 7 of User ubuntu.
+[  176.078474] t1 systemd-logind[646]: New session 7 of user ubuntu.
+[  176.468336] t1 dbus-daemon[628]: [system] Activating via systemd: service name='org.freedesktop.timedate1' unit='dbus-org.freedesktop.timedate1.service' requested by ':1.24' (uid=1000 pid=1206 comm="timedatectl show -p NTPSynchronized -p NTP --value" label="unconfined")
+[  176.471558] t1 systemd[1]: Starting Time & Date Service...
+[  176.500062] t1 dbus-daemon[628]: [system] Successfully activated service 'org.freedesktop.timedate1'
+[  176.500138] t1 systemd[1]: Started Time & Date Service.
+[  176.504104] t1 sshd[1198]: Received disconnect from 192.168.122.1 port 40940:11: disconnected by user
+[  176.504635] t1 sshd[1198]: Disconnected from user ubuntu 192.168.122.1 port 40940
+[  176.504671] t1 sshd[1090]: pam_unix(sshd:session): session closed for user ubuntu
+[  176.506158] t1 systemd-logind[646]: Session 7 logged out. Waiting for processes to exit.
+[  176.570695] t1 systemd[1]: dpkg-db-backup.service: Deactivated successfully.
+[  176.570935] t1 systemd[1]: Finished Daily dpkg database backup service.
+[  176.738051] t1 sshd[1220]: Accepted publickey for ubuntu from 192.168.122.1 port 40954 ssh2: ED25519 SHA256:4xysYTLH61uQbjJgi5KemDbLnZbWLa5iXbdVeCI0nms
+[  176.739787] t1 sshd[1220]: pam_unix(sshd:session): session opened for user ubuntu(uid=1000) by (uid=0)
+[  176.742237] t1 systemd[1]: Started Session 8 of User ubuntu.
+[  176.742585] t1 systemd-logind[646]: New session 8 of user ubuntu.
+[  176.953788] t1 sudo[1285]:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/networkctl renew enp1s0
+[  176.954230] t1 sudo[1285]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+[  176.967174] t1 sudo[1285]: pam_unix(sudo:session): session closed for user root
+[  176.968047] t1 sshd[1282]: Received disconnect from 192.168.122.1 port 40954:11: disconnected by user
+[  176.968316] t1 sshd[1282]: Disconnected from user ubuntu 192.168.122.1 port 40954
+[  176.968678] t1 sshd[1220]: pam_unix(sshd:session): session closed for user ubuntu
+[  176.970164] t1 systemd[1]: session-8.scope: Deactivated successfully.
+[  176.970713] t1 systemd-logind[646]: Session 8 logged out. Waiting for processes to exit.
+[  176.971184] t1 systemd-logind[646]: Removed session 8.
+[  178.920249] t1 systemd[1]: session-7.scope: Deactivated successfully.
+[  178.921476] t1 systemd-logind[646]: Removed session 7.
+[  182.111480] t1 sshd[1324]: Accepted publickey for ubuntu from 192.168.122.1 port 40968 ssh2: ED25519 SHA256:4xysYTLH61uQbjJgi5KemDbLnZbWLa5iXbdVeCI0nms
+[  182.113458] t1 sshd[1324]: pam_unix(sshd:session): session opened for user ubuntu(uid=1000) by (uid=0)
+[  182.115690] t1 systemd[1]: Started Session 9 of User ubuntu.
+[  182.115922] t1 systemd-logind[646]: New session 9 of user ubuntu.
+[  182.217053] t1 sudo[1372]:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/sbin/sysctl -q -w vm.dirty_expire_centisecs=2500 net.core.netdev_max_backlog=2000 vm.swappiness=50
+[  182.217331] t1 sudo[1372]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+[  182.312129] t1 sudo[1372]: pam_unix(sudo:session): session closed for user root
+[  182.317158] t1 sudo[1375]:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/tee /sys/kernel/debug/sched/migration_cost_ns
+[  182.317534] t1 sudo[1375]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+[  182.318985] t1 sudo[1375]: pam_unix(sudo:session): session closed for user root
+[  182.320226] t1 sshd[1370]: Received disconnect from 192.168.122.1 port 40968:11: disconnected by user
+[  182.320399] t1 sshd[1370]: Disconnected from user ubuntu 192.168.122.1 port 40968
+[  182.320806] t1 sshd[1324]: pam_unix(sshd:session): session closed for user ubuntu
+[  182.322844] t1 systemd-logind[646]: Session 9 logged out. Waiting for processes to exit.
+[  182.323871] t1 systemd[1]: session-9.scope: Deactivated successfully.
+[  182.324820] t1 systemd-logind[646]: Removed session 9.
+[  192.427936] t1 systemd[1]: Stopping User Manager for UID 1000...
+[  192.428591] t1 systemd[1007]: Stopped target Main User Target.
+[  192.428801] t1 systemd[1007]: Stopped target Basic System.
+[  192.428831] t1 systemd[1007]: Stopped target Paths.
+[  192.428853] t1 systemd[1007]: Stopped target Sockets.
+[  192.428897] t1 systemd[1007]: Stopped target Timers.
+[  192.428919] t1 systemd[1007]: Closed D-Bus User Message Bus Socket.
+[  192.428939] t1 systemd[1007]: Closed GnuPG network certificate management daemon.
+[  192.428984] t1 systemd[1007]: Closed GnuPG cryptographic agent and passphrase cache (access for web browsers).
+[  192.429036] t1 systemd[1007]: Closed GnuPG cryptographic agent and passphrase cache (restricted).
+[  192.429089] t1 systemd[1007]: Closed GnuPG cryptographic agent (ssh-agent emulation).
+[  192.429142] t1 systemd[1007]: Closed GnuPG cryptographic agent and passphrase cache.
+[  192.429195] t1 systemd[1007]: Closed debconf communication socket.
+[  192.429245] t1 systemd[1007]: Closed REST API socket for snapd user session agent.
+[  192.429374] t1 systemd[1007]: Removed slice User Application Slice.
+[  192.429400] t1 systemd[1007]: Reached target Shutdown.
+[  192.429452] t1 systemd[1007]: Finished Exit the Session.
+[  192.429478] t1 systemd[1007]: Reached target Exit the Session.
+[  192.445667] t1 systemd[1008]: pam_unix(systemd-user:session): session closed for user ubuntu
+[  192.446751] t1 systemd[1]: user@1000.service: Deactivated successfully.
+[  192.447162] t1 systemd[1]: Stopped User Manager for UID 1000.
+[  192.448437] t1 systemd[1]: Stopping User Runtime Directory /run/user/1000...
+[  192.452793] t1 systemd[1]: run-user-1000.mount: Deactivated successfully.
+[  192.453780] t1 systemd[1]: user-runtime-dir@1000.service: Deactivated successfully.
+[  192.454081] t1 systemd[1]: Stopped User Runtime Directory /run/user/1000.
+[  192.454643] t1 systemd[1]: Removed slice User Slice of UID 1000.
+[  192.454711] t1 systemd[1]: user-1000.slice: Consumed 1.158s CPU time.
+[  194.631683] t1 dbus-daemon[628]: [system] Activating via systemd: service name='org.freedesktop.PackageKit' unit='packagekit.service' requested by ':1.35' (uid=0 pid=1443 comm="/usr/bin/gdbus call --system --dest org.freedeskto" label="unconfined")
+[  194.718072] t1 systemd[1]: Starting PackageKit Daemon...
+[  194.966831] t1 PackageKit[1446]: daemon start
+[  196.817959] t1 dbus-daemon[628]: [system] Successfully activated service 'org.freedesktop.PackageKit'
+[  196.818231] t1 systemd[1]: Started PackageKit Daemon.
+[  206.534381] t1 systemd[1]: systemd-timedated.service: Deactivated successfully.
+[  262.296179] t1 systemd[1]: Reexecuting.
+[  262.290964] t1 systemd[1]: systemd 249.11-0ubuntu3.23 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT +GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY -P11KIT -QRENCODE +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+[  262.291170] t1 systemd[1]: Detected virtualization kvm.
+[  262.291173] t1 systemd[1]: Detected architecture x86-64.
+[  262.334026] t1 systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+[  262.340036] t1 systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring.
+[  270.131688] t1 systemd[1]: apt-daily-upgrade.service: Deactivated successfully.
+[  270.132341] t1 systemd[1]: Finished Daily apt upgrade and clean activities.
+[  270.132392] t1 systemd[1]: apt-daily-upgrade.service: Consumed 1min 4.270s CPU time.
+[  313.116248] t1 systemd[1]: Starting Download data for packages that failed at package install time...
+[  313.127044] t1 sshd[9947]: Accepted publickey for ubuntu from 192.168.122.1 port 33740 ssh2: ED25519 SHA256:4xysYTLH61uQbjJgi5KemDbLnZbWLa5iXbdVeCI0nms
+[  313.127813] t1 sshd[9947]: pam_unix(sshd:session): session opened for user ubuntu(uid=1000) by (uid=0)
+[  313.131366] t1 systemd[1]: Created slice User Slice of UID 1000.
+[  313.131908] t1 systemd[1]: Starting User Runtime Directory /run/user/1000...
+[  313.136283] t1 systemd-logind[646]: New session 10 of user ubuntu.
+[  313.138406] t1 systemd[1]: Finished User Runtime Directory /run/user/1000.
+[  313.139093] t1 systemd[1]: Starting User Manager for UID 1000...
+[  313.142760] t1 systemd[9951]: pam_unix(systemd-user:session): session opened for user ubuntu(uid=1000) by (uid=0)
+[  313.187850] t1 systemd[1]: update-notifier-download.service: Deactivated successfully.
+[  313.187993] t1 systemd[1]: Finished Download data for packages that failed at package install time.
+[  313.203096] t1 systemd[9951]: Queued start job for default target Main User Target.
+[  313.207285] t1 systemd[9951]: Created slice User Application Slice.
+[  313.207410] t1 systemd[9951]: Reached target Paths.
+[  313.207479] t1 systemd[9951]: Reached target Timers.
+[  313.207514] t1 systemd[9951]: Starting D-Bus User Message Bus Socket...
+[  313.207534] t1 systemd[9951]: Listening on GnuPG network certificate management daemon.
+[  313.207554] t1 systemd[9951]: Listening on GnuPG cryptographic agent and passphrase cache (access for web browsers).
+[  313.207574] t1 systemd[9951]: Listening on GnuPG cryptographic agent and passphrase cache (restricted).
+[  313.207593] t1 systemd[9951]: Listening on GnuPG cryptographic agent (ssh-agent emulation).
+[  313.207613] t1 systemd[9951]: Listening on GnuPG cryptographic agent and passphrase cache.
+[  313.207630] t1 systemd[9951]: Listening on debconf communication socket.
+[  313.207649] t1 systemd[9951]: Listening on REST API socket for snapd user session agent.
+[  313.207666] t1 systemd[9951]: Listening on D-Bus User Message Bus Socket.
+[  313.207681] t1 systemd[9951]: Reached target Sockets.
+[  313.207701] t1 systemd[9951]: Reached target Basic System.
+[  313.207719] t1 systemd[1]: Started User Manager for UID 1000.
+[  313.207753] t1 systemd[1]: Started Session 10 of User ubuntu.
+[  313.207777] t1 systemd[9951]: Reached target Main User Target.
+[  313.207801] t1 systemd[9951]: Startup finished in 60ms.
+[  313.500777] t1 sudo[10014]:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/journalctl --since -170s --no-pager -o short-monotonic
+[  313.501095] t1 sudo[10014]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)

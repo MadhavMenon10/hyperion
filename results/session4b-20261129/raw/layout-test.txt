@@ -1,0 +1,8 @@
+n1 round 1 healthy-pins p99 1054
+n1 round 1 stock-pins p99 1009
+n1 round 2 healthy-pins p99 1113
+n1 round 2 stock-pins p99 1090
+n1 round 3 healthy-pins p99 1056
+n1 round 3 stock-pins p99 779
+d2 injected p99 2185
+d2 stock-pins p99 1589
