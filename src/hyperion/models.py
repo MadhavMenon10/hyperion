@@ -182,7 +182,7 @@ def metric_value(window: WindowMetrics, tenant: str, metric: str) -> float | Non
     return getattr(data, metric, None)
 
 
-ScreenLabel = Literal["likely_helpful", "likely_harmful", "unclear", "not_estimable"]
+ScreenLabel = Literal["worth_confirming", "looks_harmful", "unclear", "not_estimable"]
 
 
 class ScreenDesign(Strict):

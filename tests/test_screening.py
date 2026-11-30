@@ -109,7 +109,7 @@ def test_a_known_single_effect_is_recovered_with_the_right_sign_and_size():
     baseline, runs = synth(4, {0: math.log(0.53)})
     result = analyse(baseline, runs, MINIMIZE_P99, WATCHES, 20.0)
     c = by_index(result)
-    assert c[0].label == "likely_helpful"
+    assert c[0].label == "worth_confirming"
     assert c[0].effect_pct == pytest.approx(47.0, abs=6.0)
     assert c[0].ci_low_pct < c[0].effect_pct < c[0].ci_high_pct
     assert all(abs(c[i].effect_pct) < 8.0 for i in (1, 2, 3))
@@ -121,15 +121,15 @@ def test_a_helpful_and_a_harmful_candidate_that_cancel_are_both_found():
     baseline, runs = synth(4, cancel)
     result = analyse(baseline, runs, MINIMIZE_P99, WATCHES, 20.0)
     c = by_index(result)
-    assert c[0].label == "likely_helpful" and c[0].effect_pct > 35
-    assert c[1].label == "likely_harmful" and c[1].effect_pct < -35
+    assert c[0].label == "worth_confirming" and c[0].effect_pct > 35
+    assert c[1].label == "looks_harmful" and c[1].effect_pct < -35
     assert result.ranking[0] == 0 and result.ranking[-1] == 1
 
 
 def test_a_pure_two_candidate_interaction_shows_in_both_main_effects():
     baseline, runs = synth(4, interaction=((0, 1), math.log(0.5)))
     c = by_index(analyse(baseline, runs, MINIMIZE_P99, WATCHES, 20.0))
-    assert c[0].label == "likely_helpful" and c[1].label == "likely_helpful"
+    assert c[0].label == "worth_confirming" and c[1].label == "worth_confirming"
     assert abs(c[2].effect_pct) < 10.0 and abs(c[3].effect_pct) < 10.0
 
 
@@ -159,7 +159,7 @@ def test_a_candidate_whose_runs_were_all_censored_is_not_estimable():
     assert c[2].label == "not_estimable" and "censored" in c[2].reason
     assert c[2].effect_pct is None and c[2].z is None
     assert c[2].censored_runs == len(censor)
-    assert c[0].label == "likely_helpful"
+    assert c[0].label == "worth_confirming"
 
 
 def test_a_non_goal_tenant_harmed_by_one_candidate_flags_that_candidate():
@@ -179,15 +179,15 @@ def test_a_small_harm_inside_the_fairness_limit_is_not_flagged():
 def test_a_maximize_goal_gets_the_sign_right():
     baseline, runs = synth(4, {0: math.log(1.3), 1: math.log(0.7)}, goal_metric="rps")
     c = by_index(analyse(baseline, runs, MAXIMIZE_RPS, [Watch("t1", "rps", "maximize")], 20.0))
-    assert c[0].label == "likely_helpful" and c[0].effect_pct == pytest.approx(30.0, abs=6.0)
-    assert c[1].label == "likely_harmful" and c[1].effect_pct == pytest.approx(-30.0, abs=6.0)
+    assert c[0].label == "worth_confirming" and c[0].effect_pct == pytest.approx(30.0, abs=6.0)
+    assert c[1].label == "looks_harmful" and c[1].effect_pct == pytest.approx(-30.0, abs=6.0)
 
 
 def test_a_minimize_goal_gets_the_sign_right():
     baseline, runs = synth(4, {0: math.log(1.3), 1: math.log(0.7)})
     c = by_index(analyse(baseline, runs, MINIMIZE_P99, WATCHES, 20.0))
-    assert c[0].label == "likely_harmful" and c[0].effect_pct == pytest.approx(-30.0, abs=6.0)
-    assert c[1].label == "likely_helpful" and c[1].effect_pct == pytest.approx(30.0, abs=6.0)
+    assert c[0].label == "looks_harmful" and c[0].effect_pct == pytest.approx(-30.0, abs=6.0)
+    assert c[1].label == "worth_confirming" and c[1].effect_pct == pytest.approx(30.0, abs=6.0)
 
 
 def test_the_note_is_always_included_and_the_washout_window_is_dropped():
