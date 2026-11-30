@@ -196,6 +196,58 @@ def test_runner_marks_clean_reverts_as_settled():
     assert verdict.settled is True and verdict.residue_pct <= 20
 
 
+class Spiky:
+    def __init__(self, inner, knob, target, spikes):
+        self.inner, self.key, self.spikes = inner, (knob, target), set(spikes)
+        self.original = inner.values[self.key]
+        self.new_windows = 0
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def measure_window(self):
+        w = self.inner.measure_window()
+        if self.inner.values[self.key] == self.original:
+            return w
+        self.new_windows += 1
+        if self.new_windows in self.spikes:
+            t1 = w.tenants["t1"].model_copy(update={"p99_us": w.tenants["t1"].p99_us * 3})
+            w = w.model_copy(update={"tenants": {**w.tenants, "t1": t1}})
+        return w
+
+
+def _run_with_spikes(spikes):
+    from hyperion.models import ChangeSet, Prediction
+
+    sc = load_scenario(D2)
+    backend = Spiky(scripted_backend(sc), "net_busy_poll", "t1", spikes)
+    tuner = DoNothing(sc.task, backend, load_catalog(), config(), None, None)
+    tuner.governor.start()
+    tuner.setup()
+    cs = ChangeSet(
+        changes=[Change(knob="net_busy_poll", target="t1", value=25)],
+        hypothesis_id="h", evidence_ids=[], prediction=Prediction(tenant="t1", metric="p99_us", expected="improve"), rationale="r",
+    )
+    verdict = tuner.runner.run(tuner.state.new_experiment(cs))
+    reverts = [e for e in tuner.audit.events if e["event"] == "guard_revert"]
+    return verdict, reverts, backend.new_windows
+
+
+@pytest.mark.parametrize("spikes", [(), (2,), (2, 4), (6,)])
+def test_the_runner_does_not_revert_on_bad_windows_that_are_not_in_a_row(spikes):
+    verdict, reverts, measured = _run_with_spikes(spikes)
+    assert verdict.design == "interleaved" and reverts == []
+    assert measured == 6
+
+
+@pytest.mark.parametrize("spikes, stopped_at", [((2, 3), 3), ((5, 6), 6), ((1, 2, 3), 2)])
+def test_the_runner_reverts_on_two_bad_windows_in_a_row(spikes, stopped_at):
+    verdict, reverts, measured = _run_with_spikes(spikes)
+    assert verdict.design == "guard_stopped"
+    assert len(reverts) == 1 and reverts[0]["data"]["harmed"] == ["t1.p99_us"]
+    assert measured == stopped_at
+
+
 def test_bayes_is_reproducible_with_a_seed():
     a, _, _ = make(BayesOpt)
     b, _, _ = make(BayesOpt)

@@ -68,7 +68,7 @@ The LLM never gets a shell. Every tool has a fixed name and a strict schema, and
 | `catalog.py`, `data/knobs.yaml` | The 38 knobs the agent may touch, each with type, range, step limit, restart need and risk |
 | `gate.py` | Refuses any change outside the catalog, out of range, too large a step, on reserved CPUs, on unknown targets, or without existing evidence and hypothesis |
 | `runner.py`, `stats.py` | Interleaved old/new/new/old measurement and a bootstrap confidence interval against the noise floor. Restart knobs are measured before and after and marked lower confidence |
-| `guard.py` | Stops an experiment and rolls back as soon as any watched tenant metric worsens past the harm limit (20% by default) |
+| `guard.py` | Stops an experiment and rolls back when a watched metric is worse than the harm limit (20% by default) in two consecutive windows. It watches the goal, any task constraints, the goal tenant's requests/s for a latency goal (so a tenant that stops answering trips it), and the throughput of other tenants that are busy at baseline (median 5 or more); idle tenants are not watched. The fairness check uses the same watches (decision 15) |
 | `budget.py` | Hard caps on experiments (6), LLM calls (80), dollars ($3), tool calls (150) and wall time (30 min) per episode |
 | `untrusted.py` | Text read from inside guests is escaped, stripped of control characters, truncated and labeled as data |
 | `audit.py` | JSONL audit log of every call, tool result, review, verdict and revert, with secret redaction |
