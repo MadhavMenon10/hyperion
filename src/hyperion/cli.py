@@ -291,7 +291,10 @@ def cmd_analyze(args) -> int:
     for path in sorted(args.scenarios.glob("*.yaml")):
         sc = load_scenario(path)
         scenarios[sc.task.scenario_id] = sc
-    report = analyze(load_grades(args.results), scenarios, args.rate_rule, args.one_shot_rule)
+    try:
+        report = analyze(load_grades(args.results), scenarios, args.rate_rule, args.one_shot_rule)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     if args.out:
         args.out.write_text(to_markdown(report), encoding="utf-8")
         args.out.with_suffix(".json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")

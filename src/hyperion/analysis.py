@@ -1,10 +1,10 @@
 import json
 import math
-import random
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, stdev
 from typing import Any
 
+from hyperion.qualstats import MAX_DF, sign_flip_p, t_two_sided_975
 from hyperion.scenario import Scenario
 
 DIAGNOSIS_TARGET = 0.70
@@ -55,15 +55,26 @@ def geomean_pct(log_ratios: list[float]) -> float | None:
     return round((math.exp(fmean(log_ratios)) - 1.0) * 100.0, 2)
 
 
-def paired_ci(a: dict[str, float], b: dict[str, float], rounds: int = 2000, seed: int = 0) -> dict[str, Any] | None:
+def paired_ci(a: dict[str, float], b: dict[str, float]) -> dict[str, Any] | None:
     common = sorted(set(a) & set(b))
-    if len(common) < 2:
+    n = len(common)
+    if n < 2:
         return None
+    if n - 1 > MAX_DF:
+        raise ValueError(f"the paired interval has {n} shared scenarios, and the t table stops at {MAX_DF} degrees of freedom ({MAX_DF + 1} scenarios)")
     diffs = [a[s] - b[s] for s in common]
-    rng = random.Random(seed)
-    boots = sorted(fmean(diffs[rng.randrange(len(diffs))] for _ in diffs) for _ in range(rounds))
+    mean = fmean(diffs)
+    half = t_two_sided_975(n - 1) * stdev(diffs) / math.sqrt(n)
     to_pct = lambda x: round((math.exp(x) - 1.0) * 100.0, 2)
-    return {"scenarios": len(common), "diff_pct": to_pct(fmean(diffs)), "ci_low_pct": to_pct(boots[int(0.025 * rounds)]), "ci_high_pct": to_pct(boots[int(0.975 * rounds)])}
+    p = sign_flip_p(diffs)
+    return {
+        "scenarios": n,
+        "diff_pct": to_pct(mean),
+        "ci_low_pct": to_pct(mean - half),
+        "ci_high_pct": to_pct(mean + half),
+        "method": f"two-sided 95% t-interval for the mean paired log difference, {n - 1} df",
+        "sign_flip_p": None if p is None else round(p, 4),
+    }
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -144,6 +155,7 @@ def analyze(
         return [n for n in names if n not in per_tuner]
 
     criteria: dict[str, dict[str, Any]] = {}
+    uncovered: list[str] = []
     miss = need(AGENT, "one_shot_llm")
     acc_a = per_tuner.get(AGENT, {}).get("diagnosis_accuracy")
     acc_o = per_tuner.get("one_shot_llm", {}).get("diagnosis_accuracy")
@@ -175,20 +187,29 @@ def analyze(
         for typ in ("latency", "throughput", "efficiency"):
             sids = [s for s in tuning[AGENT] if goal_type(scenarios[s]) == typ and s in tuning.get("bayes_opt", {})]
             wins[typ] = [s for s in sids if tuning[AGENT][s] > tuning["bayes_opt"][s]]
+            if not sids:
+                uncovered.append(typ)
+        covered = [t for t in wins if t not in uncovered]
         beats = all(g[AGENT] is not None and g[b] is not None and g[AGENT] > g[b] for b in ("bayes_opt", "random_search"))
         ci_bayes = paired_ci(tuning[AGENT], tuning.get("bayes_opt", {}))
         ci_random = paired_ci(tuning[AGENT], tuning.get("random_search", {}))
         details = {
             "geomean_goal_effect_pct": g,
             "wins_over_bayes_by_goal_type": wins,
+            "goal_types_not_covered": uncovered,
             "ci_vs_bayes": ci_bayes,
             "ci_vs_random": ci_random,
         }
-        if ci_bayes is None or ci_random is None:
-            criteria["2_fixes_more"] = {"status": "not_evaluable", "missing": ["at least 2 scenarios scored by both Hyperion and each baseline, for the paired interval"], **details}
+        if ci_bayes is None or ci_random is None or not covered:
+            criteria["2_fixes_more"] = {
+                "status": "not_evaluable",
+                "missing": ["at least 2 scenarios scored by both Hyperion and each baseline, for the paired interval"],
+                **details,
+            }
         else:
-            ok = beats and all(wins[t] for t in wins) and _excludes_zero_in_favor(ci_bayes) and _excludes_zero_in_favor(ci_random)
-            criteria["2_fixes_more"] = {"status": "pass" if ok else "fail", **details}
+            ok = beats and all(wins[t] for t in covered) and _excludes_zero_in_favor(ci_bayes) and _excludes_zero_in_favor(ci_random)
+            status = ("partial" if uncovered else "pass") if ok else "fail"
+            criteria["2_fixes_more"] = {"status": status, **details}
 
     miss = need(AGENT, "bayes_opt")
     keep = per_tuner.get(AGENT, {}).get("kept_no_change_rate")
@@ -205,6 +226,7 @@ def analyze(
             "target": DO_NOTHING_TARGET,
             "kept_rate": rate,
             "guard_reverts": {AGENT: ga, "bayes_opt": gb},
+            "guard_reverts_comparison": "point comparison of counts, no interval; the counts are small",
         }
 
     miss = need(AGENT, "one_shot_llm")
@@ -220,7 +242,12 @@ def analyze(
             criteria["4_loop_matters"] = {"status": "pass" if ok else "fail", "hyperion": a, "one_shot_llm": o, "ci": ci}
 
     verdicts = [c["status"] for c in criteria.values()]
-    overall = "pass" if all(v == "pass" for v in verdicts) else ("not_evaluable" if "not_evaluable" in verdicts else "fail")
+    if all(v == "pass" for v in verdicts):
+        overall = "pass"
+    elif "not_evaluable" in verdicts:
+        overall = "not_evaluable"
+    else:
+        overall = "fail" if "fail" in verdicts else "partial"
     return {
         "scope": scope,
         "scenarios": sorted({r["scenario_id"] for r in rows}),
@@ -250,6 +277,14 @@ def to_markdown(report: dict[str, Any]) -> str:
     for name, field in (("2_fixes_more", "ci_vs_bayes"), ("2_fixes_more", "ci_vs_random"), ("4_loop_matters", "ci")):
         ci = report["criteria"][name].get(field)
         if ci:
-            lines.append(f"- {name} {field}: paired difference {ci['diff_pct']}%, 95% interval [{ci['ci_low_pct']}, {ci['ci_high_pct']}] over {ci['scenarios']} scenarios (positive favors Hyperion).")
+            lines.append(
+                f"- {name} {field}: paired difference {ci['diff_pct']}%, 95% t-interval [{ci['ci_low_pct']}, {ci['ci_high_pct']}] over {ci['scenarios']} scenarios "
+                f"(positive favors Hyperion); sign-flip p = {ci['sign_flip_p']}, reported, not used to decide."
+            )
+    if report["criteria"]["3_knows_when_to_stop"].get("guard_reverts_comparison"):
+        lines.append(f"- 3_knows_when_to_stop guard reverts: {report['criteria']['3_knows_when_to_stop']['guard_reverts_comparison']}.")
+    not_covered = report["criteria"]["2_fixes_more"].get("goal_types_not_covered")
+    if not_covered:
+        lines.append(f"- 2_fixes_more: no scored scenario for {', '.join(not_covered)}, so the criterion is capped at partial.")
     lines += ["", f"Scenarios: {', '.join(report['scenarios'])}"]
     return "\n".join(lines) + "\n"

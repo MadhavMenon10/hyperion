@@ -123,3 +123,27 @@ Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a num
 Recommendation: (b).
 Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29
+
+## 14. Head-to-head comparisons use intervals
+
+Question: does criterion 1's "more often than the one-shot LLM" pass on the point estimate, as decision 6 allows for the fixed targets?
+Why it matters: decision 6 lets a rate pass on its point estimate against a fixed target. A head-to-head comparison at about 10 episodes per tuner can show a large gap by chance.
+Options: (a) point estimate only; (b) the 95% interval for the difference of the two rates must exclude zero, with the point estimate reported beside it.
+Facts: the interval is Newcombe's hybrid score interval for the difference of two proportions (Wilson-based). Hyperion must also reach the 70% target. With 10 episodes each, Hyperion needs at least this many correct for a given one-shot count:
+
+| One-shot correct | Hyperion needs |
+| --- | --- |
+| 0 of 10 | 7 |
+| 1 of 10 | 7 |
+| 2 of 10 | 7 |
+| 3 of 10 | 8 |
+| 4 of 10 | 9 |
+| 5 of 10 | 10 |
+| 6 of 10 | 10 |
+| 7 of 10 or more | impossible |
+
+Criteria 2 and 4 follow the same idea: they pass only if a two-sided 95% t-interval for the mean paired log difference over scenarios is above zero. The t-interval replaced a percentile bootstrap, which passed a true zero difference at 13% with 3 scenarios and 7% with 6 (nominal 2.5%). The exact sign-flip p is reported beside it and is not used to decide.
+Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
+Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
+Decided by / date: Najam, 2026-11-29
+
