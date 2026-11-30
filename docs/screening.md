@@ -8,6 +8,8 @@ Today the agent tests 1 to 3 changes per experiment, one hypothesis at a time. A
 
 A screen only ranks candidates. Nothing from a screen is committed. The agent confirms the best candidate alone with a normal `propose_experiment`, and if that fails, the top two together. Every commit still goes through the existing A/B experiment, verdict and fairness check.
 
+Decision 17 in `docs/decisions.md` (Najam, 2026-11-30) records that screening ships in the final runs and the six design choices behind it.
+
 ## The design
 
 `screening.design(k, seed)` returns the runs in a randomized order, with 1 meaning "candidate on". Columns are plus or minus 1 and the generators are products of columns.
