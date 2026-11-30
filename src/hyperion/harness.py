@@ -17,10 +17,14 @@ from hyperion.stats import judge
 SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
 
 
+DEFAULT_SKIP_WINDOWS = 20
+
+
 @dataclass
 class EpisodeConfig:
     baseline_windows: int = 12
-    skip_windows: int = 20
+    skip_windows: int = DEFAULT_SKIP_WINDOWS
+    skip_source: str = "default"
     block_windows: int = 3
     stable_windows: int = 20
     settle_windows: int = 12
@@ -95,7 +99,13 @@ class Harness:
             self.config.block_windows,
             self.config.settle_windows,
         )
-        self.audit.write("baseline", means=self.baseline_summary(), watches=[vars(w) for w in self.watches])
+        self.audit.write(
+            "baseline",
+            means=self.baseline_summary(),
+            watches=[vars(w) for w in self.watches],
+            skip_windows=self.config.skip_windows,
+            skip_source=self.config.skip_source,
+        )
 
     def _first_window_after_the_skip(self) -> WindowMetrics:
         for _ in range(self.config.skip_windows + STUCK_AFTER_EXTRA_WINDOWS):
