@@ -124,3 +124,13 @@ Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a num
 Recommendation: (b).
 Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29
+
+## 15. Guard rule and watches
+
+Question: when should the guard revert an experiment, and which metrics should it watch?
+Why it matters: a guard that trips on noise aborts experiments, censors screening runs and records a "worse" verdict against a knob that did nothing; a guard that trips too late leaves a harmful change in place.
+Options: (a) keep one window more than 20% worse on every watch; (b) two windows in a row more than 20% worse (Najam's proposal); (c) (b), and also stop watching idle tenants and watch the goal tenant's rps.
+Facts: t2 and t3 "throughput" is the guest's cpu_pct. An idle guest reads 0.1 to 0.25%, so a drop from 0.24 to 0.13 counts as 45% harm. On the Session 4b calibration recordings with D2's task, the real guard tripped in 41% (n1), 29% (d2) and 36% (d4) of 24-window experiments with no change, mostly on t2/t3 throughput, and marked 16%, 11% and 8% unfair. In the Session 3 and 4 episodes, 7 of the 14 guard reverts named t3.throughput, an idle guest. The load generator reports p99 0 and rps 0 when t1 stops answering, which the guard read as an improvement; t1 rps stays within 2,497 to 2,502 in every recorded window. Two windows in a row halves d2's false trips from t1 noise (19% to 10%) and catches 97% of a +40% harm, one window (5 s) later. A real D2 fix cannot trip the guard: healthy windows never exceed 892 us, and the lowest d2 reference is 1,887 us.
+Recommendation: (c). With it, the same recordings give 6% (n1), 10.5% (d2) and 0% (d4) no-change trips, 0% unfair, and catch 99%, 97% and 100% of a +40% harm.
+Decision: (c). A watch trips on two consecutive windows (by window number) more than guard_max_harm_pct worse. Non-goal tenants are watched only if their baseline median is at least 5 (cpu_pct units). A latency goal adds the goal tenant's rps. Explicit task constraints are always watched.
+Decided by / date: Madhav (guard owner), proposed by Najam in his screening email, 2026-11-30; pending Najam's review
