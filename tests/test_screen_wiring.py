@@ -5,7 +5,7 @@ import pytest
 
 from hyperion import cli
 from hyperion.backend.scripted import Condition, Effect, ScriptedBackend
-from hyperion.budget import SCREEN_EXPERIMENT_COST, Limits
+from hyperion.budget import Limits
 from hyperion.catalog import load_catalog
 from hyperion.episode import Episode, EpisodeConfig
 from hyperion.gate import check_screen
@@ -18,6 +18,7 @@ from hyperion.prompts import (
     engineer_system,
     reviewer_system,
 )
+from hyperion.runner import experiment_windows, screen_cost, screen_windows
 from hyperion.scenario import load_scenario
 from hyperion.screening import design
 from hyperion.state import EpisodeState
@@ -54,12 +55,12 @@ def harm(knob, target, value, tenant, metric, factor):
     return Effect(when=[Condition(knob=knob, target=target, value=value)], then={f"{tenant}.{metric}": factor})
 
 
-def make(engineer=(), reviewer=(), limits=None, mutate=None, tmp_path=None, screening=True, start=True):
+def make(engineer=(), reviewer=(), limits=None, mutate=None, tmp_path=None, screening=True, start=True, block_windows=3):
     scenario = load_scenario(SCENARIO)
     if mutate:
         mutate(scenario)
     backend = ScriptedBackend(scenario.system)
-    config = EpisodeConfig(baseline_windows=6, block_windows=3, stable_windows=6, limits=limits or Limits(), screening=screening)
+    config = EpisodeConfig(baseline_windows=6, block_windows=block_windows, stable_windows=6, limits=limits or Limits(), screening=screening)
     ep = Episode(scenario.task, backend, load_catalog(), ScriptedLlm(list(engineer)), ScriptedLlm(list(reviewer)), config, tmp_path)
     if start:
         ep.governor.start()
@@ -108,7 +109,7 @@ def test_a_screen_then_a_confirmation_commits_the_top_candidate(tmp_path):
     g = grade(result, scenario)
     assert g["experiments"] == 1 and g["screens"] == 1 and g["screen_windows"] == screen.windows_used
     assert g["prediction_accuracy"] == 1.0
-    assert result["budget"]["experiments"] == SCREEN_EXPERIMENT_COST + 1
+    assert result["budget"]["experiments"] == 5 + 1
 
 
 def test_commit_on_a_screen_id_is_refused(tmp_path):
@@ -128,7 +129,7 @@ def test_the_tool_returns_the_ranking_the_note_and_the_budget(tmp_path):
     assert out["ranking"][0] == {"knob": "vcpu_pin", "target": "t2", "label": "worth_confirming"}
     assert out["windows_used"] > 0 and out["guard_trips"] == 0 and out["runs"] == 16
     assert out["note"].endswith("only a confirmed propose_experiment counts.")
-    assert out["experiments_left"] == 6 - SCREEN_EXPERIMENT_COST
+    assert out["experiments_left"] == 6 - 5
 
 
 def test_a_screen_is_reviewed_once(tmp_path):
@@ -150,14 +151,42 @@ def test_a_reviewer_rejection_costs_nothing_and_changes_nothing(tmp_path):
     assert backend.writes == [] and values_of(backend) == before
 
 
-def test_a_screen_costs_two_experiments_and_is_refused_with_fewer_left(tmp_path):
-    ep, _, _ = make([], [verdict("approve")], limits=Limits(max_experiments=3), tmp_path=tmp_path)
+def test_a_screen_is_charged_by_the_windows_it_measures(tmp_path):
+    ep, _, _ = make([], [verdict("approve")], limits=Limits(max_experiments=12), tmp_path=tmp_path)
+    assert screen_windows(16, 3) == 3 + 16 * 3 + 3 and experiment_windows(3) == 12
     ep.toolbox.dispatch("screen_changes", screen_args())
-    assert ep.governor.experiments == 2 and ep.governor.experiments_left() == 1
+    assert ep.governor.experiments == 5 and ep.governor.experiments_left() == 7
+
+
+def test_the_cost_at_24_window_experiments_is_three(tmp_path):
+    ep, _, _ = make([], [verdict("approve")], limits=Limits(max_experiments=12), tmp_path=tmp_path, block_windows=6)
+    assert experiment_windows(6) == 24
+    ep.toolbox.dispatch("screen_changes", screen_args())
+    assert ep.governor.experiments == 3
+
+
+@pytest.mark.parametrize("block,cost", [(3, 5), (4, 4), (5, 3), (6, 3), (9, 2)])
+def test_the_cost_comes_from_the_config(block, cost):
+    assert screen_cost(16, block) == cost
+
+
+def test_a_screen_the_budget_cannot_cover_is_refused_before_anything_is_applied(tmp_path):
+    ep, backend, _ = make([], [verdict("approve")], limits=Limits(max_experiments=4), tmp_path=tmp_path)
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
-    assert is_error and out["error"] == "a screen needs 2 experiments; 1 left"
-    assert len(ep.reviewer.llm.calls) == 1
-    assert ep.governor.experiments == 2
+    assert is_error and out["error"] == "a screen costs 5 experiments with the current experiment length; 4 left"
+    assert not ep.reviewer.llm.calls and backend.writes == [] and ep.governor.experiments == 0
+
+
+def test_the_description_states_the_cost_from_the_config(tmp_path):
+    fixtures = ROOT / "scripts" / "lumen" / "fixtures"
+    v0 = json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
+    for block, cost in ((3, 5), (6, 3)):
+        ep, _, _ = make([], [], tmp_path=tmp_path, block_windows=block)
+        defs = ep.toolbox.definitions()
+        text = next(t for t in defs if t["name"] == "screen_changes")["description"]
+        assert f"Costs {cost} experiments with the current experiment length." in text
+        expected = json.loads(json.dumps(v0).replace("Costs 2 experiments.", f"Costs {cost} experiments with the current experiment length."))
+        assert defs == expected
 
 
 def test_a_gate_refusal_does_not_use_the_budget_or_the_reviewer(tmp_path):
@@ -329,7 +358,7 @@ def test_the_audit_log_has_the_screen_events(tmp_path):
 
 
 def test_the_design_seed_is_recorded_and_changes_per_screen(tmp_path):
-    ep, _, _ = make([], [verdict("approve"), verdict("approve")], tmp_path=tmp_path)
+    ep, _, _ = make([], [verdict("approve"), verdict("approve")], limits=Limits(max_experiments=12), tmp_path=tmp_path)
     ep.toolbox.dispatch("screen_changes", screen_args())
     ep.toolbox.dispatch("screen_changes", screen_args())
     assert [e["data"]["seed"] for e in events(tmp_path, "screen_start")] == [1, 2]
@@ -449,7 +478,7 @@ def hypothesis(evidence):
 
 
 def test_measured_experiment_and_screen_ids_count_as_evidence_everywhere(tmp_path):
-    ep, _, _ = make([], [verdict("approve")] * 5, tmp_path=tmp_path)
+    ep, _, _ = make([], [verdict("approve")] * 5, limits=Limits(max_experiments=20), tmp_path=tmp_path)
     out, _ = run_experiment(ep)
     assert out["status"] == "measured"
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args(evidence=["E1", "X1"]))
@@ -539,11 +568,10 @@ def test_an_unknown_tool_error_lists_the_valid_tools(tmp_path):
     assert "submit_report" in out["error"]
 
 
-def test_the_screening_prompt_and_tool_definitions_are_the_measured_v0(tmp_path):
+def test_the_screening_prompt_is_the_measured_v0_and_the_tools_differ_only_in_the_cost_sentence(tmp_path):
     fixtures = ROOT / "scripts" / "lumen" / "fixtures"
     assert engineer_system(True).encode() == (fixtures / "engineer_prompt_v0.txt").read_bytes()
-    ep, _, _ = make([], [], tmp_path=tmp_path)
-    assert ep.toolbox.definitions() == json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
+    assert TOOL_DEFS == json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
 
 
 def test_the_reviewer_prompt_only_mentions_screens_when_screening_is_on(tmp_path):

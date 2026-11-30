@@ -27,6 +27,18 @@ SCREEN_RUN_WINDOWS = 3
 SCREEN_BASELINE_WINDOWS = 3
 
 
+def experiment_windows(block_windows: int) -> int:
+    return len(INTERLEAVED) * block_windows
+
+
+def screen_windows(runs: int, block_windows: int) -> int:
+    return SCREEN_BASELINE_WINDOWS + runs * SCREEN_RUN_WINDOWS + block_windows
+
+
+def screen_cost(runs: int, block_windows: int) -> int:
+    return -(-screen_windows(runs, block_windows) // experiment_windows(block_windows))
+
+
 @dataclass
 class ScreenOutcome:
     status: str

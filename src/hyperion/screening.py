@@ -49,6 +49,12 @@ def signed_rows(k: int) -> list[list[int]]:
     return rows
 
 
+def design_runs(k: int) -> int:
+    if k not in BASE_COLUMNS:
+        raise ValueError(f"a screen needs {MIN_CANDIDATES} to {MAX_CANDIDATES} candidates, got {k}")
+    return 2 ** BASE_COLUMNS[k] * REPLICATES[k]
+
+
 def design(k: int, seed: int) -> ScreenDesign:
     rows = [[(x + 1) // 2 for x in row] for row in signed_rows(k)] * REPLICATES[k]
     random.Random(seed).shuffle(rows)
