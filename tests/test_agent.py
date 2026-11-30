@@ -387,3 +387,46 @@ def test_restore_continues_past_a_failed_knob(tmp_path):
     assert result["status"] == "restore_failed"
     assert "vcpu_pin@t2" in result["error"]
     assert backend.values[("vm_dirty_ratio", "t1")] == 20
+
+
+def prediction(tenant, metric):
+    return {
+        "changes": [{"knob": "vcpu_pin", "target": "t2", "value": "2"}],
+        "hypothesis_id": "H1",
+        "evidence_ids": ["E1"],
+        "prediction": {"tenant": tenant, "metric": metric, "expected": "improve"},
+        "rationale": "test",
+    }
+
+
+def test_a_valid_tenant_metric_and_a_valid_host_metric_pass_the_input_check(tmp_path):
+    from hyperion.tools import ExperimentIn
+
+    ExperimentIn.model_validate(prediction("t1", "p99_us"))
+    ExperimentIn.model_validate(prediction("host", "runq"))
+    ExperimentIn.model_validate(prediction("t1", "cpu_pct"))
+    ExperimentIn.model_validate(prediction("host", "cpu_pct"))
+
+
+@pytest.mark.parametrize(
+    "tenant,metric,kind",
+    [("t1", "runq", "tenant"), ("host", "p99_us", "host"), ("t1", "p99_latency_us", "tenant"), ("host", "p99_latency_us", "host")],
+)
+@pytest.mark.parametrize("tool", ["propose_experiment", "schedule_restart"])
+def test_a_metric_that_does_not_fit_the_tenant_comes_back_as_invalid_input(tmp_path, tool, tenant, metric, kind):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    out, is_error = ep.toolbox.dispatch(tool, prediction(tenant, metric))
+    assert is_error and out["error"] == "invalid input"
+    detail = out["details"][0]
+    assert detail["loc"] == ("prediction", "metric") and detail["type"] == "metric_not_for_tenant"
+    assert f"metric {metric} is not a {kind} metric; use one of:" in detail["msg"]
+    json.dumps(out)
+
+
+def test_a_bad_prediction_metric_never_reaches_the_gate_or_the_grader(tmp_path):
+    ep, _ = build([], [], tmp_path=tmp_path)
+    ep.toolbox.dispatch("snapshot_metrics", {})
+    ep.toolbox.dispatch("record_hypothesis", {"hypothesis_id": "", "statement": "s", "cause_class": "cpu", "status": "open", "evidence_ids": ["E1"]})
+    out, is_error = ep.toolbox.dispatch("propose_experiment", prediction("t1", "p99_latency_us"))
+    assert is_error and out["error"] == "invalid input"
+    assert not ep.state.view()["experiments"]

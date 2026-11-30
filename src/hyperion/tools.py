@@ -2,7 +2,15 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
 
 from hyperion.gate import check_change_set
 from hyperion.harness import CommitRefused
@@ -208,6 +216,21 @@ class PredictionIn(_In):
     tenant: str
     metric: str
     expected: Literal["improve", "no_change", "worsen"]
+
+    @field_validator("metric")
+    @classmethod
+    def _metric_exists_for_the_tenant(cls, metric: str, info: ValidationInfo) -> str:
+        tenant = info.data.get("tenant")
+        if tenant is None:
+            return metric
+        allowed = HOST_METRICS if tenant == "host" else TENANT_METRICS
+        if metric not in allowed:
+            raise PydanticCustomError(
+                "metric_not_for_tenant",
+                "metric {metric} is not a {kind} metric; use one of: {allowed}",
+                {"metric": metric, "kind": "host" if tenant == "host" else "tenant", "allowed": ", ".join(allowed)},
+            )
+        return metric
 
 
 class ExperimentIn(_In):
