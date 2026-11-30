@@ -60,7 +60,7 @@ class Reviewer:
                 for c in change_set.changes
             ],
             "catalog": [self.catalog.get(c.knob).model_dump() for c in change_set.changes if self.catalog.get(c.knob)],
-            "evidence": {i: state.evidence[i].model_dump() for i in change_set.evidence_ids if i in state.evidence},
+            "evidence": state.evidence_view(change_set.evidence_ids),
         }
 
     def screen_packet(self, screen: Screen, state: EpisodeState) -> dict[str, Any]:
@@ -87,7 +87,7 @@ class Reviewer:
             "runs": len(screen.rows),
             "most_changes_in_one_run": max((sum(row) for row in screen.rows), default=0),
             "catalog": [spec.model_dump() for c in screen.candidates if (spec := self.catalog.get(c.knob))],
-            "evidence": {i: state.evidence[i].model_dump() for i in screen.evidence_ids if i in state.evidence},
+            "evidence": state.evidence_view(screen.evidence_ids),
         }
 
     def review_screen(self, screen: Screen, state: EpisodeState) -> Review:

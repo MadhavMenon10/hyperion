@@ -159,7 +159,7 @@ def check_change_set(
         reasons.append("cite at least one evidence id")
     missing = state.missing_evidence(change_set.evidence_ids)
     if missing:
-        reasons.append(f"unknown evidence ids: {missing}")
+        reasons.append(state.unknown_evidence_message(missing))
     if change_set.hypothesis_id not in state.hypotheses:
         reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
     pred = change_set.prediction
@@ -196,7 +196,7 @@ def check_screen(
         reasons.append("cite at least one evidence id")
     missing = state.missing_evidence(evidence_ids)
     if missing:
-        reasons.append(f"unknown evidence ids: {missing}")
+        reasons.append(state.unknown_evidence_message(missing))
     for hid in dict.fromkeys(hypothesis_ids):
         if hid not in state.hypotheses:
             reasons.append(f"unknown hypothesis id: {hid}")

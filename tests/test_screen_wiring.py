@@ -194,7 +194,7 @@ def test_unknown_hypothesis_and_evidence_are_refused(tmp_path):
     cands = [dict(c, hypothesis_id="H9") for c in CANDS[:3]]
     out, _ = ep.toolbox.dispatch("screen_changes", screen_args(cands, evidence=["E99"]))
     assert out["status"] == "rejected_by_safety_gate"
-    assert "unknown hypothesis id: H9" in out["reasons"] and "unknown evidence ids: ['E99']" in out["reasons"]
+    assert "unknown hypothesis id: H9" in out["reasons"] and any(r.startswith("unknown evidence ids: ['E99']. Valid ids: E1") for r in out["reasons"])
     out, _ = ep.toolbox.dispatch("screen_changes", screen_args(CANDS[:3], evidence=[]))
     assert out["reasons"] == ["cite at least one evidence id"]
 
@@ -422,3 +422,86 @@ def test_the_opening_brief_lists_every_limit(tmp_path):
     brief = json.loads(ep._opening().split("New episode.\n", 1)[1])
     limits = brief["limits"]
     assert limits["experiments"] == 6 and limits["model_calls"] == 80 and limits["tool_calls"] == 150 and limits["time_seconds"] == 1800
+
+
+def run_experiment(ep):
+    return ep.toolbox.dispatch(
+        "propose_experiment",
+        {
+            "changes": [{"knob": "vcpu_pin", "target": "t2", "value": "3"}],
+            "hypothesis_id": "H1",
+            "evidence_ids": ["E1"],
+            "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "improve"},
+            "rationale": "test",
+        },
+    )
+
+
+def hypothesis(evidence):
+    return {"hypothesis_id": "", "statement": "s", "cause_class": "cpu", "status": "open", "evidence_ids": evidence}
+
+
+def test_measured_experiment_and_screen_ids_count_as_evidence_everywhere(tmp_path):
+    ep, _, _ = make([], [verdict("approve")] * 5, tmp_path=tmp_path)
+    out, _ = run_experiment(ep)
+    assert out["status"] == "measured"
+    out, is_error = ep.toolbox.dispatch("screen_changes", screen_args(evidence=["E1", "X1"]))
+    assert not is_error and out["screen_id"] == "S1" and out["status"] == "measured"
+    out, is_error = ep.toolbox.dispatch("record_hypothesis", hypothesis(["E1", "X1", "S1"]))
+    assert not is_error and out["hypothesis_id"] == "H2"
+    out, is_error = ep.toolbox.dispatch("screen_changes", screen_args(evidence=["S1"]))
+    assert not is_error and out["status"] == "measured"
+    args = {
+        "changes": [{"knob": "vm_dirty_ratio", "target": "t1", "value": "15"}],
+        "hypothesis_id": "H2",
+        "evidence_ids": ["X1", "S1"],
+        "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "no_change"},
+        "rationale": "test",
+    }
+    out, is_error = ep.toolbox.dispatch("propose_experiment", args)
+    assert not is_error and out["status"] in ("measured", "guard_reverted")
+    out, is_error = ep.toolbox.dispatch(
+        "submit_report", {"decision": "fixed", "cause_class": "cpu", "summary": "s", "evidence_ids": ["X1", "S1"]}
+    )
+    assert not is_error
+
+
+def test_the_reviewer_sees_what_a_cited_experiment_and_screen_showed(tmp_path):
+    ep, _, _ = make([], [verdict("approve")] * 2, tmp_path=tmp_path)
+    run_experiment(ep)
+    ep.toolbox.dispatch("screen_changes", screen_args(evidence=["X1"]))
+    packet = ep.reviewer.screen_packet(ep.state.screens["S1"], ep.state)
+    assert packet["evidence"]["X1"]["kind"] == "experiment" and packet["evidence"]["X1"]["verdict"]["outcome"]
+    ep.state.screens["S1"].evidence_ids = ["S1"]
+    packet = ep.reviewer.screen_packet(ep.state.screens["S1"], ep.state)
+    assert packet["evidence"]["S1"]["kind"] == "screen"
+
+
+def test_an_unknown_id_error_lists_the_valid_ids(tmp_path):
+    ep, _, _ = make([], [verdict("approve")] * 2, tmp_path=tmp_path)
+    run_experiment(ep)
+    expected = "unknown evidence ids: ['E99']. Valid ids: E1, X1"
+    out, is_error = ep.toolbox.dispatch("record_hypothesis", hypothesis(["E99"]))
+    assert is_error and out["error"] == expected
+    out, is_error = ep.toolbox.dispatch("submit_report", {"decision": "fixed", "cause_class": "cpu", "summary": "s", "evidence_ids": ["E99"]})
+    assert is_error and out["error"] == expected
+    out, _ = ep.toolbox.dispatch("screen_changes", screen_args(evidence=["E99"]))
+    assert expected in out["reasons"]
+    args = {
+        "changes": [{"knob": "vm_dirty_ratio", "target": "t1", "value": "15"}],
+        "hypothesis_id": "H1",
+        "evidence_ids": ["E99"],
+        "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "no_change"},
+        "rationale": "test",
+    }
+    out, _ = ep.toolbox.dispatch("propose_experiment", args)
+    assert expected in out["reasons"]
+
+
+def test_an_experiment_that_was_not_measured_or_a_screen_not_run_cannot_be_cited(tmp_path):
+    ep, _, _ = make([], [verdict("reject"), verdict("reject")], tmp_path=tmp_path)
+    out, _ = run_experiment(ep)
+    assert out["status"] == "rejected_by_reviewer"
+    ep.toolbox.dispatch("screen_changes", screen_args())
+    out, is_error = ep.toolbox.dispatch("record_hypothesis", hypothesis(["X1", "S1"]))
+    assert is_error and out["error"] == "unknown evidence ids: ['X1', 'S1']. Valid ids: E1"

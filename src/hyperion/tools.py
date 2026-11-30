@@ -71,7 +71,7 @@ _CHANGES = {
 _EXPERIMENT = _obj({
     "changes": _CHANGES,
     "hypothesis_id": {"type": "string", "description": "The hypothesis this experiment tests, e.g. H1."},
-    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypothesis."},
+    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypothesis: E ids, or ids of measured experiments (X) and screens (S)."},
     "prediction": _obj({
         "tenant": _STR,
         "metric": {"type": "string", "enum": ALL_METRICS},
@@ -91,7 +91,7 @@ _SCREEN = _obj({
             "hypothesis_id": {"type": "string", "description": "The hypothesis this candidate tests, e.g. H1."},
         }),
     },
-    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypotheses."},
+    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypotheses: E ids, or ids of measured experiments (X) and screens (S)."},
     "rationale": {"type": "string", "description": "One or two sentences on why these candidates are worth screening."},
 })
 
@@ -143,7 +143,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
             "statement": _STR,
             "cause_class": {"type": "string", "enum": list(CAUSE_CLASSES)},
             "status": {"type": "string", "enum": ["open", "supported", "refuted"]},
-            "evidence_ids": {"type": "array", "items": _STR},
+            "evidence_ids": {"type": "array", "items": _STR, "description": "E ids, or ids of measured experiments (X) and screens (S)."},
         }),
     },
     {
@@ -178,7 +178,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
             "decision": {"type": "string", "enum": ["fixed", "improved", "no_action", "cannot_fix"]},
             "cause_class": {"type": "string", "enum": list(CAUSE_CLASSES)},
             "summary": {"type": "string", "description": "Three to six sentences: the cause, the evidence, what you changed."},
-            "evidence_ids": {"type": "array", "items": _STR},
+            "evidence_ids": {"type": "array", "items": _STR, "description": "E ids, or ids of measured experiments (X) and screens (S)."},
         }),
     },
 ]
@@ -582,7 +582,7 @@ class Toolbox:
     def _t_submit_report(self, args: ReportIn) -> dict[str, Any]:
         missing = self.ep.state.missing_evidence(args.evidence_ids)
         if missing:
-            raise ToolError(f"unknown evidence ids: {missing}")
+            raise ToolError(self.ep.state.unknown_evidence_message(missing))
         if not args.evidence_ids:
             raise ToolError("cite at least one evidence id")
         self.ep.state.report = Report(**args.model_dump())

@@ -90,8 +90,40 @@ class EpisodeState:
         self.evidence[eid] = Evidence(id=eid, tool=tool, args=args, result=result)
         return eid
 
+    def citable_ids(self) -> list[str]:
+        measured = [x.id for x in self.experiments.values() if x.verdict is not None]
+        screened = [s.id for s in self.screens.values() if s.result is not None]
+        return [*self.evidence, *measured, *screened]
+
     def missing_evidence(self, ids: list[str]) -> list[str]:
-        return [i for i in ids if i not in self.evidence]
+        known = set(self.citable_ids())
+        return [i for i in ids if i not in known]
+
+    def unknown_evidence_message(self, missing: list[str]) -> str:
+        valid = self.citable_ids()
+        return f"unknown evidence ids: {missing}. Valid ids: {', '.join(valid) if valid else 'none yet'}"
+
+    def evidence_view(self, ids: list[str]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for i in ids:
+            if i in self.evidence:
+                out[i] = self.evidence[i].model_dump()
+            elif i in self.experiments and self.experiments[i].verdict is not None:
+                x = self.experiments[i]
+                out[i] = {
+                    "kind": "experiment",
+                    "changes": [c.model_dump() for c in x.change_set.changes],
+                    "prediction": x.change_set.prediction.model_dump(),
+                    "verdict": x.verdict.model_dump() if x.verdict else None,
+                }
+            elif i in self.screens and self.screens[i].result is not None:
+                s = self.screens[i]
+                out[i] = {
+                    "kind": "screen",
+                    "candidates": [c.model_dump() for c in s.candidates],
+                    "result": s.result.model_dump() if s.result else None,
+                }
+        return out
 
     def upsert_hypothesis(
         self,
@@ -103,7 +135,7 @@ class EpisodeState:
     ) -> str:
         missing = self.missing_evidence(evidence_ids)
         if missing:
-            raise ValueError(f"unknown evidence ids: {missing}")
+            raise ValueError(self.unknown_evidence_message(missing))
         if hypothesis_id is not None and hypothesis_id not in self.hypotheses:
             raise ValueError(f"unknown hypothesis id: {hypothesis_id}")
         hid = hypothesis_id or self._next("H", self.hypotheses)
