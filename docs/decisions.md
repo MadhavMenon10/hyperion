@@ -148,3 +148,29 @@ Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
 Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
 Decided by / date: Najam, 2026-11-29
 
+
+## 16. The agent freeze is tied to held-out data, not a date
+
+Question: when does the agent (prompts, tools, harness behavior) stop changing?
+Why it matters: the held-out results are only believable if the agent was not tuned after seeing held-out data. The Dec 6 date (Gate 2) was arbitrary. What matters is the first held-out final run.
+Options: (a) freeze on a date; (b) freeze when the first held-out final run starts, with a re-run rule for later changes.
+Facts: until the first held-out final run starts, no held-out data has been seen by the agent. After that, any change to the agent could be a response to held-out results.
+Recommendation: (b).
+Decision: (b). The agent can change freely until the first held-out final run starts. After that, a change is allowed only if every completed episode it affects is re-run on the new version (all tuners for a scenario must use the same agent version) and the change and its reason are logged in this file. Najam can override even that. If he does, the report states that the agent changed mid-evaluation and why. This replaces "after Gate 2 the agent's prompts and tools are frozen" wherever it appears (README, docs, the team context). Decision 1's reference to the Gate 2 freeze only dates when the held-out scenarios may be run; the rule here decides when the agent stops changing.
+Decided by / date: Najam, 2026-11-30
+
+## 17. Experiment screening is committed
+
+Question: does experiment screening ship in the final runs?
+Why it matters: the professor suggested testing many variations together on Nov 29, and the team told him it is being built. The bottleneck is measurement time on the live host, and one host runs one configuration at a time, so the gain has to come from learning about several candidates from each measured window.
+Options: (a) keep screening only if it is merged and working by a date; (b) commit to it, and treat the checks as deadlines to fix by.
+Facts: a simulation on the Session 4b calibration noise (`scripts/screening/`, with the results in `docs/screening.md`) shows screen and confirm finding a fix that one at a time and pooling miss, including a helpful change cancelled by a harmful one and a fix that needs two knobs together. The guard rule changes how well any strategy does, and #22 proposes it.
+Recommendation: (b).
+Decision: (b). Screening ships in the final runs. The Dec 2 checks (both screening PRs merged, the live Lumen episodes clean, the real-guard simulation) and the Dec 5 hardware check in Session 6 are fix-by deadlines, not keep-or-drop points: anything failing gets fixed. The `--no-screening` switch stays, for the ablation (Hyperion with and without screening, the evidence that screening helped) and as a last-resort emergency switch only. The design decisions:
+1. The agent runs the confirmations as normal experiments. The harness never confirms or commits anything from a screen.
+2. A screen has 3 to 6 candidates. Screen runs are exempt from the 3-change cap (up to 6 changes per run), but every candidate and every run's combination must pass the gate, the guard watches every window, and everything is rolled back.
+3. A screen costs 2 of the episode's experiments, about two experiments' worth of measurement, so measurement time stays comparable with the baselines.
+4. A `--no-screening` flag removes the tool and its prompt step.
+5. The guard change is Madhav's #22, not part of screening.
+6. Delivery is two PRs: the engine (S1) and the agent wiring (S2).
+Decided by / date: Najam, 2026-11-30
