@@ -153,7 +153,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "screen_changes",
-        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately, so this is cheaper than testing them one at a time: 3 to 6 estimates for the cost of 2 experiments. Use it when several hypotheses are still open and the evidence does not single one out. A screen cannot be committed: confirm the best candidate with propose_experiment.",
+        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment.",
         "input_schema": _SCREEN,
     },
     {

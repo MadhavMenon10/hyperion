@@ -12,7 +12,12 @@ from hyperion.gate import check_screen
 from hyperion.grader import grade
 from hyperion.llm import ScriptedLlm
 from hyperion.models import Change
-from hyperion.prompts import ENGINEER_SYSTEM, REVIEWER_SYSTEM, engineer_system
+from hyperion.prompts import (
+    ENGINEER_SYSTEM,
+    REVIEWER_SYSTEM,
+    engineer_system,
+    reviewer_system,
+)
 from hyperion.scenario import load_scenario
 from hyperion.screening import design
 from hyperion.state import EpisodeState
@@ -372,10 +377,8 @@ def test_the_cli_flag_turns_screening_off():
 def test_the_tool_definition_matches_the_input_model():
     tool = next(t for t in TOOL_DEFS if t["name"] == "screen_changes")
     assert tool["description"] == (
-        "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately, "
-        "so this is cheaper than testing them one at a time: 3 to 6 estimates for the cost of 2 experiments. Use it when "
-        "several hypotheses are still open and the evidence does not single one out. A screen cannot be committed: "
-        "confirm the best candidate with propose_experiment."
+        "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. "
+        "Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment."
     )
     assert set(tool["input_schema"]["properties"]) == {"candidates", "evidence_ids", "rationale"}
     item = tool["input_schema"]["properties"]["candidates"]["items"]
@@ -515,16 +518,7 @@ def test_the_ablation_prompt_has_no_mention_of_screening_anywhere():
     assert "screen" not in engineer_system(False).lower()
     assert "Change the system only through propose_experiment (or schedule_restart for knobs that need a restart). Each experiment tests one hypothesis" in engineer_system(False)
     assert "Test one hypothesis per experiment, and predict" in engineer_system(False)
-
-
-def test_the_screening_prompt_mentions_the_tool_in_the_base_and_in_step_five():
-    text = engineer_system(True)
-    base, method = text.split("Working method, step by step:")
-    assert "propose_experiment, screen_changes (to compare 3 to 6 candidate changes at once), or schedule_restart" in base
-    assert "Each propose_experiment tests one hypothesis" in base
-    steps = method.split("Rules:")[0].strip().splitlines()
-    assert "screen_changes" in steps[4]
-    assert steps[5].startswith("6. Outside a screen, test one hypothesis per experiment")
+    assert "screen" not in reviewer_system(False).lower()
 
 
 def test_a_probe_name_called_as_a_tool_points_to_run_probe(tmp_path):
@@ -543,3 +537,19 @@ def test_an_unknown_tool_error_lists_the_valid_tools(tmp_path):
     out, _ = off.toolbox.dispatch("do_magic", {})
     assert "screen" not in out["error"].lower()
     assert "submit_report" in out["error"]
+
+
+def test_the_screening_prompt_and_tool_definitions_are_the_measured_v0(tmp_path):
+    fixtures = ROOT / "scripts" / "lumen" / "fixtures"
+    assert engineer_system(True).encode() == (fixtures / "engineer_prompt_v0.txt").read_bytes()
+    ep, _, _ = make([], [], tmp_path=tmp_path)
+    assert ep.toolbox.definitions() == json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
+
+
+def test_the_reviewer_prompt_only_mentions_screens_when_screening_is_on(tmp_path):
+    assert "A screen tests several candidate changes" in reviewer_system(True)
+    assert reviewer_system(True) == REVIEWER_SYSTEM
+    on, _, _ = make([], [], tmp_path=tmp_path)
+    off, _, _ = make([], [], tmp_path=tmp_path, screening=False)
+    assert on.reviewer.system == REVIEWER_SYSTEM
+    assert "screen" not in off.reviewer.system.lower()
