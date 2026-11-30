@@ -93,7 +93,7 @@ def test_a_screen_then_a_confirmation_commits_the_top_candidate(tmp_path):
     assert result["status"] == "reported"
     screen = ep.state.screens["S1"]
     assert screen.status == "measured"
-    assert screen.result.candidates[0].label == "likely_helpful"
+    assert screen.result.candidates[0].label == "worth_confirming"
     assert screen.result.ranking[0] == 0
     assert result["experiments"][0]["status"] == "committed"
     assert [c["knob"] for c in result["committed_changes"]] == ["vcpu_pin"]
@@ -120,9 +120,9 @@ def test_the_tool_returns_the_ranking_the_note_and_the_budget(tmp_path):
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
     assert not is_error and out["status"] == "measured"
     assert [c["knob"] for c in out["candidates"]] == [c["knob"] for c in CANDS]
-    assert out["ranking"][0] == {"knob": "vcpu_pin", "target": "t2", "label": "likely_helpful"}
+    assert out["ranking"][0] == {"knob": "vcpu_pin", "target": "t2", "label": "worth_confirming"}
     assert out["windows_used"] > 0 and out["guard_trips"] == 0 and out["runs"] == 16
-    assert out["note"].endswith("cannot be committed.")
+    assert out["note"].endswith("only a confirmed propose_experiment counts.")
     assert out["experiments_left"] == 6 - SCREEN_EXPERIMENT_COST
 
 
