@@ -111,8 +111,9 @@ Why it matters: a cap that barely binds produces rare spikes instead of a steady
 Options: (a) keep 0.6 CPU; (b) 0.35 CPU; (c) 0.5 CPU.
 Facts: session 4 measured t1 at about 0.44 CPU at 2,500 requests/s (`cpu_pct` 19 to 23% of 2 vCPUs). That usage comes from the VM's cgroup scope, the same cgroup cpu.max caps, so it includes the vCPU, emulator and vhost threads. At 0.6 (about 73% load) 11 of 12 windows matched healthy N1 and one read 42,137 us. 0.35 is about 126% load. 0.5 is about 88% load.
 Recommendation: (c). Check the first run for a rising p99 across windows and for loadgen `dropped` counts; if either appears, raise the cap.
-Decision: (c) 0.5 CPU (`50000 100000`). D1 is re-qualified under the new rule.
-Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29
+Session 4b (2026-11-29): at 0.5, t1 measured 24.1 to 25.0% of its 2 vCPUs in every window, which is the cap itself, so its demand was about 0.48 CPU, not 0.44. It sat near 640 us for about 25 windows, then queued to 50 to 72 ms for 5 windows and 4 to 8 ms after; loadgen `dropped` stayed 0. 0.5 is about 100% load in practice.
+Decision: amended to 0.55 CPU (`55000 100000`), about 87% of the measured 0.48. Check the first run again for a rising p99 and `dropped`. D1 is re-qualified under the new rule.
+Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29; amended after Session 4b, 2026-11-30
 
 ## 13. Code comments
 

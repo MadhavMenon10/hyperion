@@ -4,8 +4,8 @@ source "$(dirname "$0")/common.sh"
 require_root
 source "$CONF_DIR/workload.env"
 "$(dirname "$0")/prewarm.sh"
-systemctl stop hyperion-loadgen hyperion-collector hyperion-fragment >/dev/null 2>&1 || true
-systemctl reset-failed hyperion-loadgen hyperion-collector hyperion-fragment >/dev/null 2>&1 || true
+systemctl stop hyperion-loadgen hyperion-collector hyperion-fragment hyperion-statelog >/dev/null 2>&1 || true
+systemctl reset-failed hyperion-loadgen hyperion-collector hyperion-fragment hyperion-statelog >/dev/null 2>&1 || true
 for vm in "${VMS[@]}"; do
     virsh snapshot-revert "$vm" clean --running >/dev/null
 done
@@ -24,6 +24,7 @@ for vm in "${VMS[@]}"; do
 done
 for vm in "${VMS[@]}"; do
     wait_for_guest "$vm"
+    quiet_guest_timers "$vm"
     sync_guest_clock "$vm"
     ensure_dhcp_reservation "$vm"
     renew_dhcp "$vm"
@@ -32,6 +33,7 @@ done
 rm -f "$LOADGEN_OUT"
 : > "$STATE_DIR/metrics.jsonl"
 start_loadgen "$LOADGEN_RATE"
+systemd-run --unit=hyperion-statelog --quiet --property=CPUAffinity=0 "$REPO_DIR/scripts/testbed/state_log.sh"
 systemd-run --unit=hyperion-collector --quiet --property=CPUAffinity=0 \
     "$REPO_DIR/.venv/bin/hyperion" collect --testbed "$CONF_DIR/testbed.yaml" --loadgen-file "$LOADGEN_OUT"
 log "reset done"
