@@ -180,3 +180,48 @@ def metric_value(window: WindowMetrics, tenant: str, metric: str) -> float | Non
     if data is None:
         return None
     return getattr(data, metric, None)
+
+
+ScreenLabel = Literal["likely_helpful", "likely_harmful", "unclear", "not_estimable"]
+
+
+class ScreenDesign(Strict):
+    seed: int
+    rows: list[list[int]]
+
+
+class ScreenRun(Strict):
+    row: list[int]
+    windows: list[WindowMetrics]
+    censored: bool = False
+
+
+class ScreenSideEffect(Strict):
+    tenant: str
+    metric: str
+    effect_pct: float
+    z: float
+    flagged: bool
+
+
+class CandidateResult(Strict):
+    index: int
+    label: ScreenLabel
+    reason: str = ""
+    effect_pct: float | None = None
+    se_pct: float | None = None
+    ci_low_pct: float | None = None
+    ci_high_pct: float | None = None
+    z: float | None = None
+    censored_runs: int = 0
+    side_effects: list[ScreenSideEffect] = Field(default_factory=list)
+    harms_other_tenants: bool = False
+
+
+class ScreenResult(Strict):
+    candidates: list[CandidateResult]
+    ranking: list[int]
+    runs: int
+    censored_runs: int
+    windows_analysed: int
+    note: str

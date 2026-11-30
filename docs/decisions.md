@@ -148,3 +148,19 @@ Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
 Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
 Decided by / date: Najam, 2026-11-29
 
+
+## 16. Experiment screening
+
+Question: does the agent test candidate changes together, and how far does the harness go?
+Why it matters: the bottleneck is measurement time on the live host. One host runs one configuration at a time, so the gain has to come from learning about several candidates from each measured window. The professor suggested testing many variations together on Nov 29.
+Options: (a) keep one change per experiment; (b) let the agent screen 3 to 6 candidates in one measured design and confirm the best with a normal experiment.
+Facts: a simulation on the Session 4b noise (`scripts/screening/`, results in `docs/screening.md`) shows screen and confirm finding a fix that one at a time and pooling miss, including a helpful change cancelled by a harmful one and a fix that needs two knobs. The guard rule changes how well any strategy does, and #22 proposes it.
+Recommendation: (b), with the harness never committing from a screen.
+Decision: (b).
+1. The agent runs the confirmations as normal experiments. The harness never confirms or commits anything from a screen.
+2. A screen has 3 to 6 candidates. Screen runs are exempt from the 3-change cap (up to 6 changes per run). Every candidate and every run's combination must pass the gate, the guard watches every window, and everything is rolled back.
+3. A screen costs 2 of the episode's experiments.
+4. A `--no-screening` flag removes the tool and its prompt step. It is the fallback for the final runs and an ablation for the report.
+5. The guard change is #22's, not part of screening.
+6. Delivery is two PRs: the engine (S1) and the agent wiring (S2). If screening is not merged and working end to end by Dec 2 evening, the final runs use the agent with screening switched off.
+Decided by / date: Najam, 2026-11-30
