@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import fmean
-from typing import Any
+from typing import Any, Literal
 
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
@@ -12,7 +12,7 @@ from hyperion.guard import baseline_means, harm_pct, watches_for
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
 from hyperion.state import EpisodeState, Experiment
-from hyperion.stats import judge
+from hyperion.verdictstats import Calibration, Segment, add_window, describe, judge
 
 SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
 
@@ -27,6 +27,7 @@ class EpisodeConfig:
     max_nudges: int = 2
     restore_on_exit: bool = True
     limits: Limits = field(default_factory=Limits)
+    calibration: Calibration | None = None
 
 
 class CommitRefused(Exception):
@@ -88,6 +89,9 @@ class Harness:
             self.watches,
             self.config.block_windows,
             self.config.settle_windows,
+            baseline=self.baseline,
+            calibration=self.config.calibration,
+            scenario_id=self.task.scenario_id,
         )
         self.audit.write("baseline", means=self.baseline_summary(), watches=[vars(w) for w in self.watches])
 
@@ -138,7 +142,8 @@ class Harness:
         goal = self.task.goal
         end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
         self.history.extend(end)
-        end_verdict, end_watched = self._compare(self.baseline, end, "before_after")
+        end_verdict = describe(self.baseline, end, goal, "before_after", drop_first_of_treatment=1)
+        end_watched = self._watched(self.baseline, end)
         committed = [c for c in self.state.changes.values() if c.committed and not c.reverted]
         if not committed:
             verdict = Verdict(
@@ -148,8 +153,12 @@ class Harness:
             means = baseline_means(end, self.watches)
             watched = {f"{w.tenant}.{w.metric}": {"before": round(m, 2), "after": round(m, 2)} for w, m in means.items()}
         else:
-            control, treatment = self._alternate(committed)
-            verdict, watched = self._compare(control, treatment, "interleaved")
+            segments, control, treatment = self._alternate(committed)
+            watched = self._watched(control, treatment)
+            try:
+                verdict = judge(segments, goal, self.task.noise_floor_pct, self.baseline, design="before_after" if len(segments) == 2 else "interleaved")
+            except ValueError:
+                verdict = None
             if verdict is not None:
                 losers = [k for k, row in watched.items() if k != f"{goal.tenant}.{goal.metric}" and row["loss_pct"] > self.task.fairness_max_loss_pct]
                 verdict.fairness_ok = not losers
@@ -161,13 +170,14 @@ class Harness:
             "end_watched": end_watched,
         }
 
-    def _alternate(self, committed) -> tuple[list[WindowMetrics], list[WindowMetrics]]:
+    def _alternate(self, committed) -> tuple[list[Segment], list[WindowMetrics], list[WindowMetrics]]:
         old = {(c.knob, c.target): c.old for c in committed}
         new = {(c.knob, c.target): c.new for c in committed}
         restarts = {c.target: self.catalog.get(c.knob).restart for c in committed if self.catalog.get(c.knob).restart != "none"}
-        arms = ("new", "old") if restarts else ("new", "old", "old", "new")
+        arms: tuple[Literal["old", "new"], ...] = ("new", "old") if restarts else ("new", "old", "old", "new")
         per_block = max(2, self.config.stable_windows // len(arms))
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
+        segments: list[Segment] = []
         applied = "new"
         try:
             for arm in arms:
@@ -178,11 +188,12 @@ class Harness:
                     w = self.backend.measure_window()
                     self.history.append(w)
                     samples[arm].append(w)
+                    add_window(segments, arm, w)
         finally:
             if applied != "new":
                 self._write_all(new, restarts)
         self.audit.write("score_alternated", arms=list(arms), windows_per_block=per_block, changes=[f"{k}@{t}" for k, t in sorted(new)])
-        return samples["old"], samples["new"]
+        return segments, samples["old"], samples["new"]
 
     def _write_all(self, values, restarts: dict[str, str]) -> None:
         for (knob, target), value in sorted(values.items()):
@@ -190,10 +201,7 @@ class Harness:
         for target, kind in sorted(restarts.items()):
             self.backend.restart(target, kind)
 
-    def _compare(self, control: list[WindowMetrics], treatment: list[WindowMetrics], design: str):
-        goal = self.task.goal
-        before = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in control) if v is not None]
-        after = [v for v in (metric_value(w, goal.tenant, goal.metric) for w in treatment) if v is not None]
+    def _watched(self, control: list[WindowMetrics], treatment: list[WindowMetrics]) -> dict[str, dict[str, float]]:
         means_before = baseline_means(control, self.watches)
         means_after = baseline_means(treatment, self.watches)
         watched = {}
@@ -204,11 +212,7 @@ class Harness:
                     "after": round(means_after[w], 2),
                     "loss_pct": round(max(0.0, harm_pct(means_after[w], means_before[w], w.direction)), 2),
                 }
-        verdict = None
-        if len(before) > 1 and len(after) > 1:
-            verdict = judge(before, after, goal.direction, self.task.noise_floor_pct)
-            verdict.design = design
-        return verdict, watched
+        return watched
 
     def restore(self) -> list[str]:
         restored = []

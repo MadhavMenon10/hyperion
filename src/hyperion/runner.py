@@ -1,4 +1,5 @@
 from statistics import fmean
+from typing import Literal
 
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
@@ -6,9 +7,16 @@ from hyperion.catalog import Catalog
 from hyperion.guard import Watch, baseline_means, check_window, harm_pct
 from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
 from hyperion.state import EpisodeState, Experiment
-from hyperion.stats import judge
+from hyperion.verdictstats import (
+    BASELINE_WINDOWS,
+    Calibration,
+    Segment,
+    add_window,
+    guard_verdict,
+    judge,
+)
 
-INTERLEAVED = ("old", "new", "new", "old")
+INTERLEAVED: tuple[Literal["old", "new"], ...] = ("old", "new", "new", "old")
 
 
 class RunnerError(Exception):
@@ -26,6 +34,9 @@ class ExperimentRunner:
         watches: list[Watch],
         block_windows: int = 3,
         settle_windows: int = 12,
+        baseline: list[WindowMetrics] | None = None,
+        calibration: Calibration | None = None,
+        scenario_id: str | None = None,
     ):
         self.backend = backend
         self.catalog = catalog
@@ -35,6 +46,9 @@ class ExperimentRunner:
         self.watches = watches
         self.block_windows = block_windows
         self.settle_windows = settle_windows
+        self.baseline = baseline
+        self.calibration = calibration
+        self.scenario_id = scenario_id
 
     def current_value(self, knob: str, target: str) -> KnobValue:
         key = (knob, target)
@@ -86,10 +100,11 @@ class ExperimentRunner:
         for (knob, target), value in new.items():
             exp.change_ids.append(self.state.record_change(knob, target, old[(knob, target)], value))
             self.state.current[(knob, target)] = old[(knob, target)]
-        arms = ("old", "new") if restart else INTERLEAVED
+        arms: tuple[Literal["old", "new"], ...] = ("old", "new") if restart else INTERLEAVED
         windows = self.block_windows * (2 if restart else 1)
         goal = self.state.task.goal
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
+        segments: list[Segment] = []
         means = None
         applied = "old"
         for arm in arms:
@@ -101,6 +116,7 @@ class ExperimentRunner:
             for _ in range(windows):
                 w = self._measure()
                 samples[arm].append(w)
+                add_window(segments, arm, w)
                 if arm == "old" or means is None:
                     continue
                 harmed = check_window(w, means, self.state.task.guard_max_harm_pct)
@@ -119,7 +135,7 @@ class ExperimentRunner:
             self._apply(old)
             if restart:
                 self.restart_targets(exp)
-        verdict = self._verdict(samples, goal, restart)
+        verdict = self._verdict(segments, samples, goal, restart)
         self._settle(exp, verdict, samples["old"][:windows], tail)
         return verdict
 
@@ -167,20 +183,20 @@ class ExperimentRunner:
                 losers.append(f"{w.tenant}.{w.metric}")
         return not losers, losers
 
-    def _verdict(self, samples, goal, restart: bool) -> Verdict:
-        control = self._series(samples["old"], goal.tenant, goal.metric)
-        treatment = self._series(samples["new"], goal.tenant, goal.metric)
+    def _verdict(self, segments: list[Segment], samples, goal, restart: bool) -> Verdict:
         fair, losers = self._fairness(samples)
-        verdict = judge(control, treatment, goal.direction, self.state.task.noise_floor_pct, fair, losers)
-        verdict.design = "before_after" if restart else "interleaved"
-        return verdict
+        baseline = self.baseline if self.baseline is not None else self.history[:BASELINE_WINDOWS]
+        return judge(
+            segments,
+            goal,
+            self.state.task.noise_floor_pct,
+            baseline,
+            fair,
+            losers,
+            design="before_after" if restart else "interleaved",
+            calibration=self.calibration,
+            scenario_id=self.scenario_id,
+        )
 
     def _guard_verdict(self, samples, goal, harmed: list[str]) -> Verdict:
-        control = self._series(samples["old"], goal.tenant, goal.metric)
-        treatment = self._series(samples["new"], goal.tenant, goal.metric) or control
-        if len(treatment) < 2:
-            treatment = treatment * 2
-        verdict = judge(control, treatment, goal.direction, self.state.task.noise_floor_pct, False, harmed)
-        verdict.outcome = "worse"
-        verdict.design = "guard_stopped"
-        return verdict
+        return guard_verdict(samples["old"], samples["new"], goal, harmed)

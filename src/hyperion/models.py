@@ -164,6 +164,8 @@ class Verdict(Strict):
     design: Literal["interleaved", "before_after", "guard_stopped", "no_changes"] = "interleaved"
     residue_pct: float | None = None
     settled: bool | None = None
+    statistic: Literal["request_percentile", "window_mean"] = "window_mean"
+    calibration: Literal["testbed", "default"] = "default"
 
 
 class Report(Strict):

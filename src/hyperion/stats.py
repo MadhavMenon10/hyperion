@@ -2,6 +2,7 @@ import random
 from statistics import fmean
 from typing import Literal
 
+from hyperion import verdictstats
 from hyperion.models import Verdict
 
 Direction = Literal["minimize", "maximize"]
@@ -34,6 +35,10 @@ def bootstrap_ci(
     lo = effects[int(alpha / 2 * rounds)]
     hi = effects[min(rounds - 1, int((1 - alpha / 2) * rounds))]
     return lo, hi
+
+
+def judge_segments(*args, **kwargs) -> Verdict:
+    return verdictstats.judge(*args, **kwargs)
 
 
 def judge(
