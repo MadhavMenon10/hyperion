@@ -13,6 +13,7 @@ from hyperion.models import HostMetrics, LatencyHist, TenantMetrics, WindowMetri
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import verdict_validate as vv
+from test_qualify import make_factory, run_qualify
 from test_verdict_stats import FakeInner, hist_windows
 
 
@@ -92,15 +93,86 @@ def test_a_recording_without_enough_windows_is_reported_not_crashed_on(tmp_path,
     assert "spike diagnostics" in capsys.readouterr().out
 
 
-def test_qualify_json_with_per_run_windows_is_accepted(tmp_path):
+def real_qualify(tmp_path, name="qualify-d2-a1.json", **kw):
+    factory = make_factory(1000, 2000, 1100, sigma=0.08, seed=5, hist_for=lambda index: True)
+    out, _ = run_qualify(factory, runs=6, **kw)
+    path = tmp_path / name
+    path.write_text(json.dumps(out), encoding="utf-8")
+    return path, out
+
+
+def test_a_real_qualify_output_is_read_through_its_design_fields_and_analysis_1_is_marked_unavailable(tmp_path, capsys):
     rng = np.random.default_rng(23)
     make_recording(tmp_path, rng)
-    runs = [{"condition": "faulted", "windows": [json.loads(w.model_dump_json(exclude_none=True)) for w in hist_windows(rng, "healthy", 20 + 36, start=1)]} for _ in range(2)]
-    runs += [{"condition": "fixed", "windows": [json.loads(w.model_dump_json(exclude_none=True)) for w in quiet_windows(rng, 20 + 36, 300.0, start=1)]} for _ in range(2)]
-    q = tmp_path / "qualify-d2-a1.json"
-    q.write_text(json.dumps({"runs": runs}))
+    q, out = real_qualify(tmp_path)
+    assert out["design"]["skip_windows"] == 20 and out["design"]["measured_window_numbers"] == [22, 45]
     report = run(tmp_path, ["--qualify-json", str(q)])
+    info = report["inputs"]["qualify"]
+    assert (info["skip_windows"], info["dropped_windows"], info["measured_window_numbers"]) == (20, 1, [22, 45])
+    assert info["runs"] == {"faulted": 6, "fixed": 6, "clean": 6}
+    assert report["spike_qualify"] == "not available from qualify input (windows 1-21 not saved)"
+    assert report["notes"] == []
     assert report["power"]["rate"] >= 0.9
+    text = capsys.readouterr().out
+    assert "qualify-d2-a1.json: not available from qualify input (windows 1-21 not saved)" in text
+    assert "calibration-d2.jsonl: windows 6 to 20 not present" in text
+
+
+def test_the_saved_qualify_windows_are_not_filtered_again_and_a_disagreeing_skip_is_reported(tmp_path, capsys):
+    rng = np.random.default_rng(24)
+    make_recording(tmp_path, rng)
+    q, _ = real_qualify(tmp_path)
+    agreed = run(tmp_path, ["--qualify-json", str(q)])
+    disagreed = run(tmp_path, ["--qualify-json", str(q), "--skip-windows", "30"])
+    assert disagreed["power"] == agreed["power"]
+    assert disagreed["inputs"]["qualify"]["runs"] == agreed["inputs"]["qualify"]["runs"]
+    assert any("--skip-windows is 30 but the qualify file was made with design.skip_windows 20" in n for n in disagreed["notes"])
+    assert any("not filtered again" in n for n in disagreed["notes"])
+    assert "note: --skip-windows is 30" in capsys.readouterr().out
+
+
+def test_a_qualify_file_made_with_another_skip_is_reported_against_the_default(tmp_path):
+    rng = np.random.default_rng(25)
+    make_recording(tmp_path, rng)
+    q, out = real_qualify(tmp_path, skip_windows=0)
+    assert out["design"]["measured_window_numbers"] == [2, 25]
+    report = run(tmp_path, ["--qualify-json", str(q)])
+    assert report["spike_qualify"] == "not available from qualify input (windows 1-1 not saved)"
+    assert any("the default skip is 20 but the qualify file was made with design.skip_windows 0" in n for n in report["notes"])
+    assert report["power"]["rate"] >= 0.9
+
+
+def test_a_qualify_file_without_design_fields_or_windows_does_not_crash(tmp_path):
+    rng = np.random.default_rng(26)
+    make_recording(tmp_path, rng)
+    q = tmp_path / "old-qualify.json"
+    q.write_text(json.dumps({"runs": [{"condition": "faulted", "value": 1.0}]}), encoding="utf-8")
+    report = run(tmp_path, ["--qualify-json", str(q)])
+    assert "the windows before its measured range are not saved" in report["spike_qualify"]
+    assert any("no design.skip_windows" in n for n in report["notes"])
+    assert "power" not in report
+
+
+def test_a_run_with_a_gap_in_its_window_numbers_is_cut_to_its_longest_stretch(tmp_path, capsys):
+    rng = np.random.default_rng(27)
+    make_recording(tmp_path, rng)
+    q, out = real_qualify(tmp_path)
+    faulted = next(r for r in out["runs"] if r["condition"] == "faulted")
+    faulted["windows"] = [w for w in faulted["windows"] if w["window"] != 30]
+    q.write_text(json.dumps(out), encoding="utf-8")
+    report = run(tmp_path, ["--qualify-json", str(q)])
+    assert "1 runs have a gap in their window numbers and were cut to their longest consecutive stretch" in report["notes"]
+    assert "power" in report
+
+
+def test_two_resets_joined_in_one_raw_run_file_are_not_used_across_the_join(tmp_path):
+    rng = np.random.default_rng(28)
+    make_recording(tmp_path, rng)
+    joined = hist_windows(rng, "healthy", 20 + 14, start=1) + hist_windows(rng, "healthy", 20 + 14, start=1)
+    write_plain(tmp_path / "joined.jsonl", joined)
+    write_plain(tmp_path / "fixed0.jsonl", quiet_windows(rng, 20 + 20, 300.0, start=1))
+    report = run(tmp_path, ["--faulted", str(tmp_path / "joined.jsonl"), "--fixed", str(tmp_path / "fixed0.jsonl")])
+    assert any("cut to their longest consecutive stretch" in n for n in report["notes"])
 
 
 def test_the_post_reset_spike_line_reads_windows_6_to_20(tmp_path):

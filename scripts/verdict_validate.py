@@ -5,10 +5,16 @@ Run from the repo root:
   uv run python scripts/verdict_validate.py --recording calib-d2.jsonl --faulted run1.jsonl run2.jsonl --fixed fix1.jsonl fix2.jsonl
 
 Inputs. --recording is a `hyperion record-calibration` file (RecordingBackend .jsonl with its summary .json beside it) or a
-plain metrics.jsonl. --faulted and --fixed are one file per run, in either format; or pass --qualify-json, a qualify output
-whose "runs" each carry "condition" (faulted, fixed or clean) and "windows" (WindowMetrics dicts). The qualify follow-up
-that saves per-run windows is not built yet, so that format is what the script expects it to write. The first
---skip-windows windows (default 20) after each reset are dropped, by window number.
+plain metrics.jsonl. --faulted and --fixed are one file per run, in either format. The first --skip-windows windows (default
+20) after each reset are dropped from the recording and from these raw runs, by window number.
+
+--qualify-json is a `hyperion qualify` output (PR 14), whose "runs" each carry "condition" (faulted, fixed or clean) and
+"windows" (WindowMetrics dicts). Those windows are already past the reset spike: qualify drops windows numbered
+design.skip_windows or below and then design.dropped_windows more, and saves only the measured ones, design.measured_window_numbers.
+The script reads those three fields, reports them, and does not filter the saved windows again. If --skip-windows disagrees
+with design.skip_windows it says so and uses the file's value. Analysis 1 cannot be computed from a qualify file, because
+windows 1 to skip + dropped are not saved. A run's first 12 saved windows serve as its baseline, as a raw run's do.
+A run whose window numbers have a gap is cut to its longest consecutive stretch, and the script says so.
 
 What it reports, for the recording's state:
   1. The post-reset spike: the largest p99 in windows 17 to 20 against the median of windows 6 to 16, per input.
@@ -57,13 +63,35 @@ def load_run(path, skip):
     return [w for w in all_windows(path) if w.window > skip]
 
 
-def load_qualify(path, skip):
-    runs = json.loads(Path(path).read_text(encoding="utf-8")).get("runs", [])
+def load_qualify(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
     out = {"faulted": [], "fixed": [], "clean": []}
-    for r in runs:
+    for r in data.get("runs", []):
         windows = [WindowMetrics.model_validate(w) for w in r.get("windows", [])]
-        out.setdefault(r["condition"], []).append([w for w in windows if w.window > skip])
-    return out
+        if windows:
+            out.setdefault(r["condition"], []).append(windows)
+    return out, data.get("design") or {}
+
+
+def longest_stretch(run):
+    stretches = vs.contiguous_runs(run)
+    return max(stretches, key=len), len(stretches) > 1
+
+
+def qualify_notes(design, runs, explicit_skip, effective_skip):
+    notes = []
+    skip, dropped, span = design.get("skip_windows"), design.get("dropped_windows"), design.get("measured_window_numbers")
+    if skip is None or dropped is None or span is None:
+        notes.append("the qualify file has no design.skip_windows, dropped_windows and measured_window_numbers; its windows are used as saved")
+        return notes
+    if skip != effective_skip:
+        which = "--skip-windows" if explicit_skip else "the default skip"
+        notes.append(f"{which} is {effective_skip} but the qualify file was made with design.skip_windows {skip}; the file's value is used and its saved windows are not filtered again")
+    lo, hi = span
+    outside = sum(1 for r in runs if any(not lo <= w.window <= hi for w in r))
+    if outside:
+        notes.append(f"{outside} qualify runs hold windows outside design.measured_window_numbers [{lo}, {hi}]")
+    return notes
 
 
 def by_number(windows):
@@ -175,12 +203,32 @@ def validate(args):
     raw = all_windows(args.recording)
     summary = load_summary(args.recording)
     report["inputs"]["recording"] = {"path": str(args.recording), "windows": len(raw), "has_summary": summary is not None}
+    explicit_skip = args.skip_windows is not None
+    skip = args.skip_windows if explicit_skip else vs.SKIP_WINDOWS
+    qualify_runs, design = {}, {}
+    if args.qualify_json:
+        qualify_runs, design = load_qualify(args.qualify_json)
     print("spike diagnostics (before the skip):")
     print("  " + spike_line(Path(args.recording).name, raw, goal))
     for path in (args.faulted or []) + (args.fixed or []):
         print("  " + spike_line(Path(path).name, all_windows(path), goal))
+    if args.qualify_json:
+        saved_from = (design.get("skip_windows") or 0) + (design.get("dropped_windows") or 0)
+        unavailable = f"not available from qualify input (windows 1-{saved_from} not saved)" if design else "not available from qualify input (the windows before its measured range are not saved)"
+        report["spike_qualify"] = unavailable
+        print(f"  {Path(args.qualify_json).name}: {unavailable}")
+        report["inputs"]["qualify"] = {
+            "path": str(args.qualify_json),
+            "skip_windows": design.get("skip_windows"),
+            "dropped_windows": design.get("dropped_windows"),
+            "measured_window_numbers": design.get("measured_window_numbers"),
+            "runs": {k: len(v) for k, v in qualify_runs.items()},
+        }
+        for note in qualify_notes(design, [r for v in qualify_runs.values() for r in v], explicit_skip, skip):
+            print(f"  note: {note}")
+            report["notes"].append(note)
 
-    idle = vs.load_recording(Path(args.recording), args.skip_windows)
+    idle = vs.load_recording(Path(args.recording), skip)
     statistic = vs.stretch_statistic(idle, goal) if idle else "window_mean"
     report["statistic"] = statistic
     ratios = vs.piece_ratios(idle, goal, layout, statistic)
@@ -216,12 +264,18 @@ def validate(args):
             if vals:
                 print(f"  improved by the idle maximum with the {key}: {sum(v > thr for v in vals)} of {len(vals)}")
 
-    faulted, fixed = [], []
-    if args.qualify_json:
-        q = load_qualify(args.qualify_json, args.skip_windows)
-        faulted, fixed = q.get("faulted", []), q.get("fixed", [])
-    faulted += [load_run(p, args.skip_windows) for p in args.faulted or []]
-    fixed += [load_run(p, args.skip_windows) for p in args.fixed or []]
+    faulted = list(qualify_runs.get("faulted", [])) + [load_run(p, skip) for p in args.faulted or []]
+    fixed = list(qualify_runs.get("fixed", [])) + [load_run(p, skip) for p in args.fixed or []]
+    cut = 0
+    for runs in (faulted, fixed):
+        for i, r in enumerate(runs):
+            if r:
+                runs[i], was_cut = longest_stretch(r)
+                cut += was_cut
+    if cut:
+        msg = f"{cut} runs have a gap in their window numbers and were cut to their longest consecutive stretch"
+        print(f"\nnote: {msg}")
+        report["notes"].append(msg)
     need = 4 * args.block_windows
     faulted = [r for r in faulted if len(r) >= need]
     fixed = [r for r in fixed if len(r) >= 2 * args.block_windows]
@@ -252,7 +306,7 @@ def main(argv=None):
     ap.add_argument("--metric", default="p99_us")
     ap.add_argument("--direction", choices=["minimize", "maximize"], default="minimize")
     ap.add_argument("--block-windows", type=int, default=3)
-    ap.add_argument("--skip-windows", type=int, default=vs.SKIP_WINDOWS)
+    ap.add_argument("--skip-windows", type=int, default=None, help=f"default {vs.SKIP_WINDOWS}; applies to the recording and raw runs, not to saved qualify windows")
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--pseudo", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=20261129)
