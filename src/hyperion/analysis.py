@@ -10,6 +10,8 @@ from hyperion.scenario import Scenario
 DIAGNOSIS_TARGET = 0.70
 DO_NOTHING_TARGET = 0.80
 AGENT = "hyperion"
+RATE_RULES = ("point", "lower_bound")
+COMPARISON_RULES = ("interval", "point")
 LATENCY = ("p50_us", "p99_us", "p999_us")
 THROUGHPUT = ("rps", "throughput")
 
@@ -64,12 +66,57 @@ def paired_ci(a: dict[str, float], b: dict[str, float], rounds: int = 2000, seed
     return {"scenarios": len(common), "diff_pct": to_pct(fmean(diffs)), "ci_low_pct": to_pct(boots[int(0.025 * rounds)]), "ci_high_pct": to_pct(boots[int(0.975 * rounds)])}
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def newcombe_diff(k1: int, n1: int, k2: int, n2: int, z: float = 1.96) -> dict[str, float]:
+    p1, p2 = k1 / n1, k2 / n2
+    l1, u1 = wilson(k1, n1, z)
+    l2, u2 = wilson(k2, n2, z)
+    d = p1 - p2
+    return {
+        "diff": round(d, 3),
+        "low": round(d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), 3),
+        "high": round(d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2), 3),
+    }
+
+
+def _counts(rows: list[dict[str, Any]], key: str) -> tuple[int, int]:
+    vals = [r[key] for r in rows if r.get(key) is not None]
+    return sum(1 for v in vals if v), len(vals)
+
+
+def _rate_report(k: int, n: int, target: float) -> dict[str, Any]:
+    lo, hi = wilson(k, n)
+    out: dict[str, Any] = {"successes": k, "n": n, "wilson_low": round(lo, 3), "wilson_high": round(hi, 3)}
+    best = wilson(n, n)[0]
+    if best < target:
+        out["limitation"] = f"with {n} episodes even a perfect score has a Wilson lower bound of {best:.3f}, below the target {target}"
+    return out
+
+
+def _excludes_zero_in_favor(ci: dict[str, Any] | None) -> bool:
+    return ci is not None and ci["ci_low_pct"] > 0
+
+
 def _rate(rows: list[dict[str, Any]], key: str) -> float | None:
     vals = [r[key] for r in rows if r.get(key) is not None]
     return round(fmean(1.0 if v else 0.0 for v in vals), 3) if vals else None
 
 
-def analyze(grades: list[dict[str, Any]], scenarios: dict[str, Scenario]) -> dict[str, Any]:
+def analyze(
+    grades: list[dict[str, Any]],
+    scenarios: dict[str, Scenario],
+    rate_rule: str = "point",
+    comparison_rule: str = "interval",
+) -> dict[str, Any]:
+    if rate_rule not in RATE_RULES or comparison_rule not in COMPARISON_RULES:
+        raise ValueError(f"rate_rule must be one of {RATE_RULES} and comparison_rule one of {COMPARISON_RULES}")
     heldout = {sid for sid, sc in scenarios.items() if sc.split == "heldout"}
     scope = "heldout" if heldout else "all (no held-out split set; these are development results)"
     rows = [g for g in grades if g["scenario_id"] in scenarios and (not heldout or g["scenario_id"] in heldout)]
@@ -96,15 +143,28 @@ def analyze(grades: list[dict[str, Any]], scenarios: dict[str, Scenario]) -> dic
     def need(*names: str) -> list[str]:
         return [n for n in names if n not in per_tuner]
 
-    criteria = {}
+    criteria: dict[str, dict[str, Any]] = {}
     miss = need(AGENT, "one_shot_llm")
     acc_a = per_tuner.get(AGENT, {}).get("diagnosis_accuracy")
     acc_o = per_tuner.get("one_shot_llm", {}).get("diagnosis_accuracy")
     if miss or acc_a is None or acc_o is None:
         criteria["1_finds_the_cause"] = {"status": "not_evaluable", "missing": miss or ["diagnose-scenario runs"]}
     else:
-        ok = acc_a >= DIAGNOSIS_TARGET and acc_a > acc_o
-        criteria["1_finds_the_cause"] = {"status": "pass" if ok else "fail", "hyperion": acc_a, "one_shot_llm": acc_o, "target": DIAGNOSIS_TARGET}
+        ka, na = _counts([r for r in rows if r["tuner"] == AGENT and kind[r["scenario_id"]] == "diagnose"], "diagnosis_correct")
+        ko, no = _counts([r for r in rows if r["tuner"] == "one_shot_llm" and kind[r["scenario_id"]] == "diagnose"], "diagnosis_correct")
+        rate = _rate_report(ka, na, DIAGNOSIS_TARGET)
+        diff = newcombe_diff(ka, na, ko, no)
+        meets = acc_a >= DIAGNOSIS_TARGET if rate_rule == "point" else rate["wilson_low"] >= DIAGNOSIS_TARGET
+        better = acc_a > acc_o if comparison_rule == "point" else diff["low"] > 0
+        criteria["1_finds_the_cause"] = {
+            "status": "pass" if meets and better else "fail",
+            "hyperion": acc_a,
+            "one_shot_llm": acc_o,
+            "target": DIAGNOSIS_TARGET,
+            "hyperion_rate": rate,
+            "one_shot_rate": _rate_report(ko, no, DIAGNOSIS_TARGET),
+            "difference_vs_one_shot": diff,
+        }
 
     miss = need(AGENT, "bayes_opt", "random_search")
     if miss:
@@ -116,14 +176,19 @@ def analyze(grades: list[dict[str, Any]], scenarios: dict[str, Scenario]) -> dic
             sids = [s for s in tuning[AGENT] if goal_type(scenarios[s]) == typ and s in tuning.get("bayes_opt", {})]
             wins[typ] = [s for s in sids if tuning[AGENT][s] > tuning["bayes_opt"][s]]
         beats = all(g[AGENT] is not None and g[b] is not None and g[AGENT] > g[b] for b in ("bayes_opt", "random_search"))
-        ok = beats and all(wins[t] for t in wins)
-        criteria["2_fixes_more"] = {
-            "status": "pass" if ok else "fail",
+        ci_bayes = paired_ci(tuning[AGENT], tuning.get("bayes_opt", {}))
+        ci_random = paired_ci(tuning[AGENT], tuning.get("random_search", {}))
+        details = {
             "geomean_goal_effect_pct": g,
             "wins_over_bayes_by_goal_type": wins,
-            "ci_vs_bayes": paired_ci(tuning[AGENT], tuning.get("bayes_opt", {})),
-            "ci_vs_random": paired_ci(tuning[AGENT], tuning.get("random_search", {})),
+            "ci_vs_bayes": ci_bayes,
+            "ci_vs_random": ci_random,
         }
+        if ci_bayes is None or ci_random is None:
+            criteria["2_fixes_more"] = {"status": "not_evaluable", "missing": ["at least 2 scenarios scored by both Hyperion and each baseline, for the paired interval"], **details}
+        else:
+            ok = beats and all(wins[t] for t in wins) and _excludes_zero_in_favor(ci_bayes) and _excludes_zero_in_favor(ci_random)
+            criteria["2_fixes_more"] = {"status": "pass" if ok else "fail", **details}
 
     miss = need(AGENT, "bayes_opt")
     keep = per_tuner.get(AGENT, {}).get("kept_no_change_rate")
@@ -131,20 +196,39 @@ def analyze(grades: list[dict[str, Any]], scenarios: dict[str, Scenario]) -> dic
         criteria["3_knows_when_to_stop"] = {"status": "not_evaluable", "missing": miss or ["do-nothing runs"]}
     else:
         ga, gb = per_tuner[AGENT]["guard_reverts"], per_tuner["bayes_opt"]["guard_reverts"]
-        ok = keep >= DO_NOTHING_TARGET and ga < gb
-        criteria["3_knows_when_to_stop"] = {"status": "pass" if ok else "fail", "kept_no_change_rate": keep, "target": DO_NOTHING_TARGET, "guard_reverts": {AGENT: ga, "bayes_opt": gb}}
+        neg_rows = [r for r in rows if r["tuner"] == AGENT and kind[r["scenario_id"]] == "do_nothing"]
+        rate = _rate_report(sum(1 for r in neg_rows if not r["false_action"]), len(neg_rows), DO_NOTHING_TARGET)
+        meets = keep >= DO_NOTHING_TARGET if rate_rule == "point" else rate["wilson_low"] >= DO_NOTHING_TARGET
+        criteria["3_knows_when_to_stop"] = {
+            "status": "pass" if meets and ga < gb else "fail",
+            "kept_no_change_rate": keep,
+            "target": DO_NOTHING_TARGET,
+            "kept_rate": rate,
+            "guard_reverts": {AGENT: ga, "bayes_opt": gb},
+        }
 
     miss = need(AGENT, "one_shot_llm")
     if miss:
         criteria["4_loop_matters"] = {"status": "not_evaluable", "missing": miss}
     else:
         a, o = per_tuner[AGENT]["geomean_goal_effect_pct"], per_tuner["one_shot_llm"]["geomean_goal_effect_pct"]
-        ok = a is not None and o is not None and a > o
-        criteria["4_loop_matters"] = {"status": "pass" if ok else "fail", "hyperion": a, "one_shot_llm": o, "ci": paired_ci(tuning[AGENT], tuning.get("one_shot_llm", {}))}
+        ci = paired_ci(tuning[AGENT], tuning.get("one_shot_llm", {}))
+        if ci is None:
+            criteria["4_loop_matters"] = {"status": "not_evaluable", "missing": ["at least 2 scenarios scored by both Hyperion and the one-shot LLM, for the paired interval"], "hyperion": a, "one_shot_llm": o}
+        else:
+            ok = a is not None and o is not None and a > o and _excludes_zero_in_favor(ci)
+            criteria["4_loop_matters"] = {"status": "pass" if ok else "fail", "hyperion": a, "one_shot_llm": o, "ci": ci}
 
     verdicts = [c["status"] for c in criteria.values()]
     overall = "pass" if all(v == "pass" for v in verdicts) else ("not_evaluable" if "not_evaluable" in verdicts else "fail")
-    return {"scope": scope, "scenarios": sorted({r["scenario_id"] for r in rows}), "tuners": per_tuner, "criteria": criteria, "overall": overall}
+    return {
+        "scope": scope,
+        "scenarios": sorted({r["scenario_id"] for r in rows}),
+        "rules": {"rate_rule": rate_rule, "comparison_rule": comparison_rule},
+        "tuners": per_tuner,
+        "criteria": criteria,
+        "overall": overall,
+    }
 
 
 def to_markdown(report: dict[str, Any]) -> str:
@@ -155,5 +239,17 @@ def to_markdown(report: dict[str, Any]) -> str:
     lines += ["", "## Tuners", "", "| Tuner | Runs | Geomean goal effect % | Diagnosis accuracy | Kept no change (do-nothing) | Guard reverts | Unfair runs | USD |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for t, r in report["tuners"].items():
         lines.append(f"| {t} | {r['runs']} | {r['geomean_goal_effect_pct']} | {r['diagnosis_accuracy']} | {r['kept_no_change_rate']} | {r['guard_reverts']} | {r['unfair_runs']} | {r['usd']} |")
+    lines += ["", "## Intervals", "", f"Rules: rates pass on the {report['rules']['rate_rule']} ({'point estimate' if report['rules']['rate_rule'] == 'point' else 'Wilson lower bound'}), and criterion 1's comparison with the one-shot LLM on the {report['rules']['comparison_rule']}.", ""]
+    for name, field in (("1_finds_the_cause", "hyperion_rate"), ("3_knows_when_to_stop", "kept_rate")):
+        r = report["criteria"][name].get(field)
+        if r:
+            lines.append(f"- {name}: {r['successes']} of {r['n']}, 95% Wilson interval [{r['wilson_low']}, {r['wilson_high']}]." + (f" Limitation: {r['limitation']}." if r.get("limitation") else ""))
+    d = report["criteria"]["1_finds_the_cause"].get("difference_vs_one_shot")
+    if d:
+        lines.append(f"- 1_finds_the_cause against the one-shot LLM: difference {d['diff']} in diagnosis rate, 95% interval [{d['low']}, {d['high']}].")
+    for name, field in (("2_fixes_more", "ci_vs_bayes"), ("2_fixes_more", "ci_vs_random"), ("4_loop_matters", "ci")):
+        ci = report["criteria"][name].get(field)
+        if ci:
+            lines.append(f"- {name} {field}: paired difference {ci['diff_pct']}%, 95% interval [{ci['ci_low_pct']}, {ci['ci_high_pct']}] over {ci['scenarios']} scenarios (positive favors Hyperion).")
     lines += ["", f"Scenarios: {', '.join(report['scenarios'])}"]
     return "\n".join(lines) + "\n"

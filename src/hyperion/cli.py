@@ -105,6 +105,8 @@ def _parser() -> argparse.ArgumentParser:
     ana.add_argument("--results", type=Path, nargs="+", required=True, help="results.jsonl files written by bench")
     ana.add_argument("--scenarios", type=Path, default=Path("scenarios"))
     ana.add_argument("--out", type=Path, help="write a markdown report here; JSON goes next to it")
+    ana.add_argument("--rate-rule", choices=["point", "lower_bound"], default="point", help="criteria 1 and 3 pass on the point estimate (decision 6, default) or on the Wilson lower bound")
+    ana.add_argument("--one-shot-rule", choices=["interval", "point"], default="interval", help="criterion 1 beats the one-shot LLM only if the difference interval excludes zero (default), or on the point estimate")
 
     snap = sub.add_parser("snapshot-evidence", help="reset, inject a scenario, then record metrics, every probe and every knob for offline replay")
     snap.add_argument("--scenario", type=Path, required=True)
@@ -289,7 +291,7 @@ def cmd_analyze(args) -> int:
     for path in sorted(args.scenarios.glob("*.yaml")):
         sc = load_scenario(path)
         scenarios[sc.task.scenario_id] = sc
-    report = analyze(load_grades(args.results), scenarios)
+    report = analyze(load_grades(args.results), scenarios, args.rate_rule, args.one_shot_rule)
     if args.out:
         args.out.write_text(to_markdown(report), encoding="utf-8")
         args.out.with_suffix(".json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
