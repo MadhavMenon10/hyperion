@@ -11,13 +11,11 @@ from hyperion.catalog import Catalog
 from hyperion.guard import baseline_means, harm_pct, watches_for
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
+from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
 from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
 
 SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
-
-
-DEFAULT_SKIP_WINDOWS = 20
 
 
 @dataclass
@@ -32,9 +30,6 @@ class EpisodeConfig:
     max_nudges: int = 2
     restore_on_exit: bool = True
     limits: Limits = field(default_factory=Limits)
-
-
-STUCK_AFTER_EXTRA_WINDOWS = 50
 
 
 class CommitRefused(Exception):
@@ -85,7 +80,7 @@ class Harness:
         if self.config.skip_windows < 0:
             raise ValueError(f"skip_windows must be 0 or more, got {self.config.skip_windows}")
         for i in range(self.config.baseline_windows):
-            w = self._first_window_after_the_skip() if i == 0 else self.backend.measure_window()
+            w = skip_post_reset(self.backend, self.config.skip_windows) if i == 0 else self.backend.measure_window()
             self.baseline.append(w)
             self.history.append(w)
         self.watches = watches_for(self.task, self.baseline)
@@ -106,13 +101,6 @@ class Harness:
             skip_windows=self.config.skip_windows,
             skip_source=self.config.skip_source,
         )
-
-    def _first_window_after_the_skip(self) -> WindowMetrics:
-        for _ in range(self.config.skip_windows + STUCK_AFTER_EXTRA_WINDOWS):
-            w = self.backend.measure_window()
-            if w.window > self.config.skip_windows:
-                return w
-        raise ValueError(f"the backend's windows never passed window {self.config.skip_windows}")
 
     def commit(self, exp: Experiment) -> None:
         if exp.status != "measured" or exp.verdict is None:

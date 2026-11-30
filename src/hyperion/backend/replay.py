@@ -17,6 +17,9 @@ class RecordingBackend:
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, default=str) + "\n")
 
+    def write_meta(self, **fields: Any) -> None:
+        self._log({"op": "meta", **fields})
+
     def measure_window(self) -> WindowMetrics:
         w = self.inner.measure_window()
         self._log({"op": "window", "data": w.model_dump(exclude_none=True)})

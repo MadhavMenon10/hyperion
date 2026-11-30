@@ -16,12 +16,13 @@ from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.grader import grade
-from hyperion.harness import DEFAULT_SKIP_WINDOWS, EpisodeConfig
+from hyperion.harness import EpisodeConfig
 from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
 from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
+from hyperion.skip import DEFAULT_SKIP_WINDOWS
 from hyperion.snapshot import snapshot_evidence
 from hyperion.testbed import prepare
 from hyperion.tuners import TUNERS
@@ -89,6 +90,7 @@ def _parser() -> argparse.ArgumentParser:
     noi.add_argument("--scenario", type=Path, required=True)
     noi.add_argument("--runs", type=int, default=10)
     noi.add_argument("--windows", type=int, default=24, help="windows averaged per run (24 matches the session 3 references)")
+    noi.add_argument("--skip-windows", type=int, default=None, help=f"windows numbered this or below after each reset are measured and dropped, the post-reset spike (default {DEFAULT_SKIP_WINDOWS})")
     noi.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     noi.add_argument("--testbed", type=Path)
     noi.add_argument("--out", type=Path)
@@ -117,6 +119,7 @@ def _parser() -> argparse.ArgumentParser:
     snap = sub.add_parser("snapshot-evidence", help="reset, inject a scenario, then record metrics, every probe and every knob for offline replay")
     snap.add_argument("--scenario", type=Path, required=True)
     snap.add_argument("--windows", type=int, default=12)
+    snap.add_argument("--skip-windows", type=int, default=None, help=f"windows numbered this or below after the reset are recorded but not counted, the post-reset spike (default {DEFAULT_SKIP_WINDOWS}); written to the recording's meta header")
     snap.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     snap.add_argument("--testbed", type=Path)
     snap.add_argument("--out", type=Path, required=True)
@@ -257,7 +260,11 @@ def cmd_qualify(args) -> int:
 
 
 def cmd_noise(args) -> int:
-    outcome = noise_study(load_scenario(args.scenario), _backend_factory(args), args.runs, args.windows)
+    skip = DEFAULT_SKIP_WINDOWS if args.skip_windows is None else args.skip_windows
+    try:
+        outcome = noise_study(load_scenario(args.scenario), _backend_factory(args), args.runs, args.windows, skip)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     text = json.dumps(outcome, indent=1)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
@@ -331,7 +338,11 @@ def cmd_analyze(args) -> int:
 def cmd_snapshot_evidence(args) -> int:
     scenario = load_scenario(args.scenario)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    summary = snapshot_evidence(_backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.windows)
+    skip, source = (DEFAULT_SKIP_WINDOWS, "default") if args.skip_windows is None else (args.skip_windows, "flag")
+    try:
+        summary = snapshot_evidence(_backend_factory(args)(scenario), load_catalog(), scenario, args.out, args.windows, skip, source)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     print(json.dumps(summary, indent=1))
     return 0
 

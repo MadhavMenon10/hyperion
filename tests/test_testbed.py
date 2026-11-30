@@ -249,8 +249,9 @@ def test_snapshot_evidence_replays(tmp_path):
     out = tmp_path / "snap.jsonl"
     summary = snapshot_evidence(scripted_backend(sc), load_catalog(), sc, out, windows=5)
     assert summary["windows"] == 5 and summary["probes"] == 40 and summary["probe_errors"] == 0
+    assert summary["skip_windows"] == 20 and summary["first_measured_window"] == 21
     replay = ReplayBackend(out)
-    assert len(replay.windows) == 5
+    assert len(replay.windows) == 25
     assert ("process_list", "t1") in replay.probes and ("thread_placement", "host") in replay.probes
     assert replay.values[("vcpu_pin", "t2")] == "2"
     assert "run_probe" not in out.read_text()
