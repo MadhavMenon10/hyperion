@@ -36,7 +36,7 @@ Use `https://lumen.computes.illinois.edu` with no `/v1`. The SDK adds `/v1` itse
 - Reasoning tokens are billed. A model's hidden reasoning shows up as output tokens, so output counts run well above the visible text.
 - No Claude models.
 - A student account holds at most 10 coins and refills at 0.10 coins per hour.
-- Coin prices in `LUMEN_COINS_PER_MTOK` were read from `lumen.computes.illinois.edu/models` on 2026-11-29. Lumen can change them.
+- Coin prices in `LUMEN_COINS_PER_MTOK` (`src/hyperion/budget.py`, input and output coins per million tokens) were read from `lumen.computes.illinois.edu/models` on 2026-11-29. Lumen can change prices, so check the page before a long run and update the table if it differs.
 
 ## Smoke tests
 

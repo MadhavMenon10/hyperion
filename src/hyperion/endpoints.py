@@ -23,7 +23,6 @@ class Endpoint:
 
 ENDPOINTS = {
     "anthropic": Endpoint("anthropic", "https://api.anthropic.com", "ANTHROPIC_API_KEY", True, True),
-    # No /v1: the SDK appends it, and a /v1 suffix gives 404 on every request.
     "lumen": Endpoint("lumen", "https://lumen.computes.illinois.edu", "LUMEN_API_KEY", False, False),
 }
 
@@ -33,7 +32,6 @@ def _stderr(message: str) -> None:
 
 
 def check_endpoint(name: str, model: str, env: Mapping[str, str] | None = None) -> Endpoint:
-    """Fail before any call is made: unknown endpoint, missing key variable, or unpriced Lumen model."""
     env = os.environ if env is None else env
     ep = ENDPOINTS.get(name)
     if ep is None:

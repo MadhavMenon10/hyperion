@@ -10,8 +10,6 @@ PRICES_PER_MTOK = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 FALLBACK_PRICE = (10.00, 50.00)
-# Coins per million tokens (input, output), read from lumen.computes.illinois.edu/models on 2026-11-29.
-# Lumen can change these prices; check the page before a long run.
 LUMEN_COINS_PER_MTOK = {
     "nemotron-3-super-120b-a12b": (0.17, 0.76),
     "glm-5.3": (1.32, 4.25),
@@ -67,7 +65,6 @@ def call_cost(model: str, usage: Usage) -> float:
 
 
 def lumen_call_cost(model: str, usage: Usage) -> float:
-    """Coins for one call. Lumen has no prompt caching: cached input bills at the input rate and cache writes are free."""
     price = LUMEN_COINS_PER_MTOK.get(model)
     if price is None:
         raise UnpricedModel(f"model {model!r} has no coin price in LUMEN_COINS_PER_MTOK; add its price before using it")
