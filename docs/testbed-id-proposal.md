@@ -16,7 +16,7 @@ Add `testbed_id` to `TestbedConfig` (`src/hyperion/backend/kvm.py:63`), set in `
 
 The id reaches records through the backend. The `Backend` protocol gets a read-only `testbed_id` property. `KvmBackend` returns it from its config. The scripted backend returns `scripted`. The replay backend returns `replay`. Writers copy it from the backend, not from a command-line flag, so a record cannot name a testbed other than the one that produced it.
 
-Scripted and replay results are tests only. Giving them their own ids means the pooling rule in section 5 also keeps them out of real results.
+Scripted and replay results are tests only. Giving them their own ids means the rule in section 5 also keeps them out of real results.
 
 ## 3. Where records are written
 
@@ -59,9 +59,12 @@ The directory is found through a `--testbeds-dir` option (default `testbeds` in 
 
 ## 5. The refusal rule
 
-A result set is the input to one analysis. The rule is the same everywhere: all records for a scenario carry one `testbed_id`, or the command exits with status 2 and names the files and the ids it found.
+A result set is the input to one analysis. The rule for a scenario is the same everywhere: all its records carry one `testbed_id`, or the command exits with status 2 and names the files and the ids it found. Pooling happens across scenarios, never inside one.
 
-- `analyze`: groups its input grades by `testbed_id`. More than one id in the whole input is refused, not only per scenario, because criteria 2 and 4 pool across scenarios. A new `--testbed-id ID` option keeps only records from that testbed, so Najam and Madhav each analyze their own results from the same files. There is no option to pool.
+- `analyze`, within a scenario: every record for a scenario carries one `testbed_id`, and that covers all arms (Hyperion, one-shot, the baselines and the ablation). A scenario whose records mix testbeds is refused, and the message names the ids and the files. This keeps every comparison inside a scenario on one machine.
+- `analyze`, across scenarios: it pools across testbeds by default. The success criteria are judged over all held-out scenarios, even though the finals are split between `madhav-1` and `najam-1`, so each scenario is compared on one machine and the verdict is over the pooled scenarios. The ids `scripted` and `replay` are the exception: they are never pooled with a real testbed, in any scenario.
+- `analyze`, reporting: besides the pooled result it reports each testbed separately.
+- `analyze`, filtering: `--testbed-id ID` stays as a filter. It keeps only records from that testbed, so Najam and Madhav can each analyze their own results from the same files.
 - `bench` and `run`: they run on one backend, so one run cannot mix. They refuse to start in three cases: the testbed file has no `testbed_id`, the tuner is `reset_to_stock` and `testbeds/<id>/stock.yaml` is missing, or `--out` points at a directory whose existing `results.jsonl` holds another testbed's records (bench appends to that file).
 - `scripts/verdict_validate.py` and `hyperion calibrate` (#10): refuse inputs from more than one testbed. `calibrate` also refuses to write into another testbed's `calibration/` directory.
 - Held-out and final runs: a calibration file for the testbed must exist and carry the same id. The existing `final_problems` check gains that condition.
@@ -96,8 +99,9 @@ Step 2 should start after #10, #14 and #15 are merged or at least approved, so o
 
 ## 9. Tests for step 2
 
-- A mixed-testbed input to `analyze` is refused, and the message names both ids and the files.
-- Same-testbed input passes, and `--testbed-id` filters a mixed input to one testbed.
+- A scenario whose records mix testbeds is refused by `analyze`, and the message names both ids and the files, including when the mix is between arms.
+- Two scenarios each on a single, different testbed are pooled, and the report also lists each testbed separately.
+- `--testbed-id` filters a mixed input to one testbed.
 - A per-testbed noise floor is used by `qualify` and the harness, and a missing one warns and falls back to 3.0.
 - `reset_to_stock` on `najam-1` applies `testbeds/najam-1/stock.yaml`, not the Madhav values, and a missing file is an error.
 - A record without the field reads as `madhav-1` and warns. A `legacy.yaml` entry wins over the default.
