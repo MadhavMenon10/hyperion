@@ -1,10 +1,19 @@
 import json
+import time
 from pathlib import Path
 
+from hyperion.analysis import goal_type
 from hyperion.backend.kvm import KvmBackend, NullMetrics
 from hyperion.backend.kvm import TestbedConfig as BedConfig
 from hyperion.collector import Collector, GuestTail
-from hyperion.models import TENANT_METRICS, TenantMetrics, WindowMetrics
+from hyperion.guard import watches_for
+from hyperion.models import (
+    TENANT_METRICS,
+    HostMetrics,
+    Task,
+    TenantMetrics,
+    WindowMetrics,
+)
 from hyperion.scenario import load_scenario
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,20 +92,35 @@ def test_new_fields_validate_and_are_queryable():
 
 
 def test_guest_tail_takes_last_complete_line():
-    agent = FakeAgent('{"wr_mbps": 1.0}\n{"wr_mbps": 2.0}\n{"wr_mbps"')
+    fresh = time.time()
+    agent = FakeAgent(f'{{"wr_mbps": 1.0, "ts": {fresh}}}\n{{"wr_mbps": 2.0, "ts": {fresh}}}\n{{"wr_mbps"')
     tail = GuestTail(agent, "t1", "/run/hyperion/workload.jsonl")
-    assert tail.latest() == {"wr_mbps": 2.0}
-    agent.text = '{"wr_mbps": 1.0}\n{"wr_mbps": 2.0}\n{"wr_mbps": 3.0}\n'
-    assert tail.latest() == {"wr_mbps": 3.0}
+    assert tail.latest() == {"wr_mbps": 2.0, "ts": fresh}
+    agent.text = f'{{"wr_mbps": 1.0, "ts": {fresh}}}\n{{"wr_mbps": 2.0, "ts": {fresh}}}\n{{"wr_mbps": 3.0, "ts": {fresh}}}\n'
+    assert tail.latest() == {"wr_mbps": 3.0, "ts": fresh}
     assert agent.reads[-1][:2] == ("t1", "/run/hyperion/workload.jsonl")
 
 
 def test_guest_tail_rotates_when_file_shrinks():
-    agent = FakeAgent('{"batch_ops_s": 900.0}\n')
+    fresh = time.time()
+    agent = FakeAgent(f'{{"batch_ops_s": 900.0, "ts": {fresh}}}\n')
     tail = GuestTail(agent, "t2", "/run/hyperion/workload.jsonl")
-    assert tail.latest() == {"batch_ops_s": 900.0}
-    agent.text = '{"batch_ops_s": 1.0}\n'
-    assert tail.latest() == {"batch_ops_s": 1.0}
+    assert tail.latest() == {"batch_ops_s": 900.0, "ts": fresh}
+    agent.text = f'{{"batch_ops_s": 1.0, "ts": {fresh}}}\n'
+    assert tail.latest() == {"batch_ops_s": 1.0, "ts": fresh}
+
+
+def test_guest_tail_treats_stale_or_missing_ts_as_missing():
+    now = time.time()
+    stale_agent = FakeAgent(f'{{"batch_ops_s": 900.0, "ts": {now - 30}}}\n')
+    tail = GuestTail(stale_agent, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() is None
+    nots_agent = FakeAgent('{"batch_ops_s": 900.0}\n')
+    tail = GuestTail(nots_agent, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() is None
+    fresh_agent = FakeAgent(f'{{"batch_ops_s": 900.0, "ts": {now}}}\n')
+    tail = GuestTail(fresh_agent, "t2", "/run/hyperion/workload.jsonl", max_age_s=0.5)
+    assert tail.latest() == {"batch_ops_s": 900.0, "ts": now}
 
 
 def test_collector_merges_per_tenant_tails(tmp_path):
@@ -140,3 +164,42 @@ def test_window_metrics_deserializes_old_recordings():
     old = json.dumps({"window": 1, "tenants": {"t1": {"p99_us": 900, "rps": 20000, "cpu_pct": 50.0}}, "host": {"runq": 5.0}})
     w = WindowMetrics.model_validate(json.loads(old))
     assert w.tenants["t1"].net_gbps is None and w.tenants["t1"].wr_p99_us is None
+
+
+def test_goal_types_classify_new_metrics():
+    d10 = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    g2 = load_scenario(ROOT / "scenarios" / "g2.yaml")
+    assert goal_type(d10) == "latency"
+    assert goal_type(g2) == "throughput"
+
+
+def _task() -> Task:
+    return Task(
+        scenario_id="x",
+        description="x",
+        tenants={"t1": {"vcpus": 2, "role": "app"}, "t2": {"vcpus": 1, "role": "batch"}, "t3": {"vcpus": 1, "role": "batch"}},
+        goal={"tenant": "t1", "metric": "p99_us", "direction": "minimize"},
+    )
+
+
+def _windows(rows: dict[str, dict[str, float]], n: int = 2) -> list[WindowMetrics]:
+    out = []
+    for i in range(n):
+        tenants = {t: TenantMetrics(**{k: v + i for k, v in m.items()}) for t, m in rows.items()}
+        out.append(WindowMetrics(window=i + 1, tenants=tenants, host=HostMetrics(runq=0.0, cpu_pct=0.0)))
+    return out
+
+
+def test_guard_prefers_real_workload_metric_over_cpu_proxy():
+    base = _windows({"t1": {"p99_us": 900.0, "rps": 20000.0}, "t2": {"cpu_pct": 50.0, "batch_ops_s": 5832.0}, "t3": {"cpu_pct": 30.0, "net_gbps": 6.0}})
+    watches = watches_for(_task(), base)
+    assert ("t2", "batch_ops_s") in {(w.tenant, w.metric) for w in watches}
+    assert ("t3", "net_gbps") in {(w.tenant, w.metric) for w in watches}
+
+
+def test_guard_keeps_cpu_proxy_when_no_workload_metric():
+    base = _windows({"t1": {"p99_us": 900.0, "rps": 20000.0}, "t2": {"cpu_pct": 50.0, "throughput": 50.0}, "t3": {"cpu_pct": 30.0}})
+    watches = watches_for(_task(), base)
+    by_tenant = {w.tenant: w.metric for w in watches}
+    assert by_tenant["t2"] == "throughput"
+    assert "t3" not in by_tenant

@@ -69,11 +69,12 @@ class LoadgenTail:
 
 
 class GuestTail:
-    def __init__(self, agent, domain: str, path: str, limit: int = 262144):
+    def __init__(self, agent, domain: str, path: str, limit: int = 262144, max_age_s: float = 12.0):
         self.agent = agent
         self.domain = domain
         self.path = path
         self.limit = limit
+        self.max_age_s = max_age_s
         self.offset = 0
         self.last: dict[str, Any] | None = None
 
@@ -82,6 +83,9 @@ class GuestTail:
         if len(text.encode("utf-8")) < self.offset:
             self.offset = 0
         self.offset, self.last = _consume(text, self.offset, self.last)
+        ts = None if self.last is None else self.last.get("ts")
+        if not isinstance(ts, int | float) or time.time() - ts > self.max_age_s:
+            return None
         return self.last
 
 

@@ -4,7 +4,8 @@ from statistics import fmean, median
 from hyperion.models import Task, WindowMetrics, metric_value
 
 ACTIVE_FLOOR = 5.0
-LATENCY_METRICS = ("p50_us", "p99_us", "p999_us")
+LATENCY_METRICS = ("p50_us", "p99_us", "p999_us", "wr_p99_us")
+WORKLOAD_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps")
 WINDOWS_IN_A_ROW = 2
 
 
@@ -28,13 +29,16 @@ def watches_for(task: Task, baseline: list[WindowMetrics]) -> list[Watch]:
     for name in sorted(task.tenants):
         if name == task.goal.tenant:
             continue
-        for metric in ("throughput", "rps"):
+        picked = None
+        candidates = WORKLOAD_METRICS + ("throughput", "rps")
+        for metric in candidates:
             values = [v for m in baseline if (v := metric_value(m, name, metric)) is not None]
             if baseline and len(values) == len(baseline):
-                w = Watch(name, metric, "maximize")
-                if w not in found and median(values) >= ACTIVE_FLOOR:
-                    found.append(w)
+                if median(values) >= ACTIVE_FLOOR:
+                    picked = Watch(name, metric, "maximize")
                 break
+        if picked is not None and picked not in found:
+            found.append(picked)
     return found
 
 

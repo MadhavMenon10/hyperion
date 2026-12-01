@@ -26,11 +26,11 @@ Old recordings and old windows deserialize unchanged (fields absent → `None`, 
 
 ## Fixed start commands
 
-One JSONL line per completed run, appended by the workload itself; the collector tails the last complete line each window (same contract as the loadgen tail, which is unchanged).
+One JSONL line per completed run, appended by the workload itself; the collector tails the last complete line each window (same contract as the loadgen tail, which is unchanged). Every line carries a `ts` (unix epoch, written at emit time); the collector treats a line older than ~2 windows (12 s) — or one with no `ts` — as missing, so a stalled workload can't repeat its last good value.
 
-- **iperf3**: server `iperf3 -s` in t3; client on host pinned to reserved CPU 0 via systemd-run (`hyperion-iperf3` unit), looping `iperf3 -c <t3-ip> -t 5 -J`, emitting `{"net_gbps": .end.sum_received.bits_per_second / 1e9}` to `/var/lib/hyperion-iperf3/iperf3.jsonl`.
-- **fio** (D10 t1, instead of memcached): append-style write log, `rw=write bs=4k ioengine=psync iodepth=1 fsync=4 size=1G filesize=1G runtime=5 --time_based`, JSON output parsed with jq into `wr_mbps` (bw_bytes/1 MiB) + `write.lat.percentile` p50/p99 to `/run/hyperion/workload.jsonl` inside the guest.
-- **stress-ng** (G2 t2): `--cpu 1 --cpu-method matrixprod --timeout 5 --metrics-brief` looped, "bogo ops/s (real time)" parsed into `batch_ops_s` at the same guest path.
+- **iperf3**: server `iperf3 -s` in t3; client on host pinned to reserved CPU 0 via systemd-run (`hyperion-iperf3` unit), looping `iperf3 -c <t3-ip> -t 5 -b ${IPERF3_BITRATE:-500M} -J`, emitting `{"net_gbps": .end.sum_received.bits_per_second / 1e9, "ts": ...}` to `/var/lib/hyperion-iperf3/iperf3.jsonl`. The fixed bitrate keeps iperf3's CPU need trivial next to everything else on the host.
+- **fio** (D10 t1, instead of memcached): append-style write log, `rw=write bs=4k ioengine=psync iodepth=1 fsync=32 size=1G filesize=1G runtime=5 --time_based`, JSON output parsed with jq into `wr_mbps` (bw_bytes/1 MiB) + `write.lat.percentile` p50/p99, plus `ts`, to `/run/hyperion/workload.jsonl` inside the guest. `fsync=32` (not every-op) leaves real dirty page cache pressure so `dirty_ratio` can bite; `wr_*_us` are fio `write.lat` percentiles, i.e. write() latency — fsync time lands in fio's separate `sync.lat`, and which one should star in the goal is part of the hardware sanity pass.
+- **stress-ng** (G2 t2): `--cpu 1 --cpu-method matrixprod --timeout 5 --metrics-brief` looped, "bogo ops/s (real time)" parsed into `batch_ops_s` with `ts` at the same guest path.
 
 `scripts/testbed/workloads.sh` carries these as `start_fio`, `start_stressng`, `start_iperf3_server`, `start_iperf3_client`, `stop_workloads`. Guest paths read through qemu-guest-agent, so `GUEST_READ_ROOTS`/`GUEST_WRITE_ROOTS` gain `/run/hyperion/`.
 
@@ -39,7 +39,7 @@ Collector change: `Collector(backend, tails: dict[str, tail], latency_tenant)` �
 ## Also in the PR (needs your eyes)
 
 1. `d10.yaml` goal metric `p99_us` → `wr_p99_us`; `g2.yaml` `throughput` → `batch_ops_s` (Hamza — one line each, please confirm).
-2. **The `throughput = cpu_pct` fabrication is removed.** Every non-latency tenant's `throughput` was literally a copy of its CPU%. Nothing grades on t2/t3 `throughput` today except G2, whose metric becomes `batch_ops_s`, but flag anything that assumed it (harness summaries, guard) — the field now only appears when a real workload provides it.
+2. **The `throughput = cpu_pct` fabrication is removed.** Every non-latency tenant's `throughput` was literally a copy of its CPU%. To keep `guard.watches_for` and the fairness watches working, neighbor watches now prefer a real workload metric (`batch_ops_s` / `net_gbps` / `wr_mbps`) when one is recorded in the baseline, and fall back to the old `throughput`/`rps` proxy (so old recordings still watch something). A tenant with neither simply isn't watched. The new fields are classified in `analysis.LATENCY` (`wr_p99_us`) and `analysis.THROUGHPUT` (`batch_ops_s`, `net_gbps`, `wr_mbps`) plus `guard.LATENCY_METRICS`, so `goal_type` reports D10 as latency and G2 as throughput instead of "efficiency". The `query_timeseries` / `propose_experiment` metric enums follow `TENANT_METRICS` automatically; the pinned v0 tool fixture gains exactly the five new enum values.
 3. `--loadgen-file` becomes optional (D10 has no memcached loadgen on the host). New repeatable flags: `--tail tenant=host_path`, `--guest-tail tenant=guest_path`.
 
 ## Traps designed around (and why reviewers should care)
@@ -57,7 +57,7 @@ Collector change: `Collector(backend, tails: dict[str, tail], latency_tenant)` �
 
 ## Verification so far
 
-- 349 tests pass (9 new: field validation, GuestTail line/rotation semantics, per-tenant merge, hist-on-latency-tenant regression, scenario goal metrics, old-recording deserialization). Loop bodies executed locally with stubbed fio/stress-ng/iperf3 emitting exactly the JSONL shapes above.
+- 472 tests pass (13 new: field validation, GuestTail line/rotation/staleness semantics, per-tenant merge, hist-on-latency-tenant regression, scenario goal metrics + goal_type classification, guard watch preference, old-recording deserialization). Loop bodies executed locally with stubbed fio/stress-ng/iperf3 emitting exactly the JSONL shapes above, including `ts`.
 - ruff/mypy: no new findings on touched files (43/103 pre-existing repo-wide, unchanged).
 
 ## Asks

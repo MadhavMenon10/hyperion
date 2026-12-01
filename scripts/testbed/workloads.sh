@@ -3,7 +3,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 FIO_LOOP='#!/usr/bin/env bash
 mkdir -p /run/hyperion
 while :; do
-    fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync=4 --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: .jobs[0].write.lat.percentile[\"50.000000\"], wr_p99_us: .jobs[0].write.lat.percentile[\"99.000000\"]}" >> /run/hyperion/workload.jsonl
+    fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync=32 --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: .jobs[0].write.lat.percentile[\"50.000000\"], wr_p99_us: .jobs[0].write.lat.percentile[\"99.000000\"], ts: (now | floor)}" >> /run/hyperion/workload.jsonl
 done'
 
 STRESSNG_LOOP='#!/usr/bin/env bash
@@ -11,11 +11,12 @@ mkdir -p /run/hyperion
 while :; do
     ops="$(stress-ng --cpu 1 --cpu-method matrixprod --timeout 5 --metrics-brief 2>/dev/null | awk "/bogo ops\\/s/ {print \$NF}")"
     if [[ -n "$ops" ]]; then
-        echo "{\"batch_ops_s\": $ops}" >> /run/hyperion/workload.jsonl
+        echo "{\"batch_ops_s\": $ops, \"ts\": $(date +%s)}" >> /run/hyperion/workload.jsonl
     fi
 done'
 
 IPERF3_OUT=/var/lib/hyperion-iperf3/iperf3.jsonl
+IPERF3_BITRATE="${IPERF3_BITRATE:-500M}"
 
 install_loop() {
     local vm="$1" name="$2" body="$3" b64
@@ -58,7 +59,7 @@ start_iperf3_client() {
         --property=DynamicUser=yes --property=StateDirectory=hyperion-iperf3 \
         --property=NoNewPrivileges=yes --property=ProtectSystem=strict \
         --property=ProtectHome=yes --property=PrivateTmp=yes \
-        /usr/bin/env bash -c "while :; do iperf3 -c $ip -t 5 -J 2>/dev/null | jq -c '{net_gbps: (.end.sum_received.bits_per_second / 1e9)}' >> $IPERF3_OUT; sleep 0.2; done"
+        /usr/bin/env bash -c "while :; do iperf3 -c $ip -t 5 -b $IPERF3_BITRATE -J 2>/dev/null | jq -c '{net_gbps: (.end.sum_received.bits_per_second / 1e9), ts: (now | floor)}' >> $IPERF3_OUT; sleep 0.2; done"
 }
 
 stop_workloads() {
