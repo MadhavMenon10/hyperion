@@ -99,9 +99,9 @@ class Reviewer:
 
     def _review(self, heading: str, packet: dict[str, Any]) -> Review:
         messages = [{"role": "user", "content": heading + json.dumps(packet, indent=1, default=str)}]
-        self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(self.system, REVIEW_TOOL, messages))
+        self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(self.system, REVIEW_TOOL, messages), self.llm.endpoint)
         resp = self.llm.create(self.system, messages, [REVIEW_TOOL], self.max_tokens)
-        self.governor.after_llm_call(resp.model, resp.usage)
+        self.governor.after_llm_call(resp.model, resp.usage, self.llm.endpoint)
         self.audit.write("reviewer_call", stop_reason=resp.stop_reason, usage=vars(resp.usage), blocks=resp.blocks)
         if resp.stop_reason in ("refusal", "max_tokens"):
             return Review(decision="reject", reasons=f"reviewer stopped with {resp.stop_reason}", requested_probe="")

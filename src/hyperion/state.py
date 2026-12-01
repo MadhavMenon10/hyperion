@@ -137,7 +137,9 @@ class EpisodeState:
         if missing:
             raise ValueError(self.unknown_evidence_message(missing))
         if hypothesis_id is not None and hypothesis_id not in self.hypotheses:
-            raise ValueError(f"unknown hypothesis id: {hypothesis_id}")
+            raise ValueError(
+                f"unknown hypothesis id: {hypothesis_id}. To add a new hypothesis, pass an empty hypothesis_id; the id is assigned and returned to you."
+            )
         hid = hypothesis_id or self._next("H", self.hypotheses)
         self.hypotheses[hid] = Hypothesis(
             id=hid,

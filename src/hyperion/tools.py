@@ -2,7 +2,16 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
 from hyperion.gate import (
     MAX_SCREEN_CANDIDATES,
@@ -136,7 +145,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "record_hypothesis",
-        "description": "Add a hypothesis, or update one by passing its id. Pass an empty hypothesis_id to add a new one.",
+        "description": "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id.",
         "input_schema": _obj({
             "hypothesis_id": _STR,
             "statement": _STR,
@@ -195,10 +204,29 @@ class NoArgs(_In):
     pass
 
 
+def _metric_fits_tenant(metric: str, info: ValidationInfo) -> str:
+    tenant = info.data.get("tenant")
+    if tenant is None:
+        return metric
+    allowed = HOST_METRICS if tenant == "host" else TENANT_METRICS
+    if metric not in allowed:
+        raise PydanticCustomError(
+            "metric_not_for_tenant",
+            "metric {metric} is not a {kind} metric; use one of: {allowed}",
+            {"metric": metric, "kind": "host" if tenant == "host" else "tenant", "allowed": ", ".join(allowed)},
+        )
+    return metric
+
+
 class TimeseriesIn(_In):
     tenant: str
     metric: str
     last_n: int = Field(ge=1)
+
+    @field_validator("metric")
+    @classmethod
+    def _metric_exists_for_the_tenant(cls, metric: str, info: ValidationInfo) -> str:
+        return _metric_fits_tenant(metric, info)
 
 
 class ProbeIn(_In):
@@ -235,6 +263,11 @@ class PredictionIn(_In):
     tenant: str
     metric: str
     expected: Literal["improve", "no_change", "worsen"]
+
+    @field_validator("metric")
+    @classmethod
+    def _metric_exists_for_the_tenant(cls, metric: str, info: ValidationInfo) -> str:
+        return _metric_fits_tenant(metric, info)
 
 
 class ExperimentIn(_In):
@@ -353,8 +386,6 @@ class Toolbox:
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
         self._target(args.tenant)
-        if args.metric not in ALL_METRICS:
-            raise ToolError(f"unknown metric {args.metric!r}")
         n = min(args.last_n, MAX_SERIES)
         rows = [(w.window, metric_value(w, args.tenant, args.metric)) for w in self.ep.history[-n:]]
         return {"tenant": args.tenant, "metric": args.metric, "series": [[i, v] for i, v in rows if v is not None]}
@@ -483,6 +514,9 @@ class Toolbox:
     def _t_screen_changes(self, args: ScreenIn) -> dict[str, Any]:
         ep = self.ep
         st = ep.state
+        runner = ep.runner
+        if runner is None:
+            raise ToolError("screen_changes needs the experiment runner, which is not set up yet. Wait until the episode has its baseline.")
         candidates = []
         for c in args.candidates:
             spec = ep.catalog.get(c.knob)
@@ -520,9 +554,8 @@ class Toolbox:
             rows=rows,
             seed=seed,
         )
-        assert ep.runner is not None
         try:
-            outcome = ep.runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
+            outcome = runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
         except RunnerError as exc:
             screen.gate_reasons = [str(exc)]
             raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
