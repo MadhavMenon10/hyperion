@@ -9,7 +9,7 @@ from hyperion.backend.replay import RecordingBackend
 from hyperion.catalog import Catalog
 from hyperion.episode import Episode
 from hyperion.grader import grade, summarize
-from hyperion.harness import EpisodeConfig
+from hyperion.harness import EpisodeConfig, HeldOutRefused, heldout_refusal
 from hyperion.llm import LlmClient
 from hyperion.scenario import Scenario
 from hyperion.tuners import LLM_TUNERS, TUNERS, OneShotLlm, SearchTuner
@@ -29,6 +29,15 @@ class BenchPlan:
     llm_factory: LlmFactory | None = None
     max_total_usd: float = 10.0
     record_backend: bool = False
+
+
+def refuse_heldout_plan(scenarios: list[Scenario], tuners: list[str], config: EpisodeConfig) -> None:
+    if not any(t in LLM_TUNERS for t in tuners):
+        return
+    for scenario in scenarios:
+        message = heldout_refusal(scenario.task.scenario_id, scenario.split, config.final)
+        if message:
+            raise HeldOutRefused(message)
 
 
 def order_for(tuners: list[str], repeat: int) -> list[str]:
@@ -58,6 +67,7 @@ def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = pr
     unknown = [t for t in plan.tuners if t not in TUNERS and t != "hyperion"]
     if unknown:
         raise ValueError(f"unknown tuners: {unknown}")
+    refuse_heldout_plan(plan.scenarios, plan.tuners, plan.config)
     plan.out_dir.mkdir(parents=True, exist_ok=True)
     results_path = plan.out_dir / "results.jsonl"
     grades = []

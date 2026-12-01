@@ -80,6 +80,7 @@ class Task(Strict):
     guard_max_harm_pct: float = 20.0
     noise_floor_pct: float = 3.0
     constraints: list[Goal] = Field(default_factory=list)
+    split: Literal["dev", "heldout", "unassigned"] = Field(default="unassigned", exclude=True)
 
 
 class Change(Strict):
