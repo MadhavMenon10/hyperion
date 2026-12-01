@@ -32,9 +32,9 @@ Each row is a writer on `main`. The change is one added field unless the row say
 | Audit log | `audit.py:50` (`audit.jsonl`) | add `testbed_id` to the `episode_start` event (`episode.py:105`) |
 | Qualify output | `qualify.py:97` (printed by `cli.py:224`) | add top-level `testbed_id` |
 | Noise study | `noise.py` (returned dict, written at `cli.py:232`) | add `testbed_id` |
-| Snapshot evidence | `snapshot.py:39` summary, and the recording | add `testbed_id` to the summary and to a header line in the recording (section 6) |
+| Snapshot evidence | `snapshot.py:39` summary, and the recording | add `testbed_id` to the summary and to the meta line at the start of the recording (section 6) |
 | Calibration recording | `record_calibration.py:71` summary (`cli.py:318`), and the recording | same as snapshot |
-| Backend recording | `backend/replay.py:18` (`RecordingBackend`) | write a header line `{"kind": "header", "testbed_id": ...}` first |
+| Backend recording | `backend/replay.py:18` (`RecordingBackend`) | write the testbed id in the `{"op": "meta", ...}` line that already carries the post-reset skip. The line is written first, and only into an empty file |
 | Capture stock | `cli.py:248` (profile YAML) | add `testbed_id` next to `source` |
 | Check backend | `cli.py:277` | add `testbed_id` |
 | Analyze output | `cli.py:294` and `cli.py:295` (`.md` and `.json`) | add the single `testbed_id` of its inputs |
@@ -72,7 +72,7 @@ A qualify output carries `testbed_id` at the top level. Its `design.attempt` alr
 
 Packing: `collect_results.sh` writes the id into `code-version.json`, and the file name convention in the runbook gains the id: `qualify-<testbed_id>-<scenario>-attempt<n>.json`.
 
-Recordings: `RecordingBackend` writes a header line first. `ReplayBackend` reads it if present and reports that id. A recording without a header reports `replay` and falls under the old-record rule below.
+Recordings: the testbed id goes in the same `{"op": "meta", ...}` line that holds the post-reset skip. `RecordingBackend` writes that line first, and only into an empty file, which is where the reader from #15 expects it and where the current `ReplayBackend` ignores it. `snapshot-evidence` and `record-calibration` write it too. It holds the testbed id only, never a hostname or an instance id. `ReplayBackend` reads the id if present and reports it. A recording without one reports `replay` and falls under the old-record rule below.
 
 ## 7. Old records
 
@@ -110,9 +110,9 @@ Step 2 should start after #10, #14 and #15 are merged or at least approved, so o
 2. Per-testbed files in a tracked `testbeds/` directory, versus a path outside the repo.
 3. Which result sessions ran on `najam-1`, for `legacy.yaml`.
 4. Whether the `expert` profile stays shared.
-5. Whether `setup_host.sh` should also write the id to a file on the host, so `KvmBackend` can refuse a `testbed.yaml` copied from another host. That edits Madhav's script, so it needs his yes.
+5. Confirmed by Madhav. `setup_host.sh` writes `/etc/hyperion/testbed_id` from a required `TESTBED_ID`, and `KvmBackend` refuses to start if the file differs from `testbed.yaml`. An AMI carries that file with it, so a testbed launched from an existing AMI must have the file rewritten. A build from stock Ubuntu, as the runbook does, is unaffected. Madhav adds the script change in step 2, after #10 merges.
 6. Whether bench should refuse scenarios not qualified on this testbed. It needs a machine-readable qualification record that does not exist yet.
-7. The header line in recordings changes the recording format. Madhav's recordings have no header, and the new reader accepts both. He should confirm.
+7. Confirmed by Madhav. The testbed id goes in the meta line that already holds the post-reset skip. The line is written first and only into an empty file, it is also written by `snapshot-evidence` and `record-calibration`, and it holds the testbed id only, never a hostname or an instance id. Recordings without it still replay.
 
 ## 11. What I did not check
 
