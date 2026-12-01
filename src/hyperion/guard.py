@@ -1,7 +1,11 @@
 from dataclasses import dataclass
-from statistics import fmean
+from statistics import fmean, median
 
 from hyperion.models import Task, WindowMetrics, metric_value
+
+ACTIVE_FLOOR = 5.0
+LATENCY_METRICS = ("p50_us", "p99_us", "p999_us")
+WINDOWS_IN_A_ROW = 2
 
 
 @dataclass(frozen=True)
@@ -17,16 +21,25 @@ def watches_for(task: Task, baseline: list[WindowMetrics]) -> list[Watch]:
         w = Watch(c.tenant, c.metric, c.direction)
         if w not in found:
             found.append(w)
+    if task.goal.metric in LATENCY_METRICS and _recorded(baseline, task.goal.tenant, "rps"):
+        w = Watch(task.goal.tenant, "rps", "maximize")
+        if w not in found:
+            found.append(w)
     for name in sorted(task.tenants):
         if name == task.goal.tenant:
             continue
         for metric in ("throughput", "rps"):
-            if all(metric_value(w, name, metric) is not None for w in baseline):
+            values = [v for m in baseline if (v := metric_value(m, name, metric)) is not None]
+            if baseline and len(values) == len(baseline):
                 w = Watch(name, metric, "maximize")
-                if w not in found:
+                if w not in found and median(values) >= ACTIVE_FLOOR:
                     found.append(w)
                 break
     return found
+
+
+def _recorded(baseline: list[WindowMetrics], tenant: str, metric: str) -> bool:
+    return bool(baseline) and all(metric_value(w, tenant, metric) is not None for w in baseline)
 
 
 def baseline_means(baseline: list[WindowMetrics], watches: list[Watch]) -> dict[Watch, float]:
@@ -46,12 +59,23 @@ def harm_pct(value: float, base: float, direction: str) -> float:
     return change if direction == "minimize" else -change
 
 
-def check_window(window: WindowMetrics, means: dict[Watch, float], max_harm_pct: float) -> list[str]:
+def check_window(
+    window: WindowMetrics,
+    means: dict[Watch, float],
+    max_harm_pct: float,
+    streak: dict[Watch, tuple[int, int]] | None = None,
+    in_a_row: int = 1,
+) -> list[str]:
+    runs = {} if streak is None else streak
     harmed = []
     for w, base in means.items():
         value = metric_value(window, w.tenant, w.metric)
-        if value is None:
+        if value is None or harm_pct(value, base, w.direction) <= max_harm_pct:
+            runs.pop(w, None)
             continue
-        if harm_pct(value, base, w.direction) > max_harm_pct:
+        last, count = runs.get(w, (None, 0))
+        count = count + 1 if last == window.window - 1 else 1
+        runs[w] = (window.window, count)
+        if count >= in_a_row:
             harmed.append(f"{w.tenant}.{w.metric}")
     return harmed

@@ -147,11 +147,53 @@ def window(i, t1_p99, t2_tp):
 def test_guard_flags_harm(task):
     base = [window(i, 1000, 500) for i in range(4)]
     watches = watches_for(task, base)
-    assert [(w.tenant, w.metric) for w in watches] == [("t1", "p99_us"), ("t2", "throughput")]
+    assert [(w.tenant, w.metric) for w in watches] == [("t1", "p99_us"), ("t1", "rps"), ("t2", "throughput")]
     means = baseline_means(base, watches)
     assert check_window(window(5, 1100, 490), means, 20.0) == []
     assert check_window(window(6, 1300, 490), means, 20.0) == ["t1.p99_us"]
     assert check_window(window(7, 1000, 300), means, 20.0) == ["t2.throughput"]
+
+
+def test_an_idle_tenant_is_not_watched(task):
+    base = [window(i, 1000, tp) for i, tp in enumerate([0.24, 0.13, 0.2, 0.15])]
+    watches = watches_for(task, base)
+    assert [(w.tenant, w.metric) for w in watches] == [("t1", "p99_us"), ("t1", "rps")]
+    assert check_window(window(9, 1000, 0.11), baseline_means(base, watches), 20.0) == []
+
+
+def test_an_idle_tenant_with_one_busy_baseline_window_is_still_idle(task):
+    base = [window(i, 1000, tp) for i, tp in enumerate([97.0, 0.13, 0.2, 0.15])]
+    assert ("t2", "throughput") not in [(w.tenant, w.metric) for w in watches_for(task, base)]
+
+
+def test_a_dead_goal_tenant_trips_the_guard_on_rps(task):
+    base = [window(i, 1000, 500) for i in range(4)]
+    means = baseline_means(base, watches_for(task, base))
+    dead = WindowMetrics(
+        window=9,
+        tenants={"t1": TenantMetrics(p99_us=0.0, rps=0.0), "t2": TenantMetrics(throughput=500), "t3": TenantMetrics(cpu_pct=10)},
+        host=HostMetrics(runq=1.0),
+    )
+    assert check_window(dead, means, 20.0) == ["t1.rps"]
+
+
+def test_the_guard_needs_two_consecutive_bad_windows(task):
+    base = [window(i, 1000, 500) for i in range(4)]
+    means = baseline_means(base, watches_for(task, base))
+    streak = {}
+    assert check_window(window(10, 1300, 500), means, 20.0, streak, 2) == []
+    assert check_window(window(11, 1000, 500), means, 20.0, streak, 2) == []
+    assert check_window(window(12, 1300, 500), means, 20.0, streak, 2) == []
+    assert check_window(window(13, 1300, 500), means, 20.0, streak, 2) == ["t1.p99_us"]
+
+
+def test_bad_windows_either_side_of_an_old_block_are_not_in_a_row(task):
+    base = [window(i, 1000, 500) for i in range(4)]
+    means = baseline_means(base, watches_for(task, base))
+    streak = {}
+    assert check_window(window(8, 1300, 500), means, 20.0, streak, 2) == []
+    assert check_window(window(15, 1300, 500), means, 20.0, streak, 2) == []
+    assert check_window(window(16, 1300, 500), means, 20.0, streak, 2) == ["t1.p99_us"]
 
 
 def test_projected_spend_blocks_a_call_that_could_pass_the_cap():

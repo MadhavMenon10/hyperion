@@ -148,6 +148,15 @@ Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
 Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
 Decided by / date: Najam, 2026-11-29
 
+## 15. Guard rule and watches
+
+Question: when should the guard revert an experiment, and which metrics should it watch?
+Why it matters: a guard that trips on noise aborts experiments, censors screening runs and records a "worse" verdict against a knob that did nothing; a guard that trips too late leaves a harmful change in place.
+Options: (a) keep one window more than 20% worse on every watch; (b) two windows in a row more than 20% worse (Najam's proposal); (c) (b), and also stop watching idle tenants and watch the goal tenant's rps.
+Facts: t2 and t3 "throughput" is the guest's cpu_pct. An idle guest reads 0.1 to 0.25%, so a drop from 0.24 to 0.13 counts as 45% harm. On the Session 4b calibration recordings with D2's task, the real guard tripped in 41% (n1), 29% (d2) and 36% (d4) of 24-window experiments with no change, mostly on t2/t3 throughput, and marked 16%, 11% and 8% unfair. In the Session 3 and 4 episodes, 7 of the 14 guard reverts named t3.throughput, an idle guest. The load generator reports p99 0 and rps 0 when t1 stops answering, which the guard read as an improvement; t1 rps stays within 2,497 to 2,502 in every recorded window. Two windows in a row halves d2's false trips from t1 noise (19% to 10%) and catches 97% of a +40% harm, one window (5 s) later. A real D2 fix cannot trip the guard: healthy windows never exceed 892 us, and the lowest d2 reference is 1,887 us.
+Recommendation: (c). With it, the same recordings give 6% (n1), 10.5% (d2) and 0% (d4) no-change trips, 0% unfair, and catch 99%, 97% and 100% of a +40% harm.
+Decision: (c). A watch trips on two consecutive windows (by window number) more than guard_max_harm_pct worse. Non-goal tenants are watched only if their baseline median is at least 5 (cpu_pct units). A latency goal adds the goal tenant's rps. Explicit task constraints are always watched.
+Decided by / date: Madhav (guard owner), proposed by Najam in his screening email, 2026-11-30; approved by Najam in the review of PR #22
 
 ## 16. The agent freeze is tied to held-out data, not a date
 
@@ -164,13 +173,13 @@ Decided by / date: Najam, 2026-11-30
 Question: does experiment screening ship in the final runs?
 Why it matters: the professor suggested testing many variations together on Nov 29, and the team told him it is being built. The bottleneck is measurement time on the live host, and one host runs one configuration at a time, so the gain has to come from learning about several candidates from each measured window.
 Options: (a) keep screening only if it is merged and working by a date; (b) commit to it, and treat the checks as deadlines to fix by.
-Facts: a simulation on the Session 4b calibration noise (`scripts/screening/`, with the results in `docs/screening.md`) shows screen and confirm finding a fix that one at a time and pooling miss, including a helpful change cancelled by a harmful one and a fix that needs two knobs together. The guard rule changes how well any strategy does, and #22 proposes it.
+Facts: a simulation on the Session 4b calibration noise (`scripts/screening/`, with the results in `docs/screening.md`) shows screen and confirm finding a fix that one at a time and pooling miss, including a helpful change cancelled by a harmful one and a fix that needs two knobs together. The guard rule changes how well any strategy does, and it is merged as decision 15 (two bad windows in a row, idle tenants skipped).
 Recommendation: (b).
 Decision: (b). Screening ships in the final runs. The Dec 2 checks (both screening PRs merged, the live Lumen episodes clean, the real-guard simulation) and the Dec 5 hardware check in Session 6 are fix-by deadlines, not keep-or-drop points: anything failing gets fixed. The `--no-screening` switch stays, for the ablation (Hyperion with and without screening, the evidence that screening helped) and as a last-resort emergency switch only. The design decisions:
 1. The agent runs the confirmations as normal experiments. The harness never confirms or commits anything from a screen.
 2. A screen has 3 to 6 candidates. Screen runs are exempt from the 3-change cap (up to 6 changes per run), but every candidate and every run's combination must pass the gate, the guard watches every window, and everything is rolled back.
-3. A screen is charged by the windows it measures, not a flat 2. It costs `ceil(screen windows / experiment windows)` experiments, computed from the episode config. A screen measures 54 windows (3 baseline, 16 runs of 3, and at least 3 to settle) and an experiment measures 12 at the default config, so the cost is 5 experiments there and 3 at 24-window experiments. This keeps the measurement time comparable with the baselines at the same trial budget. The cost therefore depends on the experiment length decided on Dec 2. The simulation in #26 validated screening only at 24- and 36-window experiments. If Dec 2 picks a shorter length, the simulation is re-run at that length before screening is relied on.
+3. A screen is charged by the windows it measures, not a flat 2. It costs `ceil(screen windows / experiment windows)` experiments, computed from the episode config. A screen measures 54 windows (3 baseline, 16 runs of 3, and at least 3 to settle) and an experiment measures 12 at the default config, so the cost is 5 experiments there and 3 at 24-window experiments. This keeps the measurement time comparable with the baselines at the same trial budget. The cost therefore depends on the experiment length decided on Dec 2. The simulation in #26 validated screening only at 24- and 36-window experiments. If Dec 2 picks a shorter length, the simulation is re-run at that length before screening is relied on. At the default 12-window experiments a screen costs 5 of the 6 experiments, which leaves one confirm and no room for the pair test, so on Dec 2 the experiment length and whether to use screening are decided together, from #10's length study and the screening simulation.
 4. A `--no-screening` flag removes the tool and its prompt step.
-5. The guard change is Madhav's #22, not part of screening.
+5. The guard change is decision 15 (Madhav's #22, merged), not part of screening.
 6. Delivery is two PRs: the engine (S1) and the agent wiring (S2).
 Decided by / date: Najam, 2026-11-30
