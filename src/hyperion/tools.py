@@ -122,7 +122,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "record_hypothesis",
-        "description": "Add a hypothesis, or update one by passing its id. Pass an empty hypothesis_id to add a new one.",
+        "description": "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id.",
         "input_schema": _obj({
             "hypothesis_id": _STR,
             "statement": _STR,
@@ -176,10 +176,29 @@ class NoArgs(_In):
     pass
 
 
+def _metric_fits_tenant(metric: str, info: ValidationInfo) -> str:
+    tenant = info.data.get("tenant")
+    if tenant is None:
+        return metric
+    allowed = HOST_METRICS if tenant == "host" else TENANT_METRICS
+    if metric not in allowed:
+        raise PydanticCustomError(
+            "metric_not_for_tenant",
+            "metric {metric} is not a {kind} metric; use one of: {allowed}",
+            {"metric": metric, "kind": "host" if tenant == "host" else "tenant", "allowed": ", ".join(allowed)},
+        )
+    return metric
+
+
 class TimeseriesIn(_In):
     tenant: str
     metric: str
     last_n: int = Field(ge=1)
+
+    @field_validator("metric")
+    @classmethod
+    def _metric_exists_for_the_tenant(cls, metric: str, info: ValidationInfo) -> str:
+        return _metric_fits_tenant(metric, info)
 
 
 class ProbeIn(_In):
@@ -220,17 +239,7 @@ class PredictionIn(_In):
     @field_validator("metric")
     @classmethod
     def _metric_exists_for_the_tenant(cls, metric: str, info: ValidationInfo) -> str:
-        tenant = info.data.get("tenant")
-        if tenant is None:
-            return metric
-        allowed = HOST_METRICS if tenant == "host" else TENANT_METRICS
-        if metric not in allowed:
-            raise PydanticCustomError(
-                "metric_not_for_tenant",
-                "metric {metric} is not a {kind} metric; use one of: {allowed}",
-                {"metric": metric, "kind": "host" if tenant == "host" else "tenant", "allowed": ", ".join(allowed)},
-            )
-        return metric
+        return _metric_fits_tenant(metric, info)
 
 
 class ExperimentIn(_In):
@@ -315,8 +324,6 @@ class Toolbox:
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
         self._target(args.tenant)
-        if args.metric not in ALL_METRICS:
-            raise ToolError(f"unknown metric {args.metric!r}")
         n = min(args.last_n, MAX_SERIES)
         rows = [(w.window, metric_value(w, args.tenant, args.metric)) for w in self.ep.history[-n:]]
         return {"tenant": args.tenant, "metric": args.metric, "series": [[i, v] for i, v in rows if v is not None]}
