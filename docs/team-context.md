@@ -70,6 +70,7 @@ Merge order for the screening work: #26 and #21 are merged. Next are #28, then #
 | #27 | Screening S2: `screen_changes`, its gate, runner and prompt wiring; screens charged by windows | Draft, main merged in; follow-ups (guard streak from #22, explicit tool error) in progress |
 | #28 | Decisions 16 (agent freeze tied to held-out data) and 17 (screening committed) | Draft, main merged in, decision 15 kept first; Dec 2 note on experiment length added |
 | #29 | Live smoke test of `screen_changes` on Lumen | Draft, stacked on #27 |
+| #30 | Refuse held-out scenarios for LLM tuners without `--final` | Ready, Najam approved |
 
 ## 4. What the hardware sessions found
 
@@ -135,7 +136,7 @@ All sessions so far ran on Madhav's testbed (madhav-1).
 | Network transfer | iperf3 | Market-data relay | Gbps | Installed; no fixed command or metric (Nathan) |
 | Write-heavy storage | fio | Trade log, tick store | MB/s, write latency | Installed; no fixed command or metric (Nathan) |
 
-**Scenarios** (21 after cutting S1 and S2; at least 12 must qualify by Gate 2). **Held-out (decision 1):** D3, D5, D7, D9, D11, D12, G3, N3, N4, plus D10 if it becomes injectable. N3 and N4 run 5 repeats per tuner. Dev: D1, D2, D4, D6, D8, G1, G2, TR1, N1, N2, X1. The `split:` field in the scenario files is not set yet (Hamza). The agent is never run on held-out scenarios before Gate 2; `hyperion run` refuses them without `--final`.
+**Scenarios** (21 after cutting S1 and S2; at least 12 must qualify by Gate 2). **Held-out (decision 1):** D3, D5, D7, D9, D11, D12, G3, N3, N4, plus D10 if it becomes injectable. N3 and N4 run 5 repeats per tuner. Dev: D1, D2, D4, D6, D8, G1, G2, TR1, N1, N2, X1. The `split:` values in the scenario files are being set by Hamza. The agent is never run on held-out scenarios before Gate 2: #30 makes `hyperion run`, `hyperion bench` and every LLM episode refuse a scenario whose `split` is `heldout` unless `--final` is passed (recorded evidence replayed with an LLM tuner included). Non-LLM work (qualification, recording, calibration, noise studies, the non-LLM baselines) is not blocked. Until the splits are set, nothing is marked held-out and so nothing is refused.
 
 | ID | Class | Setup | True answer | Status |
 | --- | --- | --- | --- | --- |
@@ -278,7 +279,7 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 ### Hamza: evaluation, the pilot, the report
 **Why:** the evaluation design makes the claim believable, the pilot decides which model we pay for, and the report is where the professor judges the project.
-- **Set `split:`** in every scenario file per decision 1 (note N3 was added to your proposal). Small but important: `hyperion run` and `bench` refuse held-out scenarios without `--final` only once the split is set, so until then nothing stops an accidental run on a held-out scenario.
+- **Set `split:`** in every scenario file per decision 1 (note N3 was added to your proposal). Small but important: The refusal of held-out scenarios without `--final` is in #30 and bites only once the split is set, so until then nothing stops an accidental run on a held-out scenario.
 - **Console account:** the shared Anthropic Console organization with the $15 limit (decision 2).
 - **The pilot by Dec 2** (section 12): Opus, Sonnet and Haiku on Anthropic, and Nemotron on Lumen with your own key, on replayed session recordings and `snapshot-evidence` recordings; diagnosis accuracy and cost per episode; stay within the $10 cap.
 - **Analysis prep:** a written analysis plan and a plotting notebook tested on session data.
