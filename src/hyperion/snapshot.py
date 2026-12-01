@@ -25,7 +25,7 @@ def snapshot_evidence(
     if out.exists():
         out.unlink()
     rec = RecordingBackend(backend, out)
-    rec.write_meta(skip_windows=skip_windows, source=skip_source)
+    rec.write_meta(skip_windows=skip_windows, source=skip_source, scenario_id=scenario.task.scenario_id)
     vms = sorted(scenario.task.tenants)
     counts = {"windows": 0, "probes": 0, "probe_errors": 0, "knobs": 0, "knob_errors": 0}
     first = skip_post_reset(rec, skip_windows)

@@ -237,6 +237,7 @@ ONE_SHOT_TOOL = {
 
 class OneShotLlm(SearchTuner):
     tuner_name = "one_shot_llm"
+    uses_llm = True
 
     def __init__(self, *args, llm: LlmClient, max_tokens: int = 16000, **kwargs):
         super().__init__(*args, **kwargs)

@@ -9,7 +9,7 @@ import yaml
 from hyperion.analysis import analyze, load_grades, to_markdown
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.backend.replay import RecordingBackend, ReplayBackend, recorded_skip
-from hyperion.bench import BenchPlan, build_tuner, run_bench
+from hyperion.bench import BenchPlan, build_tuner, refuse_heldout_plan, run_bench
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
@@ -17,7 +17,7 @@ from hyperion.checks import check_backend, restart_test
 from hyperion.collector import Collector, LoadgenTail
 from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
-from hyperion.harness import EpisodeConfig
+from hyperion.harness import EpisodeConfig, HeldOutRefused
 from hyperion.llm import RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
@@ -33,6 +33,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--backend", choices=["scripted", "kvm", "replay"], default="scripted")
     p.add_argument("--testbed", type=Path, help="testbed config for --backend kvm")
     p.add_argument("--replay-file", type=Path, help="backend.jsonl recorded by --record-backend, for --backend replay")
+    p.add_argument("--recording-scenario", metavar="ID", help="the scenario id the replayed recording belongs to; needed for an LLM tuner when the recording has no scenario_id in its meta line and no audit.jsonl beside it")
     p.add_argument("--record-backend", action="store_true", help="record every metrics window, probe and knob access to backend.jsonl")
     p.add_argument("--llm", choices=["scripted", "anthropic"], default="scripted")
     p.add_argument("--script-dir", type=Path, help="scripted LLM transcripts named <scenario>_<role>.jsonl")
@@ -71,12 +72,14 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run one tuner on one scenario")
     run.add_argument("--scenario", type=Path, required=True)
     run.add_argument("--tuner", choices=names, default="hyperion")
+    run.add_argument("--final", action="store_true", help="a final run of a held-out scenario: without it, held-out scenarios are refused for LLM tuners")
     _common(run)
 
     bench = sub.add_parser("bench", help="run tuners x scenarios x repeats, rotating tuner order")
     bench.add_argument("--scenarios", type=Path, nargs="+", required=True)
     bench.add_argument("--tuners", nargs="+", choices=names, required=True)
     bench.add_argument("--repeats", type=int, default=3)
+    bench.add_argument("--final", action="store_true", help="a final run: without it, held-out scenarios are refused for LLM tuners")
     bench.add_argument("--max-total-usd", type=float, default=10.0, help="spend limit for the whole benchmark")
     _common(bench)
 
@@ -183,6 +186,7 @@ def _config(args) -> EpisodeConfig:
         block_windows=args.block_windows,
         stable_windows=args.stable_windows,
         screening=not args.no_screening,
+        final=args.final,
         limits=limits,
     )
 
@@ -226,7 +230,7 @@ def _backend_factory(args):
     if args.backend == "replay":
         if args.replay_file is None:
             raise SystemExit("--backend replay needs --replay-file")
-        return lambda scenario: ReplayBackend(args.replay_file, skip_windows=args.skip_windows)
+        return lambda scenario: ReplayBackend(args.replay_file, skip_windows=args.skip_windows, scenario_id=args.recording_scenario)
     if args.testbed is None:
         raise SystemExit("--backend kvm needs --testbed")
     testbed = load_testbed(args.testbed)
@@ -240,6 +244,7 @@ def _backend_factory(args):
 
 def cmd_run(args) -> int:
     scenario = load_scenario(args.scenario)
+    refuse_heldout_plan([scenario], [args.tuner], _config(args))
     run_id = f"{scenario.task.scenario_id}-{args.tuner}-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir = args.out / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -400,6 +405,14 @@ def cmd_knobs(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    try:
+        return _dispatch(args)
+    except HeldOutRefused as exc:
+        print(exc, file=sys.stderr)
+        return 2
+
+
+def _dispatch(args) -> int:
     if args.command == "run":
         return cmd_run(args)
     if args.command == "bench":

@@ -20,6 +20,7 @@ LOW_MODEL_CALLS_LEFT = 8
 
 class Episode(Harness):
     tuner_name = "hyperion"
+    uses_llm = True
 
     def __init__(
         self,

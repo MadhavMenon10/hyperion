@@ -74,7 +74,7 @@ def test_snapshot_evidence_counts_windows_after_the_skip_and_records_the_skipped
     summary = snapshot_evidence(NumberedBackend(spike_until=20), load_catalog(), sc, out, windows=12)
     assert (summary["windows"], summary["skip_windows"], summary["skip_source"], summary["first_measured_window"]) == (12, 20, "default", 21)
     lines = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
-    assert lines[0] == {"op": "meta", "skip_windows": 20, "source": "default"}
+    assert lines[0] == {"op": "meta", "skip_windows": 20, "source": "default", "scenario_id": "D2"}
     numbers = [r["data"]["window"] for r in lines if r["op"] == "window"]
     assert numbers == list(range(1, 33))
     assert len(ReplayBackend(out).windows) == 32
@@ -98,7 +98,7 @@ def test_snapshot_evidence_with_skip_0_starts_at_window_1_and_says_so(tmp_path):
     out = tmp_path / "snap0.jsonl"
     summary = snapshot_evidence(NumberedBackend(spike_until=20), load_catalog(), sc, out, windows=12, skip_windows=0, skip_source="flag")
     assert (summary["skip_windows"], summary["skip_source"], summary["first_measured_window"], summary["windows"]) == (0, "flag", 1, 12)
-    assert json.loads(out.read_text(encoding="utf-8").splitlines()[0]) == {"op": "meta", "skip_windows": 0, "source": "flag"}
+    assert json.loads(out.read_text(encoding="utf-8").splitlines()[0]) == {"op": "meta", "skip_windows": 0, "source": "flag", "scenario_id": "D2"}
     args = _parser().parse_args(["run", "--scenario", "a.yaml", "--backend", "replay", "--replay-file", str(out)])
     assert _config(args).skip_windows == 0
 

@@ -31,7 +31,32 @@ class EpisodeConfig:
     restore_on_exit: bool = True
     screening: bool = True
     screen_seed: int = 0
+    final: bool = False
     limits: Limits = field(default_factory=Limits)
+
+
+class HeldOutRefused(ValueError):
+    pass
+
+
+def heldout_refusal(scenario_id: str, split: str, final: bool) -> str | None:
+    if split == "heldout" and not final:
+        return f"refusing to run held-out scenario {scenario_id} without --final: held-out scenarios are off limits until the Gate 2 freeze"
+    return None
+
+
+def refuse_heldout(task: Task, backend: Backend, config: EpisodeConfig) -> None:
+    message = heldout_refusal(task.scenario_id, task.split, config.final)
+    if message:
+        raise HeldOutRefused(message)
+    if hasattr(backend, "scenario_id") and backend.scenario_id is None:
+        raise HeldOutRefused(
+            "refusing to replay a recording whose scenario can't be determined: it has no scenario_id in its meta line and no audit.jsonl beside it. "
+            "Declare the scenario it belongs to with --recording-scenario <ID>"
+        )
+    recorded = getattr(backend, "scenario_id", None)
+    if recorded is not None and recorded != task.scenario_id:
+        raise HeldOutRefused(f"refusing to replay a recording of scenario {recorded} as scenario {task.scenario_id}: an LLM tuner must replay the scenario the recording belongs to")
 
 
 class CommitRefused(Exception):
@@ -40,6 +65,7 @@ class CommitRefused(Exception):
 
 class Harness:
     tuner_name = "harness"
+    uses_llm = False
 
     def __init__(
         self,
@@ -50,6 +76,8 @@ class Harness:
         out_dir: Path | None = None,
         episode_id: str | None = None,
     ):
+        if self.uses_llm:
+            refuse_heldout(task, backend, config or EpisodeConfig())
         self.task = task
         self.backend = backend
         self.catalog = catalog

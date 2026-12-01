@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hyperion.backend.scripted import ScriptedBackend, ScriptedSystem
 from hyperion.models import CauseClass, Task
@@ -32,6 +32,11 @@ class Scenario(BaseModel):
     grade_diagnosis: bool = True
     planted_action: dict[str, Any] | None = None
     system: ScriptedSystem | None = None
+
+    @model_validator(mode="after")
+    def _task_carries_the_split(self) -> "Scenario":
+        self.task = self.task.model_copy(update={"split": self.split})
+        return self
 
     def decisions(self) -> list[str]:
         return list(self.expected_decisions) or DEFAULT_DECISIONS[self.kind]
