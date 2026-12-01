@@ -3,7 +3,13 @@ from statistics import fmean
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
-from hyperion.guard import Watch, baseline_means, check_window, harm_pct
+from hyperion.guard import (
+    WINDOWS_IN_A_ROW,
+    Watch,
+    baseline_means,
+    check_window,
+    harm_pct,
+)
 from hyperion.models import KnobValue, Verdict, WindowMetrics, metric_value
 from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
@@ -92,6 +98,7 @@ class ExperimentRunner:
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         means = None
         applied = "old"
+        streak: dict[Watch, tuple[int, int]] = {}
         for arm in arms:
             if arm != applied:
                 self._apply(new if arm == "new" else old)
@@ -103,7 +110,7 @@ class ExperimentRunner:
                 samples[arm].append(w)
                 if arm == "old" or means is None:
                     continue
-                harmed = check_window(w, means, self.state.task.guard_max_harm_pct)
+                harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW)
                 if harmed:
                     self._apply(old)
                     if restart:

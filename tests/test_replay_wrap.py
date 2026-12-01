@@ -50,7 +50,7 @@ def test_a_second_and_third_wrap_restart_at_the_same_place(tmp_path):
 
 
 def test_an_explicit_skip_decides_where_the_wrap_restarts(tmp_path):
-    scenario, out = snapshot(tmp_path)
+    _, out = snapshot(tmp_path)
     backend = ReplayBackend(out, skip_windows=25)
     for _ in range(32):
         backend.measure_window()
