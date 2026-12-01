@@ -54,24 +54,6 @@ class ScreenOutcome:
     settled: bool | None
 
 
-class StreakGuard:
-    def __init__(self, in_a_row: int):
-        self.in_a_row = in_a_row
-        self.counts: dict[str, tuple[int, int]] = {}
-
-    def tripped(self, window: WindowMetrics, harmed: list[str]) -> list[str]:
-        out = []
-        for name in harmed:
-            last, count = self.counts.get(name, (None, 0))
-            count = count + 1 if last == window.window - 1 else 1
-            self.counts[name] = (window.window, count)
-            if count >= self.in_a_row:
-                out.append(name)
-        for name in [n for n in self.counts if n not in harmed]:
-            del self.counts[name]
-        return out
-
-
 class RunnerError(Exception):
     pass
 
@@ -231,7 +213,6 @@ class ExperimentRunner:
         keys = list(old)
         new = {(c.knob, c.target): c.value for c in screen.candidates}
         limit = self.state.task.guard_max_harm_pct
-        in_a_row = WINDOWS_IN_A_ROW
         baseline = [self._measure() for _ in range(SCREEN_BASELINE_WINDOWS)]
         means = baseline_means(baseline, self.watches)
         history_start = len(self.history) - len(baseline)
@@ -244,13 +225,13 @@ class ExperimentRunner:
             changed = {key: value for key, value in wanted.items() if applied[key] != value}
             self._apply(changed)
             applied.update(changed)
-            streak = StreakGuard(in_a_row)
+            streak: dict[Watch, tuple[int, int]] = {}
             measured: list[WindowMetrics] = []
             censored = False
             for _ in range(SCREEN_RUN_WINDOWS):
                 w = self._measure()
                 measured.append(w)
-                harmed = streak.tripped(w, check_window(w, means, limit))
+                harmed = check_window(w, means, limit, streak, WINDOWS_IN_A_ROW)
                 if harmed:
                     censored = True
                     trips += 1

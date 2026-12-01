@@ -591,3 +591,63 @@ def test_the_reviewer_prompt_only_mentions_screens_when_screening_is_on(tmp_path
     assert on.reviewer.system == REVIEWER_SYSTEM
     assert "screen" not in off.reviewer.system.lower()
 
+
+def spike(backend, tenant, metric, factor, at):
+    measure = backend.measure_window
+    calls = [0]
+
+    def wrapped():
+        w = measure()
+        index = calls[0]
+        calls[0] += 1
+        if index not in at:
+            return w
+        data = w.tenants[tenant]
+        edited = data.model_copy(update={metric: getattr(data, metric) * factor})
+        return w.model_copy(update={"tenants": {**w.tenants, tenant: edited}})
+
+    backend.measure_window = wrapped
+
+
+def screen_with_spikes(tmp_path, at, tenant="t2", metric="throughput", factor=0.3, mutate=None):
+    ep, backend, _ = make([], [verdict("approve")], mutate=mutate, tmp_path=tmp_path)
+    spike(backend, tenant, metric, factor, at)
+    out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
+    assert not is_error
+    return out
+
+
+def test_one_bad_window_in_a_screen_run_does_not_censor_it(tmp_path):
+    out = screen_with_spikes(tmp_path, {4})
+    assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
+    assert not events(tmp_path, "guard_revert")
+
+
+def test_two_bad_windows_in_a_row_censor_a_screen_run(tmp_path):
+    out = screen_with_spikes(tmp_path, {4, 5})
+    assert out["guard_trips"] == 1 and out["censored_runs"] == 1
+    reverts = events(tmp_path, "guard_revert")
+    assert len(reverts) == 1 and reverts[0]["data"]["run"] == 0 and reverts[0]["data"]["harmed"] == ["t2.throughput"]
+
+
+def test_an_idle_tenants_spike_does_not_censor_a_screen_run(tmp_path):
+    def mutate(scenario):
+        scenario.system.tenants["t3"]["throughput"] = 0.2
+
+    out = screen_with_spikes(tmp_path, {4, 5}, tenant="t3", factor=0.05, mutate=mutate)
+    assert out["guard_trips"] == 0 and out["censored_runs"] == 0
+    assert not events(tmp_path, "guard_revert")
+
+
+def test_a_bad_window_ending_one_run_and_one_starting_the_next_do_not_combine(tmp_path):
+    out = screen_with_spikes(tmp_path, {5, 6})
+    assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
+    assert not events(tmp_path, "guard_revert")
+
+
+def test_screen_changes_without_a_runner_is_a_tool_error_not_an_assertion(tmp_path):
+    ep, _, _ = make([], [verdict("approve")], tmp_path=tmp_path)
+    ep.runner = None
+    out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
+    assert is_error and "runner" in out["error"]
+    assert ep.governor.experiments_left() == 6 and "S1" not in ep.state.screens

@@ -514,6 +514,9 @@ class Toolbox:
     def _t_screen_changes(self, args: ScreenIn) -> dict[str, Any]:
         ep = self.ep
         st = ep.state
+        runner = ep.runner
+        if runner is None:
+            raise ToolError("screen_changes needs the experiment runner, which is not set up yet. Wait until the episode has its baseline.")
         candidates = []
         for c in args.candidates:
             spec = ep.catalog.get(c.knob)
@@ -551,9 +554,8 @@ class Toolbox:
             rows=rows,
             seed=seed,
         )
-        assert ep.runner is not None
         try:
-            outcome = ep.runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
+            outcome = runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
         except RunnerError as exc:
             screen.gate_reasons = [str(exc)]
             raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
