@@ -202,7 +202,7 @@ def _backend_factory(args):
     if args.backend == "replay":
         if args.replay_file is None:
             raise SystemExit("--backend replay needs --replay-file")
-        return lambda scenario: ReplayBackend(args.replay_file)
+        return lambda scenario: ReplayBackend(args.replay_file, skip_windows=args.skip_windows)
     if args.testbed is None:
         raise SystemExit("--backend kvm needs --testbed")
     testbed = load_testbed(args.testbed)
@@ -260,7 +260,7 @@ def cmd_qualify(args) -> int:
 
 
 def cmd_noise(args) -> int:
-    skip = DEFAULT_SKIP_WINDOWS if args.skip_windows is None else args.skip_windows
+    skip, _ = _skip_windows(args)
     try:
         outcome = noise_study(load_scenario(args.scenario), _backend_factory(args), args.runs, args.windows, skip)
     except ValueError as exc:
