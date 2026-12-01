@@ -9,6 +9,7 @@ from hyperion.gate import check_value
 from hyperion.guard import harm_pct
 from hyperion.models import Change, Goal, KnobSpec, WindowMetrics, metric_value
 from hyperion.scenario import Scenario
+from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
 from hyperion.state import EpisodeState
 
 MIN_SIGNAL_TO_NOISE = 3.0
@@ -17,16 +18,10 @@ MIN_BLOCKS = 6
 MAX_BLOCKS = qualstats.MAX_DF + 1
 DROPPED_WINDOWS = 1
 DEFAULT_WINDOWS = 24
-DEFAULT_SKIP_WINDOWS = 20
-STUCK_AFTER_EXTRA_WINDOWS = 50
 
 
 def _measure_run(backend: Backend, windows: int, skip_windows: int) -> list[WindowMetrics]:
-    for _ in range(skip_windows + STUCK_AFTER_EXTRA_WINDOWS):
-        if backend.measure_window().window > skip_windows:
-            break
-    else:
-        raise ValueError(f"the backend's windows never passed window {skip_windows}")
+    skip_post_reset(backend, skip_windows)
     return [backend.measure_window() for _ in range(windows)]
 
 

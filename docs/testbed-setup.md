@@ -243,7 +243,7 @@ scripts/testbed/validate_cgroups.sh
 
 These run many resets. After a stop and start, run `scripts/testbed/reset.sh` first (inferred from `reset.sh`, which reverts the snapshots and starts the load generator and collector). The first reset after a boot also re-reads the VM disks once (`prewarm.sh`), which takes several minutes.
 
-Both commands below average 24 windows per run by default, as Madhav's session 3 references did, so no `--windows` flag is given. Six noise runs on the healthy scenario:
+Both commands below average 24 windows per run by default, as Madhav's session 3 references did, so no `--windows` flag is given. `noise` also drops the windows numbered 20 or below after each run's reset (`--skip-windows`), which adds 100 seconds per run. Six noise runs on the healthy scenario:
 
 ```bash
 .venv/bin/hyperion noise --scenario scenarios/n1.yaml --runs 6 --backend kvm --testbed /etc/hyperion/testbed.yaml --out /var/lib/hyperion/noise-n1.json

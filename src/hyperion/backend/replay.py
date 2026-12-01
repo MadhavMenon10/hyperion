@@ -17,6 +17,9 @@ class RecordingBackend:
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, default=str) + "\n")
 
+    def write_meta(self, **fields: Any) -> None:
+        self._log({"op": "meta", **fields})
+
     def measure_window(self) -> WindowMetrics:
         w = self.inner.measure_window()
         self._log({"op": "window", "data": w.model_dump(exclude_none=True)})
@@ -74,7 +77,7 @@ def recorded_skip(path: Path) -> tuple[int, str] | None:
 
 
 class ReplayBackend:
-    def __init__(self, path: Path, cycle: bool = True):
+    def __init__(self, path: Path, cycle: bool = True, skip_windows: int | None = None):
         self.windows: list[WindowMetrics] = []
         self.probes: dict[tuple[str, str], dict[str, Any]] = {}
         self.values: dict[tuple[str, str], KnobValue] = {}
@@ -95,6 +98,10 @@ class ReplayBackend:
         if not self.windows:
             raise BackendError(f"{path} has no recorded metrics windows")
         self.cycle = cycle
+        if skip_windows is None:
+            found = recorded_skip(path)
+            skip_windows = found[0] if found is not None else 0
+        self.restart_at = next((i for i, w in enumerate(self.windows) if w.window > skip_windows), 0)
         self.next = 0
         self.writes: list[tuple[str, str, KnobValue]] = []
 
@@ -102,7 +109,7 @@ class ReplayBackend:
         if self.next >= len(self.windows):
             if not self.cycle:
                 raise BackendError("recorded windows exhausted")
-            self.next = 0
+            self.next = self.restart_at
         w = self.windows[self.next]
         self.next += 1
         return w
