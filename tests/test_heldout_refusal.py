@@ -7,13 +7,14 @@ import yaml
 from hyperion import cli
 from hyperion.backend.replay import ReplayBackend
 from hyperion.backend.scripted import ScriptedBackend
+from hyperion.backend.system import BackendError
 from hyperion.bench import BenchPlan, build_tuner, run_bench
 from hyperion.catalog import load_catalog
 from hyperion.episode import Episode
 from hyperion.harness import EpisodeConfig, HeldOutRefused
 from hyperion.llm import ScriptedLlm
 from hyperion.noise import noise_study
-from hyperion.scenario import Scenario, load_scenario, scripted_backend
+from hyperion.scenario import Scenario, scripted_backend
 from hyperion.snapshot import snapshot_evidence
 from hyperion.tuners import DoNothing, OneShotLlm
 
@@ -199,10 +200,60 @@ def test_replaying_a_dev_recording_with_its_own_dev_scenario_is_allowed(tmp_path
     assert episode(scenario("dev", "DV"), backend=ReplayBackend(out)) is not None
 
 
-def test_a_recording_with_no_scenario_id_replays_for_the_scenario_given(tmp_path):
+def old_recording(tmp_path, split="dev", scenario_id="DV"):
     out = tmp_path / "old.jsonl"
-    src = record(tmp_path, "dev", "DV")
+    src = record(tmp_path, split, scenario_id)
     out.write_text("\n".join(line for line in src.read_text().splitlines() if '"op": "meta"' not in line) + "\n", encoding="utf-8")
-    assert ReplayBackend(out).scenario_id is None
-    assert episode(scenario("dev", "DV"), backend=ReplayBackend(out)) is not None
-    assert load_scenario is not None
+    assert not (tmp_path / "audit.jsonl").exists()
+    return out
+
+
+def test_an_old_format_recording_is_refused_for_an_llm_tuner_unless_its_scenario_is_declared(tmp_path):
+    out = old_recording(tmp_path)
+    replay = ReplayBackend(out)
+    assert replay.scenario_id is None
+    with pytest.raises(HeldOutRefused, match="can't be determined.*--recording-scenario <ID>"):
+        episode(scenario("dev", "DV"), backend=replay)
+    with pytest.raises(HeldOutRefused, match="can't be determined"):
+        episode(scenario("dev", "DV"), final=True, backend=replay)
+
+
+def test_an_old_recording_declared_as_a_heldout_id_is_refused(tmp_path):
+    out = old_recording(tmp_path, "heldout", "HX")
+    with pytest.raises(HeldOutRefused, match="held-out scenario HX without --final"):
+        episode(scenario("heldout"), backend=ReplayBackend(out, scenario_id="HX"))
+    with pytest.raises(HeldOutRefused, match="recording of scenario HX as scenario DV"):
+        episode(scenario("dev", "DV"), backend=ReplayBackend(out, scenario_id="HX"))
+
+
+def test_an_old_recording_declared_as_the_matching_dev_id_runs(tmp_path):
+    out = old_recording(tmp_path)
+    assert episode(scenario("dev", "DV"), backend=ReplayBackend(out, scenario_id="DV")) is not None
+    with pytest.raises(HeldOutRefused, match="recording of scenario DV as scenario DW"):
+        episode(scenario("dev", "DW"), backend=ReplayBackend(out, scenario_id="DV"))
+
+
+def test_a_declared_id_that_contradicts_the_recording_is_an_error(tmp_path):
+    out = record(tmp_path, "heldout", "HX")
+    with pytest.raises(BackendError, match="recording of scenario HX, but it was declared as scenario DV"):
+        ReplayBackend(out, scenario_id="DV")
+
+
+def test_a_non_llm_tuner_does_not_need_the_recording_declared(tmp_path):
+    out = old_recording(tmp_path)
+    sc = scenario("dev", "DV")
+    assert DoNothing(sc.task, ReplayBackend(out), load_catalog(), EpisodeConfig(), tmp_path, "r") is not None
+
+
+def test_the_cli_passes_the_declared_scenario_to_the_replay_backend(tmp_path, capsys):
+    out = old_recording(tmp_path)
+    held = scenario_file(tmp_path, "dev", "DV")
+    base = ["run", "--scenario", str(held), "--out", str(tmp_path / "runs"), "--backend", "replay", "--replay-file", str(out), "--skip-windows", "0", "--script-dir", str(tmp_path)]
+    for role in ("engineer", "reviewer"):
+        (tmp_path / f"dv_{role}.jsonl").write_text("", encoding="utf-8")
+    assert cli.main([*base, "--tuner", "hyperion"]) == 2
+    assert "--recording-scenario <ID>" in capsys.readouterr().err
+    assert cli.main([*base, "--tuner", "hyperion", "--recording-scenario", "HX"]) == 2
+    assert "recording of scenario HX as scenario DV" in capsys.readouterr().err
+    code = cli.main([*base, "--tuner", "hyperion", "--recording-scenario", "DV"])
+    assert code in (0, 1) and "refusing" not in capsys.readouterr().err

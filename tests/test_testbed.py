@@ -200,7 +200,7 @@ def test_record_then_replay_an_episode(tmp_path):
     rec = RecordingBackend(scripted_backend(sc), tmp_path / "backend.jsonl")
     first = Episode(sc.task, rec, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "a").run()
     assert first["status"] == "reported"
-    replay = ReplayBackend(tmp_path / "backend.jsonl")
+    replay = ReplayBackend(tmp_path / "backend.jsonl", scenario_id="D2")
     assert len(replay.windows) > 20 and ("thread_placement", "host") in replay.probes
     second = Episode(sc.task, replay, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "b").run()
     assert second["status"] == "reported"

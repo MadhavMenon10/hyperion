@@ -99,7 +99,7 @@ def recorded_scenario(path: Path) -> str | None:
 
 
 class ReplayBackend:
-    def __init__(self, path: Path, cycle: bool = True, skip_windows: int | None = None):
+    def __init__(self, path: Path, cycle: bool = True, skip_windows: int | None = None, scenario_id: str | None = None):
         self.windows: list[WindowMetrics] = []
         self.probes: dict[tuple[str, str], dict[str, Any]] = {}
         self.values: dict[tuple[str, str], KnobValue] = {}
@@ -120,7 +120,10 @@ class ReplayBackend:
         if not self.windows:
             raise BackendError(f"{path} has no recorded metrics windows")
         self.cycle = cycle
-        self.scenario_id = recorded_scenario(path)
+        recorded = recorded_scenario(path)
+        if recorded is not None and scenario_id is not None and recorded != scenario_id:
+            raise BackendError(f"{path} is a recording of scenario {recorded}, but it was declared as scenario {scenario_id}")
+        self.scenario_id = recorded if recorded is not None else scenario_id
         if skip_windows is None:
             found = recorded_skip(path)
             skip_windows = found[0] if found is not None else 0

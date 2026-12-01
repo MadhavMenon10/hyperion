@@ -49,6 +49,11 @@ def refuse_heldout(task: Task, backend: Backend, config: EpisodeConfig) -> None:
     message = heldout_refusal(task.scenario_id, task.split, config.final)
     if message:
         raise HeldOutRefused(message)
+    if hasattr(backend, "scenario_id") and backend.scenario_id is None:
+        raise HeldOutRefused(
+            "refusing to replay a recording whose scenario can't be determined: it has no scenario_id in its meta line and no audit.jsonl beside it. "
+            "Declare the scenario it belongs to with --recording-scenario <ID>"
+        )
     recorded = getattr(backend, "scenario_id", None)
     if recorded is not None and recorded != task.scenario_id:
         raise HeldOutRefused(f"refusing to replay a recording of scenario {recorded} as scenario {task.scenario_id}: an LLM tuner must replay the scenario the recording belongs to")

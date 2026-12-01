@@ -33,6 +33,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--backend", choices=["scripted", "kvm", "replay"], default="scripted")
     p.add_argument("--testbed", type=Path, help="testbed config for --backend kvm")
     p.add_argument("--replay-file", type=Path, help="backend.jsonl recorded by --record-backend, for --backend replay")
+    p.add_argument("--recording-scenario", metavar="ID", help="the scenario id the replayed recording belongs to; needed for an LLM tuner when the recording has no scenario_id in its meta line and no audit.jsonl beside it")
     p.add_argument("--record-backend", action="store_true", help="record every metrics window, probe and knob access to backend.jsonl")
     p.add_argument("--llm", choices=["scripted", "anthropic"], default="scripted")
     p.add_argument("--script-dir", type=Path, help="scripted LLM transcripts named <scenario>_<role>.jsonl")
@@ -229,7 +230,7 @@ def _backend_factory(args):
     if args.backend == "replay":
         if args.replay_file is None:
             raise SystemExit("--backend replay needs --replay-file")
-        return lambda scenario: ReplayBackend(args.replay_file, skip_windows=args.skip_windows)
+        return lambda scenario: ReplayBackend(args.replay_file, skip_windows=args.skip_windows, scenario_id=args.recording_scenario)
     if args.testbed is None:
         raise SystemExit("--backend kvm needs --testbed")
     testbed = load_testbed(args.testbed)
