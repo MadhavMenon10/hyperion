@@ -2,7 +2,7 @@
 
 **Read this first.** This file is the shared starting point for everyone on the team and for every AI agent working in this repo. It says what the project is, where it stands, what each person is doing and why, and the rules we work by. Decisions are recorded in `docs/decisions.md`; if this file and that one ever disagree, `docs/decisions.md` wins.
 
-- **Last updated:** 2026-11-30 (evening), `main` at `e27aec7`.
+- **Last updated:** 2026-11-30 (late evening), `main` at `cb42086`.
 - **Maintained by:** Najam. Anyone can propose a correction in a PR.
 - **This file replaces** the per-person context files emailed on Nov 28. Those are out of date.
 
@@ -23,7 +23,7 @@
 ## 2. How we work
 
 - **Pull requests:** nothing goes straight to `main`. Branch protection is on, CI (the test suite) must pass, and `CODEOWNERS` requires a review from Madhav or Najam. Pushing after an approval dismisses it. You can't approve your own PR.
-- **Shared interfaces** (section 12) are never changed alone. Propose the change to the owner and every consumer first.
+- **Shared interfaces** (section 13) are never changed alone. Propose the change to the owner and every consumer first.
 - **Code style:** no comments or docstrings (decision 13). The statistics modules `qualstats.py`, `verdictstats.py` and `latency_hist.py` may keep docstrings that define what a number means and where a table came from.
 - **Checks on every PR:** the full test suite passes, ruff adds no new findings compared with `main`, and the mypy error count doesn't go up. gitleaks finds no secrets.
 - **Secrets:** none in code, logs, prompts, commits or chat (API keys, passwords, AWS account IDs). Never paste a password or an MFA code into an AI chat.
@@ -49,17 +49,27 @@
 | #14 | Qualify on request-level percentiles, save every run's windows, skip the post-reset spike |
 | #15 | Skip the post-reset windows before the episode baseline; replay reads its skip from the recording or its audit, never from window numbers |
 | #17 | Session 4b fixes: stop guest timers on reset, log the testbed's own steal and t1's thread placement, D1 cap 0.55 |
+| #18 | Interval rules for the success criteria (T6): t-intervals for the comparisons, Wilson intervals for the rates |
+| #22 | The guard (decision 15): 2 bad windows in a row, idle non-goal tenants skipped, a latency goal also watches the goal tenant's rps |
+| #23 | Session 5 timers: stop every guest timer, hold snap refreshes, log the job queue after the clock jump |
 
 ### Open
 
-| PR | What | Waiting on |
+Merge order for the screening work: #21, #26, #28, #27, #29. #28 and #27 merge main in at their turn, after #22 and #23, which are already merged.
+
+| PR | What | Status |
 | --- | --- | --- |
-| #10 | Honest verdict intervals: design, implementation, calibration tooling | Najam's Dec 2 decision on experiment length and scale |
-| #16 | Testbed ID proposal (T7 step 1); decisions posted on the PR | Madhav to confirm item 7; code after #10 merges |
-| #18 | Interval rules for the success criteria (T6) | Madhav's review |
-| #19 | One shared post-reset skip helper, applied to `noise` and `snapshot-evidence` | Draft |
+| #10 | Honest verdict intervals: design, implementation, calibration tooling | Draft, waiting on Najam's Dec 2 decision on experiment length and scale |
+| #16 | Testbed ID proposal (T7 step 1); decisions posted on the PR | Waiting on Madhav to confirm item 7; code after #10 merges |
+| #19 | One shared post-reset skip helper, applied to `noise` and `snapshot-evidence` | Madhav asked for a fix: replay wraps back into the post-reset spike. Fix pushed, waiting on re-review |
 | #20 | The prediction metric must fit its tenant | Draft |
-| #21 | Lumen as a per-role LLM endpoint, with coin budgeting | Draft |
+| #21 | Lumen as a per-role LLM endpoint, with coin budgeting | Draft, merges first in the screening order |
+| #24 | `query_timeseries` refuses a metric that does not fit the tenant; `record_hypothesis` says how to add a hypothesis | Draft, stacked on #20 |
+| #25 | This team context and the `CLAUDE.md` and `AGENTS.md` pointers | Draft, Madhav's review |
+| #26 | Screening S1: the engine (`screening.py`), the simulation and its results | Draft |
+| #27 | Screening S2: `screen_changes`, its gate, runner and prompt wiring; screens charged by windows | Draft, stacked on #26 |
+| #28 | Decisions 16 (agent freeze tied to held-out data) and 17 (screening committed) | Draft, merge after #26 |
+| #29 | Live smoke test of `screen_changes` on Lumen | Draft, stacked on #27 |
 
 ## 4. What the hardware sessions found
 
@@ -185,7 +195,7 @@ An experiment alternates old and new settings in old/new/new/old blocks of 3 win
 
 **Tools** (typed, no shell): `snapshot_metrics`, `query_timeseries`, `run_probe`, `read_config`, `search_knobs`, `record_hypothesis`, `propose_experiment` (up to 3 changes plus a prediction and evidence IDs; returns a verdict computed by code), `commit` / `revert`, `schedule_restart`, `submit_report`.
 
-**Not LLM:** the safety gate (catalog, ranges, 50% step limit, 3-change cap, deny-list, reserved CPU 0), the experiment runner, the guard (reverts a change if any tenant's goal metric is more than 20% worse in a window), the budget governor, untrusted-text handling for anything read from guests, and the audit log.
+**Not LLM:** the safety gate (catalog, ranges, 50% step limit, 3-change cap, deny-list, reserved CPU 0), the experiment runner, the guard (decision 15, merged in #22: it reverts a change when a watched metric is more than 20% worse in 2 windows in a row; idle non-goal tenants, with a baseline median below 5, are not watched; a latency goal also watches the goal tenant's requests/s), the budget governor, untrusted-text handling for anything read from guests, and the audit log.
 
 **Per-episode caps:** 6 experiments, 80 LLM calls, 150 tool calls, 30 minutes, $3 (decision 2 lowers this to $1; not implemented yet). Lumen calls are capped in coins (`--max-coins`, default 2.0, in #21).
 
@@ -193,7 +203,7 @@ An experiment alternates old and new settings in old/new/new/old blocks of 3 win
 
 **Coming changes:**
 - **Experiment screening** (section 11). Committed: it ships in the final runs. Dec 2 (merged, live Lumen episodes clean, real-guard simulation) and Dec 5 (Session 6 on hardware) are fix-by deadlines, not keep-or-drop points. The `--no-screening` switch stays, for the ablation (Hyperion with and without screening) and as a last-resort emergency switch.
-- **The guard (Madhav, #22, approved):** a watch trips only on 2 consecutive windows more than 20% worse; idle non-goal tenants (baseline median below 5) are not watched; a latency goal also watches the goal tenant's requests/s, so a dead Memcached no longer reads as an improvement. On the 4b recordings, false trips with no change drop from 41%, 29% and 36% (n1, d2, d4) to 5.8%, 10.5% and 0%.
+- **The guard (decision 15, merged in #22):** a watch trips only on 2 consecutive windows more than 20% worse; idle non-goal tenants (baseline median below 5) are not watched; a latency goal also watches the goal tenant's requests/s, so a dead Memcached no longer reads as an improvement. On the 4b recordings, false trips with no change drop from 41%, 29% and 36% (n1, d2, d4) to 5.8%, 10.5% and 0%.
 
 ## 11. Experiment screening (the professor's suggestion, Nov 29)
 
@@ -208,13 +218,15 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 **Results, healthy and bursty noise, 24-window experiments:** screen + confirm + pair found the fix in every scenario (100%), including the cancellation case and fixes needing two knobs together, and committed a useless change in 0 to 4% of episodes. One at a time found a single fix 92 to 93% of the time, never found a two-knob fix, and committed useless changes much more often when nothing was wrong.
 
-**The catch was the guard.** The old one-window guard tripped on noise often enough (it was also watching idle tenants, which the simulation didn't model) to cut the screen to 68% on the 47% fix in d2 noise (98 to 100% without the guard). With "2 windows in a row" on t1, the screen reached about 94% at 24 windows. Madhav's #22 is the real fix (section 10). The screening PR reruns the simulation with the real guard watching every tenant.
+**The catch was the guard.** The old one-window guard tripped on noise often enough (it was also watching idle tenants, which the simulation didn't model) to cut the screen to 68% on the 47% fix in d2 noise (98 to 100% without the guard). With "2 windows in a row" on t1, the screen reached about 94% at 24 windows. Madhav's #22 is the real fix and is merged (section 10). The screening PR reruns the simulation with the real guard watching every tenant.
 
 **Not verified:** one recording per noise state; thresholds shift between runs; a fix is modeled as a shift on the faulted noise; one washout window per change; only t1's p99 is modeled (not other tenants); the decision rule is a calibrated regression, not the Dec 2 verdict rule.
 
-**How it works in the agent (Najam's decisions, Nov 30):** a new tool, `screen_changes`, takes 3 to 6 candidate changes. The harness (code, not the LLM) builds a resolution IV design, the gate checks every candidate and every run's combination, the reviewer approves once, and the runner measures 16 short runs with the guard on every window and everything rolled back. It costs 2 of the episode's 6 experiments. A screen only ranks candidates and can never be committed: the agent confirms the best one with a normal `propose_experiment` (and tries the top two together if that fails). Restart-only knobs can't be screened. Built in two PRs (S1 engine, S2 agent wiring).
+**How it works in the agent (Najam's decisions, Nov 30):** a new tool, `screen_changes`, takes 3 to 6 candidate changes. The harness (code, not the LLM) builds a resolution IV design, the gate checks every candidate and every run's combination, the reviewer approves once, and the runner measures 16 short runs with the guard on every window and everything rolled back. A screen is charged by the windows it measures (54 against 12 for an experiment at the default config), so it costs 5 of the episode's 6 experiments there and 3 at 24-window experiments; the cost depends on the experiment length decided on Dec 2. A screen only ranks candidates and can never be committed: the agent confirms the best one with a normal `propose_experiment` (and tries the top two together if that fails). Restart-only knobs can't be screened. Built in two PRs (S1 engine, S2 agent wiring).
 
 **The professor's follow-up** ("you don't try a specific method only once") is the multi-pool idea from covid testing (each sample in several pools, then a second round). Our design already does this: each candidate is on in 8 of 16 runs with different companions, and nothing is kept without a solo retest. A rescreen of inconclusive candidates is being simulated before it goes into the prompt.
+
+**Screen diagnosis (Nov 30).** In a live smoke test Nemotron called `screen_changes` 0 of 10 times. That came from the single-cause D2 test, where only one hypothesis is really open. On a multi-cause test (four open hypotheses, two real effects) it screened 6 of 10 times with the current prompt and 3 of 10 with a reworded one. The gap is not significant, but nothing showed the rewording helps, so it was reverted and the prompt that was measured stays. Screens are now charged by the windows they measure, not a flat 2 experiments.
 
 ## 12. LLMs, budget and the pilot
 
@@ -251,8 +263,8 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 - **Testbed:** build najam-1 (runbook `docs/testbed-setup.md`), compare its stock profile with `profiles.yaml`. **Session 5 (Dec 3 to 4):** qualify scenarios. **Session 6 (Dec 5):** the live agent on dev scenarios. **Dec 7 to 10:** final runs for his half.
 
 ### Madhav: his testbed, sessions, injectors, reset
-- **Next session:** confirm the timer fix and the state log, D1 at 0.55, and the spike gone; the #17 follow-ups (stop all guest timers, `snap refresh --hold`, log `systemctl list-jobs` after the clock sync).
-- **Guard:** decide on "2 in a row".
+- **Next session:** confirm the timer fix and the state log, D1 at 0.55, and the spike gone; the #17 follow-ups (stop all guest timers, `snap refresh --hold`, log `systemctl list-jobs` after the clock sync) are done in #23, merged.
+- **Guard:** his decision (2 in a row, idle tenants skipped) is decision 15, merged in #22.
 - **D8 and D10 injectors** once Nathan's metrics exist.
 - **Dec 3 to 4:** qualify scenarios on madhav-1 alongside Session 5. **Dec 7 to 10:** final runs for his half. Report: the Setup section and the teardown.
 
@@ -276,7 +288,7 @@ The professor suggested having the LLM propose many variations or sweeps of nume
 
 | Date | Milestone |
 | --- | --- |
-| Mon Nov 30 | Screening being built; guard fix approved (#22); pilot running |
+| Mon Nov 30 | Screening being built; guard fix merged (#22); pilot running |
 | Tue Dec 1 | najam-1 ready |
 | Wed Dec 2 | Verdict length and scale, skip length, final model, final-run budget; screening merged (fix-by) |
 | Thu Dec 3 to Fri Dec 4 | Session 5 (najam-1) and qualification on both testbeds |
