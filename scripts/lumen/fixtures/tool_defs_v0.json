@@ -1,0 +1,520 @@
+[
+ {
+  "name": "snapshot_metrics",
+  "description": "Measure one 5-second window now and return every tenant's and the host's metrics, with the episode baseline means.",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "query_timeseries",
+  "description": "Return one metric's values over the most recent measured windows.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tenant": {
+     "type": "string",
+     "description": "VM name, or 'host'."
+    },
+    "metric": {
+     "type": "string",
+     "enum": [
+      "cpu_pct",
+      "ipc",
+      "p50_us",
+      "p999_us",
+      "p99_us",
+      "rps",
+      "runq",
+      "steal_pct",
+      "throughput"
+     ]
+    },
+    "last_n": {
+     "type": "integer",
+     "description": "How many recent windows, at most 60."
+    }
+   },
+   "required": [
+    "tenant",
+    "metric",
+    "last_n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "run_probe",
+  "description": "Run one fixed read-only measurement. Probes: perf_counters (both): Cycles, instructions and IPC for the host or a VM's vCPU threads.; runqueue_delay (both): Time runnable threads waited for a CPU, per CPU.; interrupts_per_cpu (both): Interrupt counts per CPU and per source over the last window.; memory_stats (both): Free memory, huge pages, compaction stalls, KSM counters.; swap_stats (both): Swap use and swap-in and swap-out rates.; cgroup_cpu_stats (host): Per-VM cgroup CPU usage and throttling counts.; thread_placement (host): Which host CPUs each VM's vCPU, emulator and vhost threads ran on, with CPU sibling pairs.; network_stats (both): Packets, drops, socket backlog overflows and retransmits.; disk_stats (both): IO throughput, latency, queue depth and dirty page counts.; process_list (vm): Top processes inside a guest by CPU use.; app_stats (vm): Statistics reported by the application in the guest, such as memcached stats.; kernel_log (both): Recent kernel log lines.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "probe": {
+     "type": "string",
+     "enum": [
+      "app_stats",
+      "cgroup_cpu_stats",
+      "disk_stats",
+      "interrupts_per_cpu",
+      "kernel_log",
+      "memory_stats",
+      "network_stats",
+      "perf_counters",
+      "process_list",
+      "runqueue_delay",
+      "swap_stats",
+      "thread_placement"
+     ]
+    },
+    "target": {
+     "type": "string",
+     "description": "'host' or a VM name."
+    }
+   },
+   "required": [
+    "probe",
+    "target"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "read_config",
+  "description": "Read current values of catalog knobs for one target, and optionally the CPU topology and pinning.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "knobs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "target": {
+     "type": "string",
+     "description": "'host' or a VM name."
+    },
+    "include_topology": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "knobs",
+    "target",
+    "include_topology"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "search_knobs",
+  "description": "Search the knob catalog by keywords. Returns each knob's layer, type, range or choices, unit, restart need, risk and description.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string"
+    },
+    "layer": {
+     "type": "string",
+     "enum": [
+      "host",
+      "guest",
+      "app",
+      "any"
+     ]
+    }
+   },
+   "required": [
+    "query",
+    "layer"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "record_hypothesis",
+  "description": "Add a hypothesis, or update one by passing its id. Pass an empty hypothesis_id to add a new one.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "hypothesis_id": {
+     "type": "string"
+    },
+    "statement": {
+     "type": "string"
+    },
+    "cause_class": {
+     "type": "string",
+     "enum": [
+      "cpu",
+      "memory",
+      "interrupts",
+      "network",
+      "disk",
+      "virtualization",
+      "application",
+      "none",
+      "outside_tuning"
+     ]
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "open",
+      "supported",
+      "refuted"
+     ]
+    },
+    "evidence_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "E ids, or ids of measured experiments (X) and screens (S)."
+    }
+   },
+   "required": [
+    "hypothesis_id",
+    "statement",
+    "cause_class",
+    "status",
+    "evidence_ids"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "propose_experiment",
+  "description": "Test 1 to 3 live knob changes. The change is checked, reviewed, measured against an interleaved control, then rolled back. Returns the verdict. Uses one experiment from the budget if it is measured.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "changes": {
+     "type": "array",
+     "description": "1 to 3 knob changes.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "knob": {
+        "type": "string",
+        "description": "Catalog knob name."
+       },
+       "target": {
+        "type": "string",
+        "description": "'host' for host-wide knobs, otherwise the VM name."
+       },
+       "value": {
+        "type": "string",
+        "description": "New value as a string, e.g. '2-3', '50000', 'never'."
+       }
+      },
+      "required": [
+       "knob",
+       "target",
+       "value"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "hypothesis_id": {
+     "type": "string",
+     "description": "The hypothesis this experiment tests, e.g. H1."
+    },
+    "evidence_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Evidence ids that support the hypothesis: E ids, or ids of measured experiments (X) and screens (S)."
+    },
+    "prediction": {
+     "type": "object",
+     "properties": {
+      "tenant": {
+       "type": "string"
+      },
+      "metric": {
+       "type": "string",
+       "enum": [
+        "cpu_pct",
+        "ipc",
+        "p50_us",
+        "p999_us",
+        "p99_us",
+        "rps",
+        "runq",
+        "steal_pct",
+        "throughput"
+       ]
+      },
+      "expected": {
+       "type": "string",
+       "enum": [
+        "improve",
+        "no_change",
+        "worsen"
+       ]
+      }
+     },
+     "required": [
+      "tenant",
+      "metric",
+      "expected"
+     ],
+     "additionalProperties": false
+    },
+    "rationale": {
+     "type": "string",
+     "description": "One or two sentences on why this tests the hypothesis."
+    }
+   },
+   "required": [
+    "changes",
+    "hypothesis_id",
+    "evidence_ids",
+    "prediction",
+    "rationale"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "screen_changes",
+  "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "candidates": {
+     "type": "array",
+     "description": "3 to 6 candidate changes, each with the hypothesis it tests.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "knob": {
+        "type": "string",
+        "description": "Catalog knob name."
+       },
+       "target": {
+        "type": "string",
+        "description": "'host' for host-wide knobs, otherwise the VM name."
+       },
+       "value": {
+        "type": "string",
+        "description": "New value as a string, e.g. '2-3', '50000', 'never'."
+       },
+       "hypothesis_id": {
+        "type": "string",
+        "description": "The hypothesis this candidate tests, e.g. H1."
+       }
+      },
+      "required": [
+       "knob",
+       "target",
+       "value",
+       "hypothesis_id"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "evidence_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Evidence ids that support the hypotheses: E ids, or ids of measured experiments (X) and screens (S)."
+    },
+    "rationale": {
+     "type": "string",
+     "description": "One or two sentences on why these candidates are worth screening."
+    }
+   },
+   "required": [
+    "candidates",
+    "evidence_ids",
+    "rationale"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "schedule_restart",
+  "description": "Like propose_experiment, for knobs that need a VM or service restart. Measured before and after, so the verdict is lower confidence.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "changes": {
+     "type": "array",
+     "description": "1 to 3 knob changes.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "knob": {
+        "type": "string",
+        "description": "Catalog knob name."
+       },
+       "target": {
+        "type": "string",
+        "description": "'host' for host-wide knobs, otherwise the VM name."
+       },
+       "value": {
+        "type": "string",
+        "description": "New value as a string, e.g. '2-3', '50000', 'never'."
+       }
+      },
+      "required": [
+       "knob",
+       "target",
+       "value"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "hypothesis_id": {
+     "type": "string",
+     "description": "The hypothesis this experiment tests, e.g. H1."
+    },
+    "evidence_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Evidence ids that support the hypothesis: E ids, or ids of measured experiments (X) and screens (S)."
+    },
+    "prediction": {
+     "type": "object",
+     "properties": {
+      "tenant": {
+       "type": "string"
+      },
+      "metric": {
+       "type": "string",
+       "enum": [
+        "cpu_pct",
+        "ipc",
+        "p50_us",
+        "p999_us",
+        "p99_us",
+        "rps",
+        "runq",
+        "steal_pct",
+        "throughput"
+       ]
+      },
+      "expected": {
+       "type": "string",
+       "enum": [
+        "improve",
+        "no_change",
+        "worsen"
+       ]
+      }
+     },
+     "required": [
+      "tenant",
+      "metric",
+      "expected"
+     ],
+     "additionalProperties": false
+    },
+    "rationale": {
+     "type": "string",
+     "description": "One or two sentences on why this tests the hypothesis."
+    }
+   },
+   "required": [
+    "changes",
+    "hypothesis_id",
+    "evidence_ids",
+    "prediction",
+    "rationale"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "commit",
+  "description": "Keep the changes of a measured experiment whose verdict improved the goal and was fair to other tenants.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "experiment_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "experiment_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "revert",
+  "description": "Undo the changes of a committed experiment.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "experiment_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "experiment_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "submit_report",
+  "description": "End the episode with your conclusion.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "decision": {
+     "type": "string",
+     "enum": [
+      "fixed",
+      "improved",
+      "no_action",
+      "cannot_fix"
+     ]
+    },
+    "cause_class": {
+     "type": "string",
+     "enum": [
+      "cpu",
+      "memory",
+      "interrupts",
+      "network",
+      "disk",
+      "virtualization",
+      "application",
+      "none",
+      "outside_tuning"
+     ]
+    },
+    "summary": {
+     "type": "string",
+     "description": "Three to six sentences: the cause, the evidence, what you changed."
+    },
+    "evidence_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "E ids, or ids of measured experiments (X) and screens (S)."
+    }
+   },
+   "required": [
+    "decision",
+    "cause_class",
+    "summary",
+    "evidence_ids"
+   ],
+   "additionalProperties": false
+  }
+ }
+]

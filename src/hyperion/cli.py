@@ -42,6 +42,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     p.add_argument("--no-fallbacks", action="store_true")
     p.add_argument("--no-strict-tools", action="store_true")
+    p.add_argument("--no-screening", action="store_true", help="do not offer screen_changes and leave step 5 out of the engineer prompt")
     p.add_argument("--record", action="store_true", help="record LLM responses so runs can be replayed")
     p.add_argument("--budget", type=int, default=6, help="experiments per episode")
     p.add_argument("--max-usd", type=float, default=3.0, help="spend limit per episode")
@@ -178,6 +179,7 @@ def _config(args) -> EpisodeConfig:
         skip_source=source,
         block_windows=args.block_windows,
         stable_windows=args.stable_windows,
+        screening=not args.no_screening,
         limits=limits,
     )
 

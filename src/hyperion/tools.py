@@ -9,10 +9,16 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_core import PydanticCustomError
 
-from hyperion.gate import check_change_set
+from hyperion.gate import (
+    MAX_SCREEN_CANDIDATES,
+    MIN_SCREEN_CANDIDATES,
+    check_change_set,
+    check_screen,
+)
 from hyperion.harness import CommitRefused
 from hyperion.models import (
     CAUSE_CLASSES,
@@ -23,9 +29,11 @@ from hyperion.models import (
     ChangeSet,
     Prediction,
     Report,
+    ScreenDesign,
     metric_value,
 )
-from hyperion.runner import RunnerError
+from hyperion.runner import RunnerError, screen_cost
+from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
 from hyperion.untrusted import wrap_untrusted
 
 if TYPE_CHECKING:
@@ -71,13 +79,28 @@ _CHANGES = {
 _EXPERIMENT = _obj({
     "changes": _CHANGES,
     "hypothesis_id": {"type": "string", "description": "The hypothesis this experiment tests, e.g. H1."},
-    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypothesis."},
+    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypothesis: E ids, or ids of measured experiments (X) and screens (S)."},
     "prediction": _obj({
         "tenant": _STR,
         "metric": {"type": "string", "enum": ALL_METRICS},
         "expected": {"type": "string", "enum": ["improve", "no_change", "worsen"]},
     }),
     "rationale": {"type": "string", "description": "One or two sentences on why this tests the hypothesis."},
+})
+
+_SCREEN = _obj({
+    "candidates": {
+        "type": "array",
+        "description": "3 to 6 candidate changes, each with the hypothesis it tests.",
+        "items": _obj({
+            "knob": {"type": "string", "description": "Catalog knob name."},
+            "target": {"type": "string", "description": "'host' for host-wide knobs, otherwise the VM name."},
+            "value": {"type": "string", "description": "New value as a string, e.g. '2-3', '50000', 'never'."},
+            "hypothesis_id": {"type": "string", "description": "The hypothesis this candidate tests, e.g. H1."},
+        }),
+    },
+    "evidence_ids": {"type": "array", "items": _STR, "description": "Evidence ids that support the hypotheses: E ids, or ids of measured experiments (X) and screens (S)."},
+    "rationale": {"type": "string", "description": "One or two sentences on why these candidates are worth screening."},
 })
 
 TOOL_DEFS: list[dict[str, Any]] = [
@@ -128,13 +151,18 @@ TOOL_DEFS: list[dict[str, Any]] = [
             "statement": _STR,
             "cause_class": {"type": "string", "enum": list(CAUSE_CLASSES)},
             "status": {"type": "string", "enum": ["open", "supported", "refuted"]},
-            "evidence_ids": {"type": "array", "items": _STR},
+            "evidence_ids": {"type": "array", "items": _STR, "description": "E ids, or ids of measured experiments (X) and screens (S)."},
         }),
     },
     {
         "name": "propose_experiment",
         "description": "Test 1 to 3 live knob changes. The change is checked, reviewed, measured against an interleaved control, then rolled back. Returns the verdict. Uses one experiment from the budget if it is measured.",
         "input_schema": _EXPERIMENT,
+    },
+    {
+        "name": "screen_changes",
+        "description": "Test 3 to 6 candidate changes together in one measured design. Each candidate's effect is estimated separately. Costs 2 experiments. A screen cannot be committed: confirm the best candidate with propose_experiment.",
+        "input_schema": _SCREEN,
     },
     {
         "name": "schedule_restart",
@@ -158,7 +186,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
             "decision": {"type": "string", "enum": ["fixed", "improved", "no_action", "cannot_fix"]},
             "cause_class": {"type": "string", "enum": list(CAUSE_CLASSES)},
             "summary": {"type": "string", "description": "Three to six sentences: the cause, the evidence, what you changed."},
-            "evidence_ids": {"type": "array", "items": _STR},
+            "evidence_ids": {"type": "array", "items": _STR, "description": "E ids, or ids of measured experiments (X) and screens (S)."},
         }),
     },
 ]
@@ -250,6 +278,27 @@ class ExperimentIn(_In):
     rationale: str = Field(max_length=2000)
 
 
+class ScreenCandidateIn(_In):
+    knob: str
+    target: str
+    value: str
+    hypothesis_id: str
+
+
+class ScreenIn(_In):
+    candidates: list[ScreenCandidateIn]
+    evidence_ids: list[str]
+    rationale: str = Field(max_length=2000)
+
+    @model_validator(mode="after")
+    def _no_duplicate_candidates(self) -> "ScreenIn":
+        keys = [(c.knob, c.target) for c in self.candidates]
+        repeated = sorted({k for k in keys if keys.count(k) > 1})
+        if repeated:
+            raise ValueError(f"each (knob, target) may appear once in a screen, repeated: {repeated}")
+        return self
+
+
 class ExperimentRef(_In):
     experiment_id: str
 
@@ -270,6 +319,7 @@ INPUTS = {
     "record_hypothesis": HypothesisIn,
     "propose_experiment": ExperimentIn,
     "schedule_restart": ExperimentIn,
+    "screen_changes": ScreenIn,
     "commit": ExperimentRef,
     "revert": ExperimentRef,
     "submit_report": ReportIn,
@@ -290,12 +340,24 @@ class Toolbox:
         self.ep = episode
 
     def definitions(self) -> list[dict[str, Any]]:
-        return TOOL_DEFS
+        if self.ep.config.screening:
+            return json.loads(json.dumps(TOOL_DEFS).replace("Costs 2 experiments.", f"Costs {self.screen_cost_for_description()} experiments with the current experiment length."))
+        kept = [t for t in TOOL_DEFS if t["name"] != "screen_changes"]
+        return json.loads(json.dumps(kept).replace(" and screens (S)", ""))
+
+    def screen_cost_for_description(self) -> int:
+        block = self.ep.config.block_windows
+        return max(screen_cost(design_runs(k), block) for k in range(MIN_CANDIDATES, MAX_CANDIDATES + 1))
+
+    def tool_names(self) -> list[str]:
+        return [t["name"] for t in self.definitions()]
 
     def dispatch(self, name: str, raw: Any) -> tuple[dict[str, Any], bool]:
+        if name in PROBES:
+            return {"error": f"{name!r} is a probe, not a tool. Call run_probe with probe={name!r} and a target."}, True
         model = INPUTS.get(name)
-        if model is None:
-            return {"error": f"unknown tool {name!r}"}, True
+        if model is None or (name == "screen_changes" and not self.ep.config.screening):
+            return {"error": f"unknown tool {name!r}. Valid tools: {', '.join(self.tool_names())}"}, True
         try:
             args = model.model_validate(raw)
         except ValidationError as exc:
@@ -395,8 +457,8 @@ class Toolbox:
             rationale=args.rationale,
         )
 
-    def _prefetch(self, cs: ChangeSet) -> None:
-        for c in cs.changes:
+    def _prefetch(self, changes: list[Change]) -> None:
+        for c in changes:
             spec = self.ep.catalog.get(c.knob)
             if spec is None:
                 continue
@@ -416,7 +478,7 @@ class Toolbox:
 
     def _experiment(self, args: ExperimentIn, restart: bool) -> dict[str, Any]:
         cs = self._change_set(args)
-        self._prefetch(cs)
+        self._prefetch(cs.changes)
         st = self.ep.state
         exp = st.new_experiment(cs)
         gate = check_change_set(cs, self.ep.catalog, st, st.current, allow_restart=restart)
@@ -449,6 +511,82 @@ class Toolbox:
             "experiments_left": self.ep.governor.experiments_left(),
         }
 
+    def _t_screen_changes(self, args: ScreenIn) -> dict[str, Any]:
+        ep = self.ep
+        st = ep.state
+        runner = ep.runner
+        if runner is None:
+            raise ToolError("screen_changes needs the experiment runner, which is not set up yet. Wait until the episode has its baseline.")
+        candidates = []
+        for c in args.candidates:
+            spec = ep.catalog.get(c.knob)
+            text = c.value.strip()
+            candidates.append(Change(knob=c.knob, target=c.target, value=int(text) if spec is not None and spec.kind == "int" and _INT.match(text) else text))
+        self._prefetch(candidates)
+        seed = ep.config.screen_seed * 1000 + len(st.screens) + 1
+        hypothesis_ids = [c.hypothesis_id for c in args.candidates]
+        rows: list[list[int]] = []
+        if MIN_SCREEN_CANDIDATES <= len(candidates) <= MAX_SCREEN_CANDIDATES:
+            rows = design(len(candidates), seed).rows
+        screen = st.new_screen(candidates, hypothesis_ids, args.evidence_ids, args.rationale, seed)
+        screen.rows = rows
+        gate = check_screen(candidates, hypothesis_ids, args.evidence_ids, rows, ep.catalog, st, st.current)
+        if not gate.ok:
+            screen.gate_reasons = gate.reasons
+            ep.audit.write("gate_reject", screen=screen.id, reasons=gate.reasons)
+            return {"screen_id": screen.id, "status": "rejected_by_safety_gate", "reasons": gate.reasons}
+        left = ep.governor.experiments_left()
+        cost = screen_cost(len(rows), ep.config.block_windows)
+        if left < cost:
+            screen.gate_reasons = [f"a screen costs {cost} experiments with the current experiment length; {left} left"]
+            raise ToolError(screen.gate_reasons[0])
+        review = ep.reviewer.review_screen(screen, st)
+        screen.review = review.model_dump()
+        ep.audit.write("review", screen=screen.id, **screen.review)
+        if review.decision != "approve":
+            return {"screen_id": screen.id, "status": "rejected_by_reviewer", "review": screen.review}
+        ep.governor.take_experiment(cost)
+        ep.audit.write(
+            "screen_start",
+            screen=screen.id,
+            candidates=[c.model_dump() for c in candidates],
+            hypothesis_ids=hypothesis_ids,
+            rows=rows,
+            seed=seed,
+        )
+        try:
+            outcome = runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
+        except RunnerError as exc:
+            screen.gate_reasons = [str(exc)]
+            raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
+        screen.status = "stopped_by_guard" if outcome.status == "stopped_by_guard" else "measured"
+        screen.result = outcome.result
+        screen.windows_used = outcome.windows_used
+        screen.guard_trips = outcome.guard_trips
+        screen.residue_pct = outcome.residue_pct
+        screen.settled = outcome.settled
+        ep.audit.write("screen_result", screen=screen.id, status=screen.status, result=outcome.result.model_dump())
+        return {
+            "screen_id": screen.id,
+            "status": screen.status,
+            "candidates": [
+                {"knob": c.knob, "target": c.target, "value": c.value, **r.model_dump(exclude_none=True)}
+                for c, r in zip(candidates, outcome.result.candidates, strict=True)
+            ],
+            "ranking": [
+                {"knob": candidates[i].knob, "target": candidates[i].target, "label": outcome.result.candidates[i].label}
+                for i in outcome.result.ranking
+            ],
+            "windows_used": outcome.windows_used,
+            "guard_trips": outcome.guard_trips,
+            "runs": outcome.result.runs,
+            "censored_runs": outcome.result.censored_runs,
+            "settled": outcome.settled,
+            "residue_pct": outcome.residue_pct,
+            "note": NOTE,
+            "experiments_left": ep.governor.experiments_left(),
+        }
+
     def _t_propose_experiment(self, args: ExperimentIn) -> dict[str, Any]:
         return self._experiment(args, restart=False)
 
@@ -456,6 +594,8 @@ class Toolbox:
         return self._experiment(args, restart=True)
 
     def _t_commit(self, args: ExperimentRef) -> dict[str, Any]:
+        if args.experiment_id in self.ep.state.screens:
+            raise ToolError("screens can't be committed; confirm a candidate with propose_experiment")
         exp = self.ep.state.experiments.get(args.experiment_id)
         if exp is None:
             raise ToolError(f"unknown experiment {args.experiment_id!r}")
@@ -485,7 +625,7 @@ class Toolbox:
     def _t_submit_report(self, args: ReportIn) -> dict[str, Any]:
         missing = self.ep.state.missing_evidence(args.evidence_ids)
         if missing:
-            raise ToolError(f"unknown evidence ids: {missing}")
+            raise ToolError(self.ep.state.unknown_evidence_message(missing))
         if not args.evidence_ids:
             raise ToolError("cite at least one evidence id")
         self.ep.state.report = Report(**args.model_dump())

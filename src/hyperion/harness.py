@@ -31,6 +31,8 @@ class EpisodeConfig:
     max_tokens: int = 16000
     max_nudges: int = 2
     restore_on_exit: bool = True
+    screening: bool = True
+    screen_seed: int = 0
     limits: Limits = field(default_factory=Limits)
 
 
@@ -284,6 +286,7 @@ class Harness:
             "report": self.state.report.model_dump() if self.state.report else None,
             "hypotheses": [h.model_dump() for h in self.state.hypotheses.values()],
             "experiments": self.state.view()["experiments"],
+            "screens": self.state.screens_view(),
             "committed_changes": [c.model_dump() for c in self.state.changes.values() if c.committed and not c.reverted],
             "score": score,
             "restored_on_exit": restored,
