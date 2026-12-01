@@ -35,6 +35,16 @@ CANDS = [
 ]
 
 
+RECORD_HYPOTHESIS_V0 = "Add a hypothesis, or update one by passing its id. Pass an empty hypothesis_id to add a new one."
+RECORD_HYPOTHESIS_NOW = "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id."
+
+
+def v0_tool_defs():
+    text = (ROOT / "scripts" / "lumen" / "fixtures" / "tool_defs_v0.json").read_text(encoding="utf-8")
+    assert RECORD_HYPOTHESIS_V0 in text
+    return json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW))
+
+
 def tu(i, name, inp):
     return {"type": "tool_use", "id": f"toolu_s{i}", "name": name, "input": inp}
 
@@ -178,8 +188,7 @@ def test_a_screen_the_budget_cannot_cover_is_refused_before_anything_is_applied(
 
 
 def test_the_description_states_the_cost_from_the_config(tmp_path):
-    fixtures = ROOT / "scripts" / "lumen" / "fixtures"
-    v0 = json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
+    v0 = v0_tool_defs()
     for block, cost in ((3, 5), (6, 3)):
         ep, _, _ = make([], [], tmp_path=tmp_path, block_windows=block)
         defs = ep.toolbox.definitions()
@@ -568,10 +577,10 @@ def test_an_unknown_tool_error_lists_the_valid_tools(tmp_path):
     assert "submit_report" in out["error"]
 
 
-def test_the_screening_prompt_is_the_measured_v0_and_the_tools_differ_only_in_the_cost_sentence(tmp_path):
+def test_the_screening_prompt_is_the_measured_v0_and_the_tools_differ_from_v0_only_in_the_merged_hypothesis_sentence(tmp_path):
     fixtures = ROOT / "scripts" / "lumen" / "fixtures"
     assert engineer_system(True).encode() == (fixtures / "engineer_prompt_v0.txt").read_bytes()
-    assert TOOL_DEFS == json.loads((fixtures / "tool_defs_v0.json").read_text(encoding="utf-8"))
+    assert TOOL_DEFS == v0_tool_defs()
 
 
 def test_the_reviewer_prompt_only_mentions_screens_when_screening_is_on(tmp_path):
@@ -581,3 +590,4 @@ def test_the_reviewer_prompt_only_mentions_screens_when_screening_is_on(tmp_path
     off, _, _ = make([], [], tmp_path=tmp_path, screening=False)
     assert on.reviewer.system == REVIEWER_SYSTEM
     assert "screen" not in off.reviewer.system.lower()
+

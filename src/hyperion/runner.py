@@ -3,11 +3,16 @@ from dataclasses import dataclass
 from statistics import fmean
 from typing import TypeVar
 
-from hyperion import guard as guard_rules
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
-from hyperion.guard import Watch, baseline_means, check_window, harm_pct
+from hyperion.guard import (
+    WINDOWS_IN_A_ROW,
+    Watch,
+    baseline_means,
+    check_window,
+    harm_pct,
+)
 from hyperion.models import (
     KnobValue,
     ScreenDesign,
@@ -157,6 +162,7 @@ class ExperimentRunner:
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         means = None
         applied = "old"
+        streak: dict[Watch, tuple[int, int]] = {}
         for arm in arms:
             if arm != applied:
                 self._apply(new if arm == "new" else old)
@@ -168,7 +174,7 @@ class ExperimentRunner:
                 samples[arm].append(w)
                 if arm == "old" or means is None:
                     continue
-                harmed = check_window(w, means, self.state.task.guard_max_harm_pct)
+                harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW)
                 if harmed:
                     self._apply(old)
                     if restart:
@@ -225,7 +231,7 @@ class ExperimentRunner:
         keys = list(old)
         new = {(c.knob, c.target): c.value for c in screen.candidates}
         limit = self.state.task.guard_max_harm_pct
-        in_a_row = getattr(guard_rules, "WINDOWS_IN_A_ROW", 1)
+        in_a_row = WINDOWS_IN_A_ROW
         baseline = [self._measure() for _ in range(SCREEN_BASELINE_WINDOWS)]
         means = baseline_means(baseline, self.watches)
         history_start = len(self.history) - len(baseline)
