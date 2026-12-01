@@ -279,7 +279,7 @@ It pushes only `results/<session-name>`. If anything fails, it puts your checkou
 
 ### API key
 
-Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API.
+Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API. To run a role on NCSA's Lumen service instead, see [docs/lumen.md](docs/lumen.md).
 
 ## Decisions
 

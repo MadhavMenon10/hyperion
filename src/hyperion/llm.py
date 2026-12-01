@@ -27,6 +27,7 @@ class LlmResponse:
 
 class LlmClient(Protocol):
     model: str
+    endpoint: str
 
     def create(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_tokens: int) -> LlmResponse: ...
 
@@ -50,15 +51,22 @@ class AnthropicLlm:
         strict_tools: bool = True,
         timeout: float = 600.0,
         client: Any = None,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        endpoint: str = "anthropic",
+        key_env: str = "ANTHROPIC_API_KEY",
     ):
         import anthropic
 
         self._anthropic = anthropic
         self.model = model
+        self.endpoint = endpoint
+        self.key_env = key_env
+        self.base_url = base_url
         self.effort = effort
         self.fallbacks = fallbacks
         self.strict_tools = strict_tools
-        self.client = client or anthropic.Anthropic(timeout=timeout, max_retries=3)
+        self.client = client or anthropic.Anthropic(timeout=timeout, max_retries=3, base_url=base_url, api_key=api_key)
 
     def create(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_tokens: int) -> LlmResponse:
         a = self._anthropic
@@ -82,7 +90,7 @@ class AnthropicLlm:
         except a.BadRequestError as exc:
             raise LlmError(f"bad request: {exc.message}", retryable=False) from exc
         except a.AuthenticationError as exc:
-            raise LlmError("authentication failed: check ANTHROPIC_API_KEY", retryable=False) from exc
+            raise LlmError(f"authentication failed: check {self.key_env}", retryable=False) from exc
         except a.APIStatusError as exc:
             raise LlmError(f"API error {exc.status_code}", retryable=exc.status_code >= 500) from exc
         except a.APIConnectionError as exc:
@@ -107,7 +115,7 @@ class AnthropicLlm:
             blocks=blocks,
             stop_reason=resp.stop_reason or "end_turn",
             usage=usage,
-            model=resp.model or self.model,
+            model=self.model if self.endpoint == "lumen" else (resp.model or self.model),
             request_id=getattr(resp, "_request_id", None),
             notes=notes,
         )
@@ -117,6 +125,7 @@ class ScriptedLlm:
     def __init__(self, turns: list[dict[str, Any]], model: str = "scripted"):
         self.turns = list(turns)
         self.model = model
+        self.endpoint = "scripted"
         self.calls: list[dict[str, Any]] = []
 
     @classmethod
@@ -140,6 +149,7 @@ class RecordingLlm:
     def __init__(self, inner: LlmClient, path: Path):
         self.inner = inner
         self.model = inner.model
+        self.endpoint = inner.endpoint
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
 

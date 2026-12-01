@@ -15,9 +15,10 @@ from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
 from hyperion.collector import Collector, LoadgenTail
+from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import DEFAULT_SKIP_WINDOWS, EpisodeConfig
-from hyperion.llm import AnthropicLlm, RecordingLlm, ScriptedLlm
+from hyperion.llm import RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
 from hyperion.qualify import qualify
 from hyperion.record_calibration import record_calibration
@@ -34,6 +35,8 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--record-backend", action="store_true", help="record every metrics window, probe and knob access to backend.jsonl")
     p.add_argument("--llm", choices=["scripted", "anthropic"], default="scripted")
     p.add_argument("--script-dir", type=Path, help="scripted LLM transcripts named <scenario>_<role>.jsonl")
+    p.add_argument("--endpoint", choices=sorted(ENDPOINTS), default="anthropic", help="where the engineer's model runs; lumen forces fallbacks and strict tools off")
+    p.add_argument("--reviewer-endpoint", choices=sorted(ENDPOINTS), default=None, help="where the reviewer's model runs; default is --endpoint")
     p.add_argument("--model", default="claude-opus-5-5")
     p.add_argument("--reviewer-model", default="claude-opus-5-5")
     p.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
@@ -42,6 +45,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--record", action="store_true", help="record LLM responses so runs can be replayed")
     p.add_argument("--budget", type=int, default=6, help="experiments per episode")
     p.add_argument("--max-usd", type=float, default=3.0, help="spend limit per episode")
+    p.add_argument("--max-coins", type=float, default=2.0, help="coin limit per episode, counted for calls on the lumen endpoint")
     p.add_argument("--max-llm-calls", type=int, default=80)
     p.add_argument("--max-seconds", type=float, default=1800.0)
     p.add_argument("--baseline-windows", type=int, default=12)
@@ -165,6 +169,7 @@ def _config(args) -> EpisodeConfig:
         max_experiments=args.budget,
         max_llm_calls=args.max_llm_calls,
         max_usd=args.max_usd,
+        max_coins=args.max_coins,
         max_seconds=args.max_seconds,
     )
     return EpisodeConfig(
@@ -177,7 +182,21 @@ def _config(args) -> EpisodeConfig:
     )
 
 
+def _check_endpoints(args) -> None:
+    roles = [(args.endpoint, args.model)]
+    if "hyperion" in (getattr(args, "tuners", None) or [getattr(args, "tuner", None)]):
+        roles.append((args.reviewer_endpoint or args.endpoint, args.reviewer_model))
+    try:
+        for endpoint, model in roles:
+            check_endpoint(endpoint, model)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
 def _llm_factory(args):
+    if args.llm == "anthropic":
+        _check_endpoints(args)
+
     def make(role: str, scenario_id: str, run_dir: Path):
         if args.llm == "scripted":
             if args.script_dir is None:
@@ -186,8 +205,9 @@ def _llm_factory(args):
             if not path.exists():
                 raise SystemExit(f"missing scripted transcript {path}")
             return ScriptedLlm.from_jsonl(path)
+        endpoint = (args.reviewer_endpoint or args.endpoint) if role == "reviewer" else args.endpoint
         model = args.reviewer_model if role == "reviewer" else args.model
-        llm = AnthropicLlm(model=model, effort=args.effort, fallbacks=not args.no_fallbacks, strict_tools=not args.no_strict_tools)
+        llm = build_llm(endpoint, model, args.effort, not args.no_fallbacks, not args.no_strict_tools)
         if args.record:
             return RecordingLlm(llm, run_dir / f"{role}_transcript.jsonl")
         return llm

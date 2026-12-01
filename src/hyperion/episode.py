@@ -54,9 +54,9 @@ class Episode(Harness):
 
     def _call(self, max_tokens: int):
         tools = self.toolbox.definitions()
-        self.governor.before_llm_call(self.engineer.model, max_tokens, estimate_tokens(ENGINEER_SYSTEM, tools, self.messages))
+        self.governor.before_llm_call(self.engineer.model, max_tokens, estimate_tokens(ENGINEER_SYSTEM, tools, self.messages), self.engineer.endpoint)
         resp = self.engineer.create(ENGINEER_SYSTEM, self.messages, tools, max_tokens)
-        self.governor.after_llm_call(resp.model, resp.usage)
+        self.governor.after_llm_call(resp.model, resp.usage, self.engineer.endpoint)
         texts = [b["text"] for b in resp.blocks if b["type"] == "text"]
         uses = [{"name": b["name"], "input": b["input"]} for b in resp.blocks if b["type"] == "tool_use"]
         self.audit.write(
@@ -102,7 +102,15 @@ class Episode(Harness):
 
     def run(self) -> dict[str, Any]:
         self.governor.start()
-        self.audit.write("episode_start", scenario=self.task.scenario_id, tuner=self.tuner_name, model=self.engineer.model)
+        self.audit.write(
+            "episode_start",
+            scenario=self.task.scenario_id,
+            tuner=self.tuner_name,
+            model=self.engineer.model,
+            engineer_endpoint=self.engineer.endpoint,
+            reviewer_model=self.reviewer.llm.model,
+            reviewer_endpoint=self.reviewer.llm.endpoint,
+        )
         try:
             self.setup()
             self._loop()
@@ -116,4 +124,11 @@ class Episode(Harness):
             self.status = "error"
             self.error = f"{type(exc).__name__}: {exc}"
             self.audit.write("episode_error", error=self.error)
-        return self.finalize({"engineer_model": self.engineer.model, "reviewer_model": self.reviewer.llm.model})
+        return self.finalize(
+            {
+                "engineer_model": self.engineer.model,
+                "engineer_endpoint": self.engineer.endpoint,
+                "reviewer_model": self.reviewer.llm.model,
+                "reviewer_endpoint": self.reviewer.llm.endpoint,
+            }
+        )
