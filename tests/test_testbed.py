@@ -89,12 +89,13 @@ def test_collector_uses_host_side_counters(tmp_path):
     def sleep(s):
         files.tick = 1
 
-    col = Collector(be, tail, sleep=sleep, clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=sleep, clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     w = json.loads(cfg.metrics_file.read_text().strip())
     assert w["tenants"]["t1"]["p99_us"] == 900 and w["tenants"]["t1"]["rps"] == 20000
     assert w["tenants"]["t1"]["cpu_pct"] == 50.0 and w["tenants"]["t1"]["steal_pct"] == 10.0
-    assert w["tenants"]["t2"]["cpu_pct"] == 100.0 and w["tenants"]["t2"]["throughput"] == 100.0
+    assert w["tenants"]["t2"]["cpu_pct"] == 100.0
+    assert "throughput" not in w["tenants"]["t2"]
     assert "throughput" not in w["tenants"]["t1"]
     assert w["host"]["runq"] == 5.0
 
@@ -461,7 +462,7 @@ def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path)
     with lg.open("a") as fh:
         fh.write(json.dumps(line) + "\n")
     clock = iter([0.0, 0.0, 5.0])
-    col = Collector(be, tail, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     raw = json.loads(cfg.metrics_file.read_text().strip())
     assert raw["tenants"]["t1"]["p99_us"] == 9000 and "latency_hist" in raw

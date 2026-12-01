@@ -1,0 +1,142 @@
+import json
+from pathlib import Path
+
+from hyperion.backend.kvm import KvmBackend, NullMetrics
+from hyperion.backend.kvm import TestbedConfig as BedConfig
+from hyperion.collector import Collector, GuestTail
+from hyperion.models import TENANT_METRICS, TenantMetrics, WindowMetrics
+from hyperion.scenario import load_scenario
+
+ROOT = Path(__file__).resolve().parents[1]
+
+STAT_A = "cpu  100 0 50 800 10 0 0 40 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\nprocs_running 3\n"
+STAT_B = "cpu  200 0 100 1500 20 0 0 140 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\nprocs_running 5\n"
+
+
+class HostFiles:
+    def __init__(self):
+        self.tick = 0
+
+    def read(self, path):
+        t = self.tick
+        if path == "/proc/stat":
+            return STAT_A if t == 0 else STAT_B
+        if path.endswith(".pid"):
+            return {"t1": "11", "t2": "22", "t3": "33"}[path.split("/")[-1][:-4]]
+        if path.endswith("/cgroup"):
+            pid = path.split("/")[2]
+            return f"0::/machine.slice/machine-qemu-{pid}.scope/libvirt/emulator\n"
+        if path.endswith("cpu.stat"):
+            return f"usage_usec {1_000_000 + t * 5_000_000}\nnr_throttled 0\n"
+        if path.endswith("/comm"):
+            return "CPU 0/KVM\n" if path.split("/")[-2].endswith("1") else "qemu-system-x86\n"
+        if path.endswith("/schedstat"):
+            return f"100 {t * 1_000_000_000} 5\n"
+        raise FileNotFoundError(path)
+
+    def listdir(self, path):
+        return ["101", "102"]
+
+
+class FakeTail:
+    def __init__(self, records: list[dict]):
+        self.records = records
+        self.i = 0
+
+    def latest(self):
+        rec = self.records[min(self.i, len(self.records) - 1)]
+        self.i += 1
+        return rec
+
+
+class FakeAgent:
+    def __init__(self, text: str):
+        self.text = text
+        self.reads: list[tuple[str, str, int]] = []
+
+    def read_file(self, domain: str, path: str, limit: int = 262144) -> str:
+        self.reads.append((domain, path, limit))
+        return self.text
+
+
+def _collector(tmp_path: Path, tails: dict) -> Collector:
+    cfg = BedConfig(
+        domains={"t1": "t1", "t2": "t2", "t3": "t3"},
+        vcpus={"t1": 2, "t2": 1, "t3": 1},
+        metrics_file=tmp_path / "m.jsonl",
+    )
+    files = HostFiles()
+
+    def sleep(s):
+        files.tick = 1
+
+    clock = iter([0.0, 0.0, 5.0, 5.0, 10.0, 10.0])
+    backend = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=sleep)
+    return Collector(backend, tails, sleep=sleep, clock=lambda: next(clock))
+
+
+def test_new_fields_validate_and_are_queryable():
+    m = TenantMetrics(cpu_pct=10.0, net_gbps=0.94, batch_ops_s=5832.4, wr_mbps=210.5, wr_p50_us=310.0, wr_p99_us=1200.0)
+    assert m.net_gbps == 0.94 and m.wr_p99_us == 1200.0
+    for name in ("net_gbps", "batch_ops_s", "wr_mbps", "wr_p50_us", "wr_p99_us"):
+        assert name in TENANT_METRICS
+
+
+def test_guest_tail_takes_last_complete_line():
+    agent = FakeAgent('{"wr_mbps": 1.0}\n{"wr_mbps": 2.0}\n{"wr_mbps"')
+    tail = GuestTail(agent, "t1", "/run/hyperion/workload.jsonl")
+    assert tail.latest() == {"wr_mbps": 2.0}
+    agent.text = '{"wr_mbps": 1.0}\n{"wr_mbps": 2.0}\n{"wr_mbps": 3.0}\n'
+    assert tail.latest() == {"wr_mbps": 3.0}
+    assert agent.reads[-1][:2] == ("t1", "/run/hyperion/workload.jsonl")
+
+
+def test_guest_tail_rotates_when_file_shrinks():
+    agent = FakeAgent('{"batch_ops_s": 900.0}\n')
+    tail = GuestTail(agent, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() == {"batch_ops_s": 900.0}
+    agent.text = '{"batch_ops_s": 1.0}\n'
+    assert tail.latest() == {"batch_ops_s": 1.0}
+
+
+def test_collector_merges_per_tenant_tails(tmp_path):
+    tails = {
+        "t1": FakeTail([{"p50_us": 100, "p99_us": 900, "p999_us": 2000, "rps": 20000}]),
+        "t2": FakeTail([{"batch_ops_s": 5832.4}]),
+        "t3": FakeTail([{"net_gbps": 0.94}]),
+    }
+    w = _collector(tmp_path, tails).step()
+    assert w.tenants["t1"].p99_us == 900 and w.tenants["t1"].rps == 20000
+    assert w.tenants["t2"].batch_ops_s == 5832.4
+    assert w.tenants["t3"].net_gbps == 0.94
+    assert w.tenants["t2"].throughput is None
+    assert w.tenants["t1"].net_gbps is None
+
+
+def test_collector_drops_unknown_and_bool_tail_fields(tmp_path):
+    tails = {"t3": FakeTail([{"net_gbps": 0.9, "oops": 1.0, "flag": True}])}
+    w = _collector(tmp_path, tails).step()
+    assert w.tenants["t3"].net_gbps == 0.9
+
+
+def test_memcached_hist_still_lands_on_latency_tenant(tmp_path):
+    hist = {"v": 1, "counts": {"5": 100}}
+    tails = {
+        "t1": FakeTail([{"p50_us": 100, "p99_us": 900, "rps": 20000, "hist": hist}]),
+        "t3": FakeTail([{"net_gbps": 0.94}]),
+    }
+    w = _collector(tmp_path, tails).step()
+    assert w.latency_hist is not None and w.latency_hist.counts == {5: 100}
+
+
+def test_scenario_goal_metrics_updated():
+    d10 = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    g2 = load_scenario(ROOT / "scenarios" / "g2.yaml")
+    assert d10.task.goal.metric == "wr_p99_us"
+    assert g2.task.goal.metric == "batch_ops_s"
+
+
+def test_window_metrics_deserializes_old_recordings():
+    old = json.dumps({"window": 1, "tenants": {"t1": {"p99_us": 900, "rps": 20000, "cpu_pct": 50.0}}, "host": {"runq": 5.0}})
+    w = WindowMetrics.model_validate(json.loads(old))
+    assert w.tenants["t1"].net_gbps is None and w.tenants["t1"].wr_p99_us is None

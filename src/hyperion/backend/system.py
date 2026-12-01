@@ -30,6 +30,7 @@ GUEST_WRITE_ROOTS = (
     "/sys/kernel/mm/transparent_hugepage/",
     "/sys/devices/system/cpu/cpuidle/",
     "/etc/memcached.conf",
+    "/run/hyperion/",
 )
 GUEST_READ_ROOTS = GUEST_WRITE_ROOTS + ("/proc/",)
 CPUSET_ARG = re.compile(r"^\d+(-\d+)?(,\d+(-\d+)?)*$")

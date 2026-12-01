@@ -29,7 +29,20 @@ CauseClass = Literal[
     "outside_tuning",
 ]
 
-TENANT_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct")
+TENANT_METRICS = (
+    "p50_us",
+    "p99_us",
+    "p999_us",
+    "rps",
+    "throughput",
+    "steal_pct",
+    "cpu_pct",
+    "net_gbps",
+    "batch_ops_s",
+    "wr_mbps",
+    "wr_p50_us",
+    "wr_p99_us",
+)
 HOST_METRICS = ("runq", "ipc", "cpu_pct")
 
 
@@ -139,6 +152,11 @@ class TenantMetrics(Strict):
     throughput: float | None = None
     steal_pct: float | None = None
     cpu_pct: float | None = None
+    net_gbps: float | None = None
+    batch_ops_s: float | None = None
+    wr_mbps: float | None = None
+    wr_p50_us: float | None = None
+    wr_p99_us: float | None = None
 
 
 class HostMetrics(Strict):

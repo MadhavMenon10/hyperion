@@ -3,7 +3,7 @@ task:
   description: Tenant t1 runs a write-heavy log store. Keep its p99 write latency low.
   goal:
     tenant: t1
-    metric: p99_us
+    metric: wr_p99_us
     direction: minimize
   tenants:
     t1:
