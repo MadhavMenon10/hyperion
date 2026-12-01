@@ -2,7 +2,7 @@
 
 **Read this first.** This file is the shared starting point for everyone on the team and for every AI agent working in this repo. It says what the project is, where it stands, what each person is doing and why, and the rules we work by. Decisions are recorded in `docs/decisions.md`; if this file and that one ever disagree, `docs/decisions.md` wins.
 
-- **Last updated:** 2026-11-30 (late evening), `main` at `cb42086`.
+- **Last updated:** 2026-11-30 (night), `main` at `0366bc7`.
 - **Maintained by:** Najam. Anyone can propose a correction in a PR.
 - **This file replaces** the per-person context files emailed on Nov 28. Those are out of date.
 
@@ -50,25 +50,25 @@
 | #15 | Skip the post-reset windows before the episode baseline; replay reads its skip from the recording or its audit, never from window numbers |
 | #17 | Session 4b fixes: stop guest timers on reset, log the testbed's own steal and t1's thread placement, D1 cap 0.55 |
 | #18 | Interval rules for the success criteria (T6): t-intervals for the comparisons, Wilson intervals for the rates |
+| #20 | The prediction metric must fit its tenant (validator at `record_hypothesis`) |
+| #21 | Lumen as a per-role LLM endpoint (`--endpoint`, `--reviewer-endpoint`), with coin budgeting |
 | #22 | The guard (decision 15): 2 bad windows in a row, idle non-goal tenants skipped, a latency goal also watches the goal tenant's rps |
 | #23 | Session 5 timers: stop every guest timer, hold snap refreshes, log the job queue after the clock jump |
+| #24 | `query_timeseries` refuses a metric that does not fit the tenant; `record_hypothesis` says how to add a hypothesis |
+| #25 | This team context and the `CLAUDE.md` and `AGENTS.md` pointers |
+| #26 | Screening S1: the engine (`screening.py`), the simulation and its results (`docs/screening.md`) |
 
 ### Open
 
-Merge order for the screening work: #21, #26, #28, #27, #29. #28 and #27 merge main in at their turn, after #22 and #23, which are already merged.
+Merge order for the screening work: #26 and #21 are merged. Next are #28, then #27, then #29. #28 and #27 have merged main in (after #21, #22, #23 and #26).
 
 | PR | What | Status |
 | --- | --- | --- |
 | #10 | Honest verdict intervals: design, implementation, calibration tooling | Draft, waiting on Najam's Dec 2 decision on experiment length and scale |
-| #16 | Testbed ID proposal (T7 step 1); decisions posted on the PR | Waiting on Madhav to confirm item 7; code after #10 merges |
-| #19 | One shared post-reset skip helper, applied to `noise` and `snapshot-evidence` | Madhav asked for a fix: replay wraps back into the post-reset spike. Fix pushed, waiting on re-review |
-| #20 | The prediction metric must fit its tenant | Draft |
-| #21 | Lumen as a per-role LLM endpoint, with coin budgeting | Draft, merges first in the screening order |
-| #24 | `query_timeseries` refuses a metric that does not fit the tenant; `record_hypothesis` says how to add a hypothesis | Draft, stacked on #20 |
-| #25 | This team context and the `CLAUDE.md` and `AGENTS.md` pointers | Draft, Madhav's review |
-| #26 | Screening S1: the engine (`screening.py`), the simulation and its results | Draft |
-| #27 | Screening S2: `screen_changes`, its gate, runner and prompt wiring; screens charged by windows | Draft, stacked on #26 |
-| #28 | Decisions 16 (agent freeze tied to held-out data) and 17 (screening committed) | Draft, merge after #26 |
+| #16 | Testbed ID proposal (T7 step 1); decisions posted on the PR | Madhav confirmed items 5 and 7; section 5 now says one testbed per scenario and pooling across scenarios. Code after #10 merges |
+| #19 | One shared post-reset skip helper, applied to `noise` and `snapshot-evidence` | Replay wrap fix pushed and main merged in; waiting on Madhav's re-review |
+| #27 | Screening S2: `screen_changes`, its gate, runner and prompt wiring; screens charged by windows | Draft, main merged in; follow-ups (guard streak from #22, explicit tool error) in progress |
+| #28 | Decisions 16 (agent freeze tied to held-out data) and 17 (screening committed) | Draft, main merged in, decision 15 kept first; Dec 2 note on experiment length added |
 | #29 | Live smoke test of `screen_changes` on Lumen | Draft, stacked on #27 |
 
 ## 4. What the hardware sessions found
