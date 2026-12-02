@@ -566,6 +566,41 @@ def test_state_log_steal_arithmetic():
     assert out == "5.00"
 
 
+def _state_log_awk(start, end):
+    prog = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    return start + prog.split("awk '" + start, 1)[1].split(end, 1)[0]
+
+
+def test_state_log_records_t1_huge_pages_and_free_2m_blocks_every_minute():
+    text = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    assert "smaps_rollup" in text and "/proc/buddyinfo" in text
+    assert "(( n % 12 == 0 ))" in text and "$(t1_memory)" in text
+
+
+def test_state_log_t1_memory_parses_smaps_rollup(tmp_path):
+    import subprocess
+
+    rollup = tmp_path / "smaps_rollup"
+    rollup.write_text("55d0-7ffe ---p 00000000 00:00 0 [rollup]\nRss:             4300000 kB\nAnonymous:       4200000 kB\nAnonHugePages:   2097152 kB\n")
+    awk = _state_log_awk("/^Rss:/", "' \"/proc/")
+    out = subprocess.run(["awk", awk, str(rollup)], capture_output=True, text=True, check=True).stdout
+    assert out == "t1_rss_kb=4300000 t1_huge_kb=2097152"
+
+
+def test_state_log_counts_free_2m_blocks_outside_dma(tmp_path):
+    import subprocess
+
+    buddy = tmp_path / "buddyinfo"
+    buddy.write_text(
+        "Node 0, zone      DMA      1      1      1      0      2      1      1      0      1      1      3\n"
+        "Node 0, zone    DMA32    100     80     60     40     20     10      5      4      3      7      2\n"
+        "Node 0, zone   Normal    900    500    300    200    100     50     20     10      5     11      6\n"
+    )
+    awk = _state_log_awk('$3 == "zone"', "' /proc/buddyinfo")
+    out = subprocess.run(["awk", awk, str(buddy)], capture_output=True, text=True, check=True).stdout
+    assert out == " host_free_2m_blocks=34\n"
+
+
 GUEST_TOOLS = ("bash", "sh", "cat", "grep", "sed", "mv", "awk", "tr", "timeout", "date", "mkdir")
 
 
