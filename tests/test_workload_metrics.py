@@ -110,6 +110,19 @@ def test_guest_tail_rotates_when_file_shrinks():
     assert tail.latest() == {"batch_ops_s": 1.0, "ts": fresh}
 
 
+def test_guest_tail_reads_replaced_file_regardless_of_line_length():
+    now = time.time()
+    agent = FakeAgent(f'{{"batch_ops_s": 1234.56, "ts": {now}}}\n')
+    tail = GuestTail(agent, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() == {"batch_ops_s": 1234.56, "ts": now}
+    agent.text = f'{{"batch_ops_s": 1240.11, "ts": {now}}}\n'
+    assert tail.latest() == {"batch_ops_s": 1240.11, "ts": now}
+    agent.text = f'{{"batch_ops_s": 12876.51, "ts": {now}}}\n'
+    assert tail.latest() == {"batch_ops_s": 12876.51, "ts": now}
+    agent.text = f'{{"batch_ops_s": 999.12, "ts": {now}}}\n'
+    assert tail.latest() == {"batch_ops_s": 999.12, "ts": now}
+
+
 def test_guest_tail_treats_stale_or_missing_ts_as_missing():
     now = time.time()
     stale_agent = FakeAgent(f'{{"batch_ops_s": 900.0, "ts": {now - 30}}}\n')

@@ -151,12 +151,13 @@ class LoadgenTail:
 
 
 class GuestTail:
-    """Follows a guest-side /run/hyperion JSONL tail through the file read primitive.
+    """Follows a guest-side /run/hyperion "latest" workload file.
 
-    The guest workload loops overwrite a single "latest" line (temp file +
-    rename), so the file stays ~one line and the bounded read (`limit`) always
-    covers the newest record. The offset bookkeeping still handles a file that
-    is replaced or appended by older loop versions.
+    The guest workload loops overwrite a single line (temp file + rename), so
+    each poll re-reads the bounded file and keeps the last complete valid
+    line. There is no offset bookkeeping: a replaced file can only yield its
+    new line or nothing. Freshness comes from the `ts` staleness check in
+    `latest()`.
     """
 
     def __init__(self, agent, domain: str, path: str, limit: int = 65536, max_age_s: float = 12.0):
@@ -165,12 +166,11 @@ class GuestTail:
         self.path = path
         self.limit = limit
         self.max_age_s = max_age_s
-        self.offset = 0
         self.last: dict[str, Any] | None = None
 
     def latest(self) -> dict[str, Any] | None:
         text = self.agent.read_file(self.domain, self.path, limit=self.limit)
-        self.offset, self.last = _consume(text, self.offset, self.last)
+        _, self.last = _consume(text, 0, self.last)
         ts = None if self.last is None else self.last.get("ts")
         if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
             return None
