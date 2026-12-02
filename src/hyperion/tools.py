@@ -35,7 +35,7 @@ from hyperion.models import (
 )
 from hyperion.runner import RunnerError, screen_cost
 from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
-from hyperion.untrusted import wrap_untrusted
+from hyperion.untrusted import clean_text, wrap_untrusted
 
 if TYPE_CHECKING:
     from hyperion.episode import Episode
@@ -199,7 +199,7 @@ class ToolError(Exception):
 
 def first_line(exc: Exception) -> str:
     lines = [ln.strip() for ln in str(exc).splitlines() if ln.strip()]
-    return (lines[0] if lines else type(exc).__name__)[:300].rstrip(".")
+    return clean_text((lines[0] if lines else type(exc).__name__)[:300].rstrip("."))
 
 
 class _In(BaseModel):
@@ -431,7 +431,7 @@ class Toolbox:
             except KeyError as exc:
                 values[name] = f"unavailable: {exc}"
             except BackendError as exc:
-                raise ToolError(f"reading {name} on {args.target} failed: {first_line(exc)}. Read the other knobs without it.") from exc
+                values[name] = f"unavailable: {first_line(exc)}"
         out: dict[str, Any] = {"target": args.target, "values": values}
         if args.include_topology:
             try:
