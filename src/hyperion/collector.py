@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import time
 from collections.abc import Callable
@@ -10,6 +11,12 @@ from hyperion.models import TENANT_METRICS, HostMetrics, TenantMetrics, WindowMe
 
 STAT_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
 VCPU_THREAD = re.compile(r"^CPU \d+/KVM$")
+
+# The /run/hyperion tails are untrusted input: a workload record line is capped,
+# metric values must be finite and non-negative, and a guest timestamp may sit
+# at most a few seconds ahead of the host clock (clock skew, not time travel).
+MAX_LINE_CHARS = 1_048_576
+MAX_FUTURE_TS_S = 5.0
 
 
 def cpu_times(stat_text: str) -> dict[str, int]:
@@ -40,36 +47,77 @@ class TailReader(Protocol):
     def latest(self) -> dict[str, Any] | None: ...
 
 
+def _valid_record(rec: Any) -> bool:
+    if not isinstance(rec, dict):
+        return False
+    for key, value in rec.items():
+        if key not in TENANT_METRICS:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value < 0:
+            return False
+    return True
+
+
 def _consume(text: str, offset: int, last: dict[str, Any] | None) -> tuple[int, dict[str, Any] | None]:
+    if len(text.encode("utf-8")) < offset:
+        offset = 0
     chunk = text[offset:]
     cut = chunk.rfind("\n")
     if cut < 0:
-        return offset, None
+        # No complete line yet. Skip a pathological never-terminated line so it
+        # can't pin the tail forever.
+        if len(chunk) > MAX_LINE_CHARS:
+            return offset + len(chunk.encode("utf-8")), last
+        return offset, last
+    if cut > MAX_LINE_CHARS:
+        # The newest complete line alone blows past the cap; drop it.
+        return offset + len(chunk[: cut + 1].encode("utf-8")), last
     offset += len(chunk[: cut + 1].encode("utf-8"))
     lines = [line for line in chunk[: cut + 1].splitlines() if line.strip()]
     if not lines:
         return offset, last
-    return offset, json.loads(lines[-1])
+    try:
+        rec = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return offset, last
+    return offset, rec if _valid_record(rec) else None
 
 
 class LoadgenTail:
-    def __init__(self, path: Path):
+    """Follows the host-side loadgen JSONL tail, reading only the last `read_bytes`."""
+
+    def __init__(self, path: Path, read_bytes: int = 65536):
         self.path = path
+        self.read_bytes = read_bytes
         self.offset = path.stat().st_size if path.exists() else 0
         self.last: dict[str, Any] | None = None
+
+    def _read(self) -> str:
+        try:
+            size = self.path.stat().st_size
+            with self.path.open("rb") as fh:
+                fh.seek(max(0, size - self.read_bytes))
+                return fh.read().decode("utf-8", errors="replace")
+        except OSError:
+            return ""
 
     def latest(self) -> dict[str, Any] | None:
         if not self.path.exists():
             return self.last
-        if self.path.stat().st_size < self.offset:
-            self.offset = 0
-        text = self.path.read_text(encoding="utf-8")
+        text = self._read()
         self.offset, self.last = _consume(text, self.offset, self.last)
         return self.last
 
 
 class GuestTail:
-    def __init__(self, agent, domain: str, path: str, limit: int = 262144, max_age_s: float = 12.0):
+    """Follows a guest-side /run/hyperion JSONL tail through the file read primitive.
+
+    The read is bounded (`limit`), but the primitive only supports reading from the
+    start of the file, so very old records fall out of the window once the guest file
+    outgrows it — lines are ~100 B and appended every few seconds, so 64 KB is hours.
+    """
+
+    def __init__(self, agent, domain: str, path: str, limit: int = 65536, max_age_s: float = 12.0):
         self.agent = agent
         self.domain = domain
         self.path = path
@@ -80,11 +128,12 @@ class GuestTail:
 
     def latest(self) -> dict[str, Any] | None:
         text = self.agent.read_file(self.domain, self.path, limit=self.limit)
-        if len(text.encode("utf-8")) < self.offset:
-            self.offset = 0
         self.offset, self.last = _consume(text, self.offset, self.last)
         ts = None if self.last is None else self.last.get("ts")
-        if not isinstance(ts, int | float) or time.time() - ts > self.max_age_s:
+        if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
+            return None
+        skew = time.time() - ts
+        if skew > self.max_age_s or skew < -MAX_FUTURE_TS_S:
             return None
         return self.last
 

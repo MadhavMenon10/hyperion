@@ -5,7 +5,7 @@ from pathlib import Path
 from hyperion.analysis import goal_type
 from hyperion.backend.kvm import KvmBackend, NullMetrics
 from hyperion.backend.kvm import TestbedConfig as BedConfig
-from hyperion.collector import Collector, GuestTail
+from hyperion.collector import MAX_LINE_CHARS, Collector, GuestTail, LoadgenTail
 from hyperion.guard import watches_for
 from hyperion.models import (
     TENANT_METRICS,
@@ -203,3 +203,65 @@ def test_guard_keeps_cpu_proxy_when_no_workload_metric():
     by_tenant = {w.tenant: w.metric for w in watches}
     assert by_tenant["t2"] == "throughput"
     assert "t3" not in by_tenant
+
+
+def test_guard_idle_floor_still_applies_to_cpu_proxy():
+    base = _windows({"t1": {"p99_us": 900.0, "rps": 20000.0}, "t2": {"cpu_pct": 3.0, "throughput": 3.0}})
+    watches = watches_for(_task(), base)
+    assert "t2" not in {w.tenant for w in watches}
+
+
+def test_guard_watches_low_bandwidth_neighbor_with_real_metric():
+    # A ~0.5 Gbps iperf3 neighbor sits far below Decision 15's cpu_pct idle
+    # floor, but net_gbps is a real workload metric, not the proxy.
+    base = _windows({"t1": {"p99_us": 900.0, "rps": 20000.0}, "t3": {"cpu_pct": 30.0, "net_gbps": 0.5}})
+    watches = watches_for(_task(), base)
+    assert ("t3", "net_gbps") in {(w.tenant, w.metric) for w in watches}
+
+
+def test_guard_watches_wr_mbps_liveness_for_latency_goal():
+    base = _windows({"t1": {"p99_us": 900.0, "wr_mbps": 210.0}, "t2": {"cpu_pct": 50.0, "throughput": 50.0}})
+    watches = watches_for(_task(), base)
+    assert ("t1", "wr_mbps") in {(w.tenant, w.metric) for w in watches}
+
+
+def test_guest_tail_rejects_future_dated_ts():
+    now = time.time()
+    far = FakeAgent(json.dumps({"wr_mbps": 1.0, "ts": now + 30}) + "\n")
+    tail = GuestTail(far, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() is None
+    near = FakeAgent(json.dumps({"wr_mbps": 1.0, "ts": now + 2}) + "\n")
+    tail = GuestTail(near, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() == {"wr_mbps": 1.0, "ts": now + 2}
+
+
+def test_guest_tail_rejects_negative_and_non_finite_values():
+    now = time.time()
+    neg = FakeAgent(json.dumps({"wr_mbps": -5.0, "ts": now}) + "\n")
+    assert GuestTail(neg, "t2", "/run/hyperion/workload.jsonl").latest() is None
+    inf = FakeAgent(json.dumps({"wr_mbps": float("inf"), "ts": now}) + "\n")
+    assert GuestTail(inf, "t2", "/run/hyperion/workload.jsonl").latest() is None
+
+
+def test_guest_tail_skips_malformed_and_oversized_lines():
+    now = time.time()
+    good = json.dumps({"wr_mbps": 1.0, "ts": now}) + "\n"
+    # A partial write in progress must not disturb the last complete record.
+    agent = FakeAgent(good + '{"wr_mbps": brok')
+    tail = GuestTail(agent, "t2", "/run/hyperion/workload.jsonl")
+    assert tail.latest() == {"wr_mbps": 1.0, "ts": now}
+    # A completed malformed line is skipped and the next good line wins.
+    newer = json.dumps({"wr_mbps": 2.0, "ts": now}) + "\n"
+    agent.text = good + '{"wr_mbps": broken}\n' + newer
+    assert tail.latest() == {"wr_mbps": 2.0, "ts": now}
+    # A never-terminated oversized line is skipped and cannot pin the tail.
+    agent.text = "y" * (MAX_LINE_CHARS + 16)
+    assert tail.latest() == {"wr_mbps": 2.0, "ts": now}
+    assert tail.latest() == {"wr_mbps": 2.0, "ts": now}
+
+
+def test_loadgen_tail_reads_only_the_tail_of_large_files(tmp_path):
+    path = tmp_path / "loadgen.jsonl"
+    path.write_text("x" * 100_000 + "\n" + '{"wr_mbps": 5.0}\n', encoding="utf-8")
+    tail = LoadgenTail(path, read_bytes=1024)
+    assert tail.latest() == {"wr_mbps": 5.0}

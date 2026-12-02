@@ -22,20 +22,15 @@
     "metric": {
      "type": "string",
      "enum": [
-      "batch_ops_s",
       "cpu_pct",
       "ipc",
-      "net_gbps",
       "p50_us",
       "p999_us",
       "p99_us",
       "rps",
       "runq",
       "steal_pct",
-      "throughput",
-      "wr_mbps",
-      "wr_p50_us",
-      "wr_p99_us"
+      "throughput"
      ]
     },
     "last_n": {
@@ -245,20 +240,15 @@
       "metric": {
        "type": "string",
        "enum": [
-        "batch_ops_s",
         "cpu_pct",
         "ipc",
-        "net_gbps",
         "p50_us",
         "p999_us",
         "p99_us",
         "rps",
         "runq",
         "steal_pct",
-        "throughput",
-        "wr_mbps",
-        "wr_p50_us",
-        "wr_p99_us"
+        "throughput"
        ]
       },
       "expected": {
@@ -403,20 +393,15 @@
       "metric": {
        "type": "string",
        "enum": [
-        "batch_ops_s",
         "cpu_pct",
         "ipc",
-        "net_gbps",
         "p50_us",
         "p999_us",
         "p99_us",
         "rps",
         "runq",
         "steal_pct",
-        "throughput",
-        "wr_mbps",
-        "wr_p50_us",
-        "wr_p99_us"
+        "throughput"
        ]
       },
       "expected": {
