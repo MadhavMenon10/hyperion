@@ -20,6 +20,7 @@ for s in "$@"; do
     partial="$state/raw/qualify-$id-a$attempt-partial.txt"
     if [[ -s "$out" ]]; then note "$id already done, not re-run"; continue; fi
     if [[ -e "$partial" ]]; then note "$id attempted before without a result, not re-run"; continue; fi
+    if [[ -e "$out.tmp" ]]; then mv "$out.tmp" "$partial"; note "$id was interrupted in an earlier run, kept as raw/qualify-$id-a$attempt-partial.txt, not re-run"; continue; fi
     if [[ ! -f "scenarios/$s.yaml" ]]; then note "$id has no scenario file, skipped"; continue; fi
     start="$(date +%s)"
     note "$id started"
