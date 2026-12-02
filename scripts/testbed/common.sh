@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO_DIR="${REPO_DIR:-/opt/hyperion}"
-STATE_DIR=/var/lib/hyperion
-CONF_DIR=/etc/hyperion
-IMG_DIR=/var/lib/libvirt/images
+STATE_DIR="${STATE_DIR:-/var/lib/hyperion}"
+CONF_DIR="${CONF_DIR:-/etc/hyperion}"
+IMG_DIR="${IMG_DIR:-/var/lib/libvirt/images}"
 SSH_KEY="$STATE_DIR/guest_key"
 VMS=(t1 t2 t3)
 declare -A VCPUS=([t1]=2 [t2]=1 [t3]=1)
 declare -A MEM_MIB=([t1]=4096 [t2]=2048 [t3]=2048)
 LOADGEN_RATE="${LOADGEN_RATE:-5000}"
+RESERVED_CPU=0
 T1_CPUS="1,3"
 SHARED_CPU=2
+TESTBED_CPUS="1-3"
+HOST_CPUS=4
+ALL_CPUS="0-$((HOST_CPUS - 1))"
+AWS_CPU_MAP="0,0 1,1 2,0 3,1 "
+LAYOUT_THREADS=""
+source "${BASH_SOURCE[0]%/*}/distro.sh"
 LOADGEN_CONNS="${LOADGEN_CONNS:-8}"
 LOADGEN_OUT=/var/lib/hyperion-loadgen/loadgen.jsonl
 HOST_KNOBS=(
@@ -65,10 +72,67 @@ renew_dhcp() {
 check_topology() {
     local map
     map="$(lscpu -p=CPU,CORE | grep -v '^#' | tr '\n' ' ')"
-    if [[ "$map" != "0,0 1,1 2,0 3,1 " ]]; then
-        echo "expected CPU map '0,0 1,1 2,0 3,1' (CPUs 0 and 2 share a core); got '$map'" >&2
-        exit 1
+    if [[ "$map" == "$AWS_CPU_MAP" ]]; then
+        layout_from_core_map "$map"
+        return
     fi
+    layout_from_rows "$(lscpu -p=CPU,CORE,SOCKET,NODE | grep -v '^#' | tr '\n' ' ')"
+}
+
+layout_from_core_map() {
+    local pair cpu core shared="" others=()
+    local -A core_of=()
+    for pair in $1; do
+        IFS=, read -r cpu core <<< "$pair"
+        core_of[$cpu]="$core"
+    done
+    for cpu in $(printf '%s\n' "${!core_of[@]}" | sort -n); do
+        if [[ $cpu -eq $RESERVED_CPU ]]; then
+            continue
+        elif [[ ${core_of[$cpu]} == "${core_of[$RESERVED_CPU]}" ]]; then
+            shared="$cpu"
+        else
+            others+=("$cpu")
+        fi
+    done
+    LAYOUT_THREADS=2
+    SHARED_CPU="$shared"
+    T1_CPUS="${others[0]},${others[1]}"
+}
+
+layout_from_rows() {
+    local row cpu core socket node
+    local -A core_of=() socket_of=() node_of=() seen=()
+    for row in $1; do
+        IFS=, read -r cpu core socket node <<< "$row"
+        core_of[$cpu]="$core"
+        socket_of[$cpu]="${socket:-0}"
+        node_of[$cpu]="${node:-0}"
+    done
+    for cpu in "${!core_of[@]}"; do
+        if [[ -n "${seen[${socket_of[$cpu]}-${core_of[$cpu]}]:-}" ]]; then
+            echo "this host has hyperthreading on, and only the m8i.xlarge map '0,0 1,1 2,0 3,1' is supported with it. On a cloud VM, turn threads off (for example --threads-per-core=1)" >&2
+            exit 1
+        fi
+        seen[${socket_of[$cpu]}-${core_of[$cpu]}]=1
+    done
+    for cpu in 0 1 2 3; do
+        if [[ -z "${core_of[$cpu]:-}" ]]; then
+            echo "the testbed needs CPUs 0 to 3 and this host has no CPU $cpu" >&2
+            exit 1
+        fi
+        if [[ "${socket_of[$cpu]}" != "${socket_of[0]}" || "${node_of[$cpu]}" != "${node_of[0]}" ]]; then
+            echo "CPUs 0 to 3 must be on one socket and one NUMA node: CPU $cpu is on socket ${socket_of[$cpu]} node ${node_of[$cpu]} and CPU 0 on socket ${socket_of[0]} node ${node_of[0]}. Using other CPU numbers needs a change in the gate" >&2
+            exit 1
+        fi
+    done
+    LAYOUT_THREADS=1
+    SHARED_CPU=2
+    T1_CPUS="1,3"
+}
+
+layout_describe() {
+    echo "threads_per_core=$LAYOUT_THREADS reserved=$RESERVED_CPU t1=$T1_CPUS shared=$SHARED_CPU testbed_cpus=$TESTBED_CPUS all_cpus=$ALL_CPUS host_cpus=$HOST_CPUS"
 }
 
 gssh() {

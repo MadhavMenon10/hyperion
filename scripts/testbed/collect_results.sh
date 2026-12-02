@@ -7,6 +7,7 @@ if [[ $# -ne 1 || ! "$1" =~ ^[a-z0-9-]{3,40}$ ]]; then
     exit 2
 fi
 name="$1"
+user="$(results_user)"
 dest="$REPO_DIR/results/$name"
 commit="$(git -C "$REPO_DIR" rev-parse HEAD)"
 changed="$(git -C "$REPO_DIR" status --porcelain --untracked-files=no -- . ':!results' | awk '{print $NF}')"
@@ -47,9 +48,9 @@ if grep -rlE 'PRIVATE KEY|sk-ant-|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|ghp_[A-Za-z0
     exit 1
 fi
 count="$(find "$dest" -type f | wc -l)"
-out=/home/ubuntu/hyperion-results-$name.tar.gz
+out=/home/$user/hyperion-results-$name.tar.gz
 tar -C "$REPO_DIR/results" -czf "$out" "$name"
 sha256sum "$out" | awk '{print $1}' > "$out.sha256"
-chown ubuntu:ubuntu "$out" "$out.sha256"
+chown "$user:$user" "$out" "$out.sha256"
 rm -rf "$dest"
 log "packed $count files into $out (sha256 $(cat "$out.sha256")); copy it off the host and push it with scripts/push_results.sh"

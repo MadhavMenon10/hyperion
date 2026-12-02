@@ -3,7 +3,7 @@ import re
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -72,6 +72,7 @@ class TestbedConfig(BaseModel):
     repo_dir: Path = Path("/opt/hyperion")
     reset_script: str = "scripts/testbed/reset.sh"
     warmup_s: float = 30.0
+    snapshot_mode: Literal["internal", "external"] = "internal"
     notes: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 

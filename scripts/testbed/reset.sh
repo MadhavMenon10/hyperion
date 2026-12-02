@@ -6,18 +6,19 @@ source "$CONF_DIR/workload.env"
 "$(dirname "$0")/prewarm.sh"
 systemctl stop hyperion-loadgen hyperion-collector hyperion-fragment hyperion-statelog >/dev/null 2>&1 || true
 systemctl reset-failed hyperion-loadgen hyperion-collector hyperion-fragment hyperion-statelog >/dev/null 2>&1 || true
+SNAPSHOT_MODE="$(testbed_snapshot_mode)"
 for vm in "${VMS[@]}"; do
-    virsh snapshot-revert "$vm" clean --running >/dev/null
+    snapshot_revert "$vm"
 done
 while IFS=$'\t' read -r path value; do
     echo "$value" > "$path" 2>/dev/null || echo "warning: could not restore $path" >&2
 done < "$STATE_DIR/host_baseline.tsv"
 for irq in /proc/irq/[0-9]*/smp_affinity_list; do
-    echo "0-$(($(nproc) - 1))" > "$irq" 2>/dev/null || true
+    echo "$ALL_CPUS" > "$irq" 2>/dev/null || true
 done
 for vm in "${VMS[@]}"; do
-    pin_vm "$vm" 1-3
-    vhost_pin "$vm" "0-$(($(nproc) - 1))"
+    pin_vm "$vm" "$TESTBED_CPUS"
+    vhost_pin "$vm" "$ALL_CPUS"
     cg="$(vm_cgroup "$vm")"
     echo "max 100000" > "$cg/cpu.max"
     echo 100 > "$cg/cpu.weight"

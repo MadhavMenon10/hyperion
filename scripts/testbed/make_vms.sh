@@ -4,6 +4,8 @@ source "$(dirname "$0")/common.sh"
 require_root
 BASE_URL=https://cloud-images.ubuntu.com/jammy/current
 IMAGE=jammy-server-cloudimg-amd64.img
+SNAPSHOT_MODE="${SNAPSHOT_MODE:-$(default_snapshot_mode)}"
+require_known_distro
 cd "$IMG_DIR"
 log "downloading and verifying the Ubuntu 22.04 cloud image"
 curl -fsSLO "$BASE_URL/$IMAGE"
@@ -57,11 +59,8 @@ CLOUD
     printf 'instance-id: %s\nlocal-hostname: %s\n' "$vm-$(date +%s)" "$vm" > "/tmp/$vm-meta-data"
     rm -f "$vm.qcow2" "$vm-seed.iso"
     qemu-img create -q -f qcow2 -F qcow2 -b "$IMAGE" "$vm.qcow2" 20G
-    cloud-localds "$vm-seed.iso" "/tmp/$vm-user-data" "/tmp/$vm-meta-data"
-    virt-install --name "$vm" --memory "${MEM_MIB[$vm]}" --vcpus "${VCPUS[$vm]}" --cpuset 1-3 --import \
-        --disk "$IMG_DIR/$vm.qcow2" --disk "$IMG_DIR/$vm-seed.iso,device=cdrom" \
-        --os-variant ubuntu22.04 --network network=default --graphics none --noautoconsole \
-        --channel unix,target_type=virtio,name=org.qemu.guest_agent.0
+    make_seed_iso "$vm-seed.iso" "/tmp/$vm-user-data" "/tmp/$vm-meta-data"
+    install_vm "$vm"
 done
 for vm in "${VMS[@]}"; do
     log "waiting for $vm (first boot runs package installs, then reboots)"
@@ -81,8 +80,8 @@ for vm in "${VMS[@]}"; do
     gssh "$vm" 'uname -r; cat /sys/devices/system/cpu/cpuidle/current_governor_ro; systemctl is-active memcached'
 done
 for vm in "${VMS[@]}"; do
-    pin_vm "$vm" 1-3
-    virsh snapshot-create-as "$vm" clean --atomic >/dev/null
+    pin_vm "$vm" "$TESTBED_CPUS"
+    snapshot_take "$vm"
     log "snapshot clean taken for $vm"
 done
 t1_ip="$(guest_ip t1)"
@@ -93,7 +92,8 @@ metrics_file: $STATE_DIR/metrics.jsonl
 repo_dir: $REPO_DIR
 reset_script: scripts/testbed/reset.sh
 warmup_s: 30
-host_cpus: $(nproc)
+host_cpus: $HOST_CPUS
+snapshot_mode: $SNAPSHOT_MODE
 YAML
 printf 'T1_IP=%s\nLOADGEN_RATE=%s\n' "$t1_ip" "$LOADGEN_RATE" > "$CONF_DIR/workload.env"
 log "VMs ready; t1 memcached at $t1_ip:11211"
