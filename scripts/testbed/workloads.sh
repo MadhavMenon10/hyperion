@@ -3,7 +3,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 FIO_LOOP='#!/usr/bin/env bash
 mkdir -p /run/hyperion
 while :; do
-    fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync=32 --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: .jobs[0].write.lat.percentile[\"50.000000\"], wr_p99_us: .jobs[0].write.lat.percentile[\"99.000000\"], ts: (now | floor)}" >> /run/hyperion/workload.jsonl
+    out="$(fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync=32 --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: .jobs[0].write.lat.percentile[\"50.000000\"], wr_p99_us: .jobs[0].write.lat.percentile[\"99.000000\"], ts: (now | floor)}")"
+    if [[ -n "$out" ]]; then
+        printf "%s\n" "$out" > /run/hyperion/.workload.tmp
+        mv /run/hyperion/.workload.tmp /run/hyperion/workload.jsonl
+    fi
 done'
 
 STRESSNG_LOOP='#!/usr/bin/env bash
@@ -11,7 +15,8 @@ mkdir -p /run/hyperion
 while :; do
     ops="$(stress-ng --cpu 1 --cpu-method matrixprod --timeout 5 --metrics-brief 2>/dev/null | awk "/bogo ops\\/s/ {print \$NF}")"
     if [[ -n "$ops" ]]; then
-        echo "{\"batch_ops_s\": $ops, \"ts\": $(date +%s)}" >> /run/hyperion/workload.jsonl
+        printf "{\"batch_ops_s\": %s, \"ts\": %s}\n" "$ops" "$(date +%s)" > /run/hyperion/.workload.tmp
+        mv /run/hyperion/.workload.tmp /run/hyperion/workload.jsonl
     fi
 done'
 

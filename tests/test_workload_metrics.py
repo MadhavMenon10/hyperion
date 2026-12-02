@@ -265,3 +265,52 @@ def test_loadgen_tail_reads_only_the_tail_of_large_files(tmp_path):
     path.write_text("x" * 100_000 + "\n" + '{"wr_mbps": 5.0}\n', encoding="utf-8")
     tail = LoadgenTail(path, read_bytes=1024)
     assert tail.latest() == {"wr_mbps": 5.0}
+
+
+def test_loadgen_tail_keeps_updating_past_read_window(tmp_path):
+    path = tmp_path / "loadgen.jsonl"
+    path.write_text("", encoding="utf-8")
+    tail = LoadgenTail(path)
+    line_ts = 1.0
+    for i in range(1, 41):
+        line = json.dumps({"p99_us": float(i), "rps": 100.0, "pad": "x" * 3200, "ts": float(i)})
+        assert len((line + "\n").encode("utf-8")) > 3200
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        rec = tail.latest()
+        assert rec is not None and rec["ts"] == float(i) and rec["p99_us"] == float(i)
+    assert path.stat().st_size > 65536
+
+
+def test_loadgen_tail_drops_partial_first_line_after_window_skip(tmp_path):
+    path = tmp_path / "loadgen.jsonl"
+    path.write_text("", encoding="utf-8")
+    tail = LoadgenTail(path, read_bytes=256)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write('{"p99_us": 1.0}\n')
+    assert tail.latest() == {"p99_us": 1.0}
+    big = json.dumps({"p99_us": 2.0, "pad": "y" * 300})
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(big[:200])
+    assert tail.latest() == {"p99_us": 1.0}
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(big[200:] + "\n" + '{"p99_us": 3.0}\n')
+    rec = tail.latest()
+    assert rec == {"p99_us": 3.0}
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write('{"p99_us": 4.0}\n')
+    assert tail.latest() == {"p99_us": 4.0}
+
+
+def test_collector_writes_cpu_proxy_when_no_real_metric(tmp_path):
+    tails = {
+        "t1": FakeTail([{"p99_us": 900, "rps": 20000}]),
+        "t2": FakeTail([None]),
+        "t3": FakeTail([{"net_gbps": 0.94}]),
+    }
+    w = _collector(tmp_path, tails).step()
+    assert w.tenants["t2"].throughput == w.tenants["t2"].cpu_pct
+    assert w.tenants["t2"].throughput is not None
+    assert w.tenants["t3"].throughput is None
+    assert w.tenants["t1"].throughput is None
+    assert w.tenants["t1"].cpu_pct is not None

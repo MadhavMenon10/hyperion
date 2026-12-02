@@ -94,8 +94,7 @@ def test_collector_uses_host_side_counters(tmp_path):
     w = json.loads(cfg.metrics_file.read_text().strip())
     assert w["tenants"]["t1"]["p99_us"] == 900 and w["tenants"]["t1"]["rps"] == 20000
     assert w["tenants"]["t1"]["cpu_pct"] == 50.0 and w["tenants"]["t1"]["steal_pct"] == 10.0
-    assert w["tenants"]["t2"]["cpu_pct"] == 100.0
-    assert "throughput" not in w["tenants"]["t2"]
+    assert w["tenants"]["t2"]["cpu_pct"] == 100.0 and w["tenants"]["t2"]["throughput"] == 100.0
     assert "throughput" not in w["tenants"]["t1"]
     assert w["host"]["runq"] == 5.0
 

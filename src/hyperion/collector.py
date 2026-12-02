@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from hyperion.backend.system import BackendError
+from hyperion.guard import WORKLOAD_METRICS
 from hyperion.models import TENANT_METRICS, HostMetrics, TenantMetrics, WindowMetrics
 
 STAT_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
@@ -84,37 +85,78 @@ def _consume(text: str, offset: int, last: dict[str, Any] | None) -> tuple[int, 
 
 
 class LoadgenTail:
-    """Follows the host-side loadgen JSONL tail, reading only the last `read_bytes`."""
+    """Follows the host-side loadgen JSONL tail with a bounded read window.
+
+    `offset` is an absolute byte position into the file and every read is in
+    bytes. Each poll reads at most `read_bytes` ending at EOF, so the tail
+    keeps updating once the file outgrows the window: newer lines displace
+    older ones and are picked up on the next poll. When the read window
+    skips ahead of `offset`, the first line of the chunk is cut mid-line by
+    the window and is dropped.
+    """
 
     def __init__(self, path: Path, read_bytes: int = 65536):
         self.path = path
         self.read_bytes = read_bytes
-        self.offset = path.stat().st_size if path.exists() else 0
+        # A fresh tail skips history while the file fits the read window and
+        # catches up to the newest record once it outgrows it.
+        size = path.stat().st_size if path.exists() else 0
+        self.offset = 0 if size > read_bytes else size
         self.last: dict[str, Any] | None = None
-
-    def _read(self) -> str:
-        try:
-            size = self.path.stat().st_size
-            with self.path.open("rb") as fh:
-                fh.seek(max(0, size - self.read_bytes))
-                return fh.read().decode("utf-8", errors="replace")
-        except OSError:
-            return ""
 
     def latest(self) -> dict[str, Any] | None:
         if not self.path.exists():
             return self.last
-        text = self._read()
-        self.offset, self.last = _consume(text, self.offset, self.last)
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            return self.last
+        if size < self.offset:
+            self.offset = 0
+        start = max(self.offset, size - self.read_bytes)
+        try:
+            with self.path.open("rb") as fh:
+                fh.seek(start)
+                chunk = fh.read()
+        except OSError:
+            return self.last
+        if start > self.offset:
+            # The read window skipped unconsumed bytes; the first line of the
+            # chunk is cut mid-line by the window.
+            nl = chunk.find(b"\n")
+            if nl < 0:
+                self.offset = size
+                return self.last
+            chunk = chunk[nl + 1 :]
+        cut = chunk.rfind(b"\n")
+        if cut < 0:
+            # No complete line yet; a pathological never-terminated line must
+            # not pin the tail forever.
+            if size - start > MAX_LINE_CHARS:
+                self.offset = size
+            return self.last
+        self.offset = size - (len(chunk) - (cut + 1))
+        lines = [line for line in chunk[: cut + 1].splitlines() if line.strip()]
+        if not lines:
+            return self.last
+        try:
+            rec = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            return self.last
+        if _valid_record(rec):
+            self.last = rec
+        else:
+            self.last = None
         return self.last
 
 
 class GuestTail:
     """Follows a guest-side /run/hyperion JSONL tail through the file read primitive.
 
-    The read is bounded (`limit`), but the primitive only supports reading from the
-    start of the file, so very old records fall out of the window once the guest file
-    outgrows it — lines are ~100 B and appended every few seconds, so 64 KB is hours.
+    The guest workload loops overwrite a single "latest" line (temp file +
+    rename), so the file stays ~one line and the bounded read (`limit`) always
+    covers the newest record. The offset bookkeeping still handles a file that
+    is replaced or appended by older loop versions.
     """
 
     def __init__(self, agent, domain: str, path: str, limit: int = 65536, max_age_s: float = 12.0):
@@ -203,6 +245,9 @@ class Collector:
             tenants[tenant].update(clean)
             if hist is not None and tenant == self.latency_tenant:
                 latency_hist = hist
+        for name, row in tenants.items():
+            if name != self.latency_tenant and "cpu_pct" in row and not any(m in row for m in WORKLOAD_METRICS):
+                row["throughput"] = row["cpu_pct"]
         return WindowMetrics(
             window=self.window,
             tenants={k: TenantMetrics(**v) for k, v in tenants.items()},
