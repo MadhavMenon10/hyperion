@@ -2,6 +2,8 @@
 
 This runbook takes a fresh AWS account to a working Hyperion testbed. It is written for Najam's account. Nothing here has been run by the author. Every command that creates, changes, stops, starts or deletes an AWS resource, or costs money, is yours to run on purpose.
 
+The testbed scripts also run on Rocky Linux 10 (detected from `/etc/os-release`), with an external-snapshot reset and a layout check for hosts without hyperthreading. That path is untested on real hardware. Its dry run on a Google Cloud VM is in [gcp-dryrun.md](gcp-dryrun.md). Everything below is the Ubuntu 22.04 path on AWS.
+
 Cost while the instance runs is about $0.21 an hour for the m8i.xlarge, plus the EBS volume. A budget alarm does not stop spending and AWS billing data lags, so the real control is stopping the instance (last step).
 
 ## Conventions
