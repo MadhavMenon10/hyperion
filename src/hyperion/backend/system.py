@@ -69,6 +69,15 @@ def check_path(path: str, roots: tuple[str, ...]) -> str:
     raise PathDenied(f"path outside the allowlist: {path!r}")
 
 
+def check_dir(path: str, roots: tuple[str, ...]) -> str:
+    # check_path normalises "/proc/" to "/proc", which never starts with the root "/proc/". Listing a directory
+    # root itself is allowed; everything else follows check_path.
+    p = PurePosixPath(path)
+    if p.is_absolute() and ".." not in p.parts and "\x00" not in path and f"{p}/" in roots:
+        return str(p)
+    return check_path(path, roots)
+
+
 class Runner(Protocol):
     def run(self, argv: list[str], timeout: float = 30.0) -> str: ...
 
@@ -110,7 +119,7 @@ class LocalFiles:
             fh.write(text)
 
     def listdir(self, path: str) -> list[str]:
-        return sorted(os.listdir(check_path(path, HOST_READ_ROOTS)))
+        return sorted(os.listdir(check_dir(path, HOST_READ_ROOTS)))
 
 
 class GuestAgent:

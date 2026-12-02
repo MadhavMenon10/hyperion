@@ -245,6 +245,23 @@ Install  154 Packages
 
 No error, nothing from `epel` or `ciq`. Setup handles `perf` itself; there is no manual step.
 
+## Third dry run (C4, head a91cdca)
+
+Passed with no manual step: setup, the UEFI guest build with external snapshots, 20 of 20 resets (0 failed, every guest answered, Memcached answered every time, boot IDs constant, about 22 s each with no creep), `hyperion-loadgen` and `hyperion-collector` active with metrics, and the scripted episode.
+
+`check-backend` returned 1:
+
+```
+"knob ok": 79, "knob read_error": 3, "knob read_ok_not_written": 6, "knob unsupported": 6, "probe ok": 20
+read_error   vhost_pin@t1: PathDenied: path outside the allowlist: '/proc/'
+read_error   vhost_pin@t2: PathDenied: path outside the allowlist: '/proc/'
+read_error   vhost_pin@t3: PathDenied: path outside the allowlist: '/proc/'
+```
+
+Cause: the new vhost fallback lists `/proc/` through `LocalFiles.listdir`. `check_path` normalises `"/proc/"` to `"/proc"`, which never matches the directory root `"/proc/"`, so the listing was refused. The search inside the QEMU process worked because `/proc/<pid>/task` does start with `/proc/`. The unit tests stub the file layer, so they never ran `check_path`. Fixed: `listdir` of a directory root itself is allowed (`check_dir` in `system.py`); reading, writing and the roots are unchanged. The tests now call the real file layer.
+
+Results from the rest of the run (the live episode, the internal-snapshot path, the check-backend rerun): to be added by Najam or the supervisor after the run finishes.
+
 ## Checklist for the dry run
 
 Items 1 to 6 are the first run's five findings, and items 7 to 9 the second run's three; all must pass with no manual step.

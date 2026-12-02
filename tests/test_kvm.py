@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 
 import pytest
 
@@ -364,3 +365,46 @@ def test_no_vhost_thread_anywhere_is_still_reported(catalog):
     be, _, _ = backend({"/proc/1234/task/1234/comm": "qemu-system-x86\n", "/proc/1270/comm": "bash\n"})
     with pytest.raises(KeyError, match="no vhost threads"):
         be.read_knob(catalog.get("vhost_pin"), "t1")
+
+
+def test_listing_a_directory_root_itself_is_allowed_through_the_real_file_layer():
+    from hyperion.backend.system import LocalFiles
+
+    files = LocalFiles()
+    for path in ("/proc/", "/proc"):
+        entries = files.listdir(path)
+        assert str(os.getpid()) in entries
+    assert files.listdir("/proc/self/task")
+
+
+@pytest.mark.parametrize("path", ["/", "/etc", "/etc/", "/proc/../etc", "/sys", "/sys/kernel", "relative", "/proc\x00"])
+def test_listing_anything_outside_the_roots_is_still_denied(path):
+    from hyperion.backend.system import LocalFiles
+
+    with pytest.raises(PathDenied):
+        LocalFiles().listdir(path)
+
+
+def test_read_and_write_rules_are_the_ones_they_always_were():
+    from hyperion.backend.system import HOST_READ_ROOTS, LocalFiles
+
+    assert HOST_READ_ROOTS == HOST_WRITE_ROOTS + ("/proc/", "/sys/devices/system/cpu/", "/run/libvirt/qemu/")
+    with pytest.raises(PathDenied):
+        check_path("/proc/", HOST_READ_ROOTS)
+    with pytest.raises(PathDenied):
+        check_path("/proc", HOST_WRITE_ROOTS)
+    with pytest.raises(PathDenied):
+        LocalFiles().read("/proc")
+    with pytest.raises(PathDenied):
+        LocalFiles().write("/proc/", "x")
+    with pytest.raises(PathDenied):
+        LocalFiles().write("/proc/self/comm", "x")
+    assert LocalFiles().read("/proc/self/comm")
+
+
+def test_vhost_search_runs_through_the_real_file_layer_and_finds_nothing_for_an_unused_pid():
+    from hyperion.backend.system import LocalFiles
+
+    be, _, _ = backend()
+    be.files = LocalFiles()
+    assert be._vhost_kthreads(2**22 + 12345) == []
