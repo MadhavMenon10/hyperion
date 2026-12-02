@@ -7,7 +7,7 @@ The VM bills until it is deleted. The last step deletes it.
 ## What changed in the scripts
 
 - **One detection point.** `scripts/testbed/distro.sh` reads `/etc/os-release`. Ubuntu and Debian take the path the scripts always had. Rocky, RHEL and Alma take the Rocky path. Anything else stops `setup_host.sh` with a message. Set `HYPERION_DISTRO=ubuntu` or `rhel` to override while experimenting.
-- **Packages.** Table below. Nothing needs EPEL. The Google image ships with EPEL enabled, so on Rocky `host_install_packages` runs `dnf -y -q --disablerepo='epel*' --setopt=install_weak_deps=False install ...`, and step 3 checks where installed packages came from. Ubuntu is unchanged. Without those options the first C4 run pulled `mercurial`, `netcat` (with `libretls`, `libbsd`, `libmd`) and `llvm21-libs` from EPEL: the first two as weak dependencies, `llvm21-libs` because CIQ's `perf` build needs `libLLVM.so.21`, which only EPEL provides. With EPEL off, AppStream's `perf` needs `libLLVM.so.22`, which `llvm-libs` provides outside EPEL, and `/usr/bin/nc` comes from `nmap-ncat` (AppStream). Weak dependencies are off, so the UEFI firmware package is named explicitly (`edk2-ovmf`).
+- **Packages.** Table below. Nothing needs EPEL. The Google image ships with EPEL enabled, so on Rocky `host_install_packages` runs `dnf -y -q --disablerepo='epel*' --disablerepo='ciq*' --setopt=install_weak_deps=False install ...`, and step 3 checks where installed packages came from. Ubuntu is unchanged. Without those options the first C4 run pulled `mercurial`, `netcat` (with `libretls`, `libbsd`, `libmd`) and `llvm21-libs` from EPEL: the first two as weak dependencies, `llvm21-libs` because CIQ's `perf` build needs `libLLVM.so.21`, which only EPEL provides. With EPEL off, AppStream's `perf` needs `libLLVM.so.22`, which `llvm-libs` provides outside EPEL, and `/usr/bin/nc` comes from `nmap-ncat` (AppStream). With only EPEL off, dnf still preferred CIQ's `perf` (see the second dry run), so CIQ's repositories are off for this one install too. Weak dependencies are off, so the UEFI firmware package is named explicitly (`edk2-ovmf`).
 - **Reset.** Ubuntu keeps the internal libvirt snapshot (`snapshot-create-as ... clean`, `snapshot-revert`). Rocky uses an external snapshot. `make_vms.sh` writes `snapshot_mode: internal|external` into `/etc/hyperion/testbed.yaml`, and `reset.sh` reads it from there. A testbed file without the line means internal, so existing Ubuntu testbeds do not change.
 - **CPU roles.** `common.sh` defines them in one place: CPU 0 reserved, t1 on CPUs 1 and 3, t2 and t3 sharing CPU 2, tenants confined to CPUs 1 to 3, and `host_cpus: 4` in `testbed.yaml`. `check_topology` accepts the m8i.xlarge map exactly as before, or a host with one thread per core whose CPUs 0 to 3 share one socket and one NUMA node. Anything else is refused with the reason.
 - **Results.** `collect_results.sh` writes to the login user's home. On Ubuntu that is still `ubuntu`. On Rocky it is `$RESULTS_USER`, else `$SUDO_USER`.
@@ -151,7 +151,7 @@ All as root (`sudo -i`), **in `/opt/hyperion`** (`cd /opt/hyperion` first). Save
    dnf repoquery --installed --qf '%{name} %{from_repo}\n' | grep -viE ' (baseos|appstream|ciq[^ ]*)$'
    ```
 
-   Expect only packages that came with the image from other Google or CIQ repos; any package from `epel` is a finding. Also `rpm -q perf` should show an `el10_3`-style AppStream build, not a `_ciq` one. Confirm the repo ids with `dnf repolist`.
+   Expect only packages that came with the image from other Google or CIQ repos (the install itself uses neither EPEL nor CIQ); any package from `epel` is a finding. Also `rpm -q perf` should show an `el10_3`-style AppStream build, not a `_ciq` one. Confirm the repo ids with `dnf repolist`.
 4. `scripts/testbed/make_vms.sh` (about 10 minutes). Afterwards: `grep -E 'snapshot_mode|firmware' /etc/hyperion/testbed.yaml` (expect `external` and `efi`), `virsh dumpxml t1 | grep -E 'nvram|firmware'`, `virsh snapshot-list t1`, `ls -lh /var/lib/libvirt/images`.
 5. **External reset, 20 times.** `scripts/testbed/reset_check.sh 20` (executable now; run it directly). The first reset after boot also reads the disks once. It prints a JSON summary and keeps the table in `/var/lib/hyperion/reset-check-external-manual.tsv`. Every reset now fails if the load generator or collector is not running or no metrics window appears, so `failed_resets: 0` means metrics were produced. Also: `systemctl is-active hyperion-loadgen hyperion-collector; tail -n 2 /var/lib/hyperion/metrics.jsonl`.
 6. `.venv/bin/hyperion check-backend --testbed /etc/hyperion/testbed.yaml --out /var/lib/hyperion/check-backend.json`. `vhost_pin` must now find vhost threads for t1 to t3. On the C4 variant `perf_counters` should pass; on N2 it is expected to fail.
@@ -227,6 +227,23 @@ Image family `rocky-linux-10-optimized-gcp-oot-gve`, Rocky Linux 10.2. CPU: Inte
   1. `make_vms.sh` died with exit 141 (SIGPIPE) and no message after t1's snapshot. `blk_target` piped `virsh domblklist` into an `awk` that exited at its first match, so `virsh` was killed while still writing, and `set -euo pipefail` ended the script. It is a race. The same pattern was in `guest_ip`, `ensure_dhcp_reservation` (which can stop `reset.sh` on Ubuntu too), and `measure_overhead.sh`. Now no pipeline in `scripts/testbed/` ends early: `awk` reads all its input and prints the first match, and the reservation check reads a captured variable. Two tests guard it: a fake `virsh` that writes one line at a time, and a static scan of the scripts.
   2. A rebuild failed on the first build's DHCP reservations ("an existing dhcp host entry ... matches"), because `ensure_dhcp_reservation` compared only the MAC. It now deletes any entry with the same name, address or MAC but different details, then adds the right one, and does nothing when the entry is already exact.
   3. Setup pulled packages from EPEL. See "Packages" above.
+
+The third run stopped at the install, after fix 3 had turned EPEL off:
+
+```
+Problem: cannot install the best candidate for the job
+ - nothing provides libLLVM.so.21.1()(64bit) needed by perf-6.12.0-211.74.1+2.1.el10_2_ciq.x86_64 from ciq-sigcloud-next
+```
+
+With EPEL off, dnf still preferred CIQ's `perf` from the repository `ciq-sigcloud-next`, whose LLVM library only EPEL has. CIQ ships several `perf` builds (`..._ciq`, `...el10_0cld_next...`), each needing a different `libLLVM`, so excluding by name pattern does not work: `--exclude='perf-*ciq*'` just selects `perf-6.12.0-55.32.1.el10_0cld_next.2.1`, which needs `libLLVM.so.19.1`. The install now also passes `--disablerepo='ciq*'`, so packages come only from Rocky's BaseOS and AppStream plus the image's other repositories that are neither EPEL nor CIQ. Checked on the VM with `--assumeno` and the same package list:
+
+```
+dnf --disablerepo='epel*' --disablerepo='ciq*' --setopt=install_weak_deps=False --assumeno install <the list>
+ perf  x86_64  6.12.0-264.21.1.el10_3  appstream  4.0 M
+Install  154 Packages
+```
+
+No error, nothing from `epel` or `ciq`. Setup handles `perf` itself; there is no manual step.
 
 ## Checklist for the dry run
 

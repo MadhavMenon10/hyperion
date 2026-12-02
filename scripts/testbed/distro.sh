@@ -71,7 +71,7 @@ testbed_snapshot_mode() {
 host_install_packages() {
     require_known_distro
     if [[ "$DISTRO" == rhel ]]; then
-        dnf -y -q --disablerepo='epel*' --setopt=install_weak_deps=False install qemu-kvm libvirt-daemon-kvm libvirt-daemon-driver-network libvirt-daemon-config-network libvirt-daemon-common libvirt-client virt-install \
+        dnf -y -q --disablerepo='epel*' --disablerepo='ciq*' --setopt=install_weak_deps=False install qemu-kvm libvirt-daemon-kvm libvirt-daemon-driver-network libvirt-daemon-config-network libvirt-daemon-common libvirt-client virt-install \
             xorriso edk2-ovmf perf golang jq git python3-pip stress-ng fio iperf3 firewalld util-linux policycoreutils-python-utils
         return
     fi
