@@ -41,4 +41,5 @@ start_loadgen "$LOADGEN_RATE"
 systemd-run --unit=hyperion-statelog --quiet --property=CPUAffinity=0 "$REPO_DIR/scripts/testbed/state_log.sh"
 systemd-run --unit=hyperion-collector --quiet --property=CPUAffinity=0 \
     "$REPO_DIR/.venv/bin/hyperion" collect --testbed "$CONF_DIR/testbed.yaml" --loadgen-file "$LOADGEN_OUT"
+confirm_measurement
 log "reset done"

@@ -5,6 +5,7 @@ require_root
 BASE_URL=https://cloud-images.ubuntu.com/jammy/current
 IMAGE=jammy-server-cloudimg-amd64.img
 SNAPSHOT_MODE="${SNAPSHOT_MODE:-$(default_snapshot_mode)}"
+FIRMWARE="${FIRMWARE:-$(default_firmware)}"
 require_known_distro
 cd "$IMG_DIR"
 log "downloading and verifying the Ubuntu 22.04 cloud image"
@@ -94,6 +95,7 @@ reset_script: scripts/testbed/reset.sh
 warmup_s: 30
 host_cpus: $HOST_CPUS
 snapshot_mode: $SNAPSHOT_MODE
+firmware: $FIRMWARE
 YAML
 printf 'T1_IP=%s\nLOADGEN_RATE=%s\n' "$t1_ip" "$LOADGEN_RATE" > "$CONF_DIR/workload.env"
 log "VMs ready; t1 memcached at $t1_ip:11211"

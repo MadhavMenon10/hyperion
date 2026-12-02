@@ -19,6 +19,8 @@ AWS_CPU_MAP="0,0 1,1 2,0 3,1 "
 LAYOUT_THREADS=""
 source "${BASH_SOURCE[0]%/*}/distro.sh"
 LOADGEN_CONNS="${LOADGEN_CONNS:-8}"
+PROC_DIR="${PROC_DIR:-/proc}"
+LIBVIRT_RUN_DIR="${LIBVIRT_RUN_DIR:-/run/libvirt/qemu}"
 LOADGEN_OUT=/var/lib/hyperion-loadgen/loadgen.jsonl
 HOST_KNOBS=(
     /sys/module/kvm/parameters/halt_poll_ns
@@ -172,10 +174,20 @@ vm_cgroup() {
 }
 
 vhost_tids() {
-    local qpid comm
-    qpid="$(cat "/run/libvirt/qemu/$1.pid")"
-    for comm in /proc/"$qpid"/task/*/comm; do
+    local qpid comm found=""
+    qpid="$(cat "$LIBVIRT_RUN_DIR/$1.pid")"
+    for comm in "$PROC_DIR/$qpid"/task/*/comm; do
         if [[ "$(cat "$comm" 2>/dev/null)" == vhost-* ]]; then
+            found=1
+            basename "$(dirname "$comm")"
+        fi
+    done
+    if [[ -n "$found" ]]; then
+        return 0
+    fi
+    # Some kernels (Rocky Linux 10) run the worker as a separate kernel thread named vhost-<qemu pid>.
+    for comm in "$PROC_DIR"/[0-9]*/comm; do
+        if [[ "$(cat "$comm" 2>/dev/null)" == "vhost-$qpid" ]]; then
             basename "$(dirname "$comm")"
         fi
     done
@@ -209,6 +221,26 @@ start_loadgen() {
         --property=DynamicUser=yes --property=StateDirectory=hyperion-loadgen --property=NoNewPrivileges=yes \
         --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes \
         /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
+}
+
+confirm_measurement() {
+    local unit n wait="${METRICS_WAIT_S:-60}"
+    for ((n = 0; n < wait; n++)); do
+        if [[ -s "$STATE_DIR/metrics.jsonl" ]]; then
+            break
+        fi
+        sleep 1
+    done
+    for unit in hyperion-loadgen hyperion-collector; do
+        if ! systemctl is-active --quiet "$unit"; then
+            echo "$unit is not running after the reset: $(systemctl status "$unit" --no-pager --lines=3 2>&1 | tr '\n' ' ')" >&2
+            return 1
+        fi
+    done
+    if [[ ! -s "$STATE_DIR/metrics.jsonl" ]]; then
+        echo "no metrics window appeared in $STATE_DIR/metrics.jsonl within ${wait}s of the reset" >&2
+        return 1
+    fi
 }
 
 quiet_guest_timers() {

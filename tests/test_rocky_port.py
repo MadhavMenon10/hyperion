@@ -16,6 +16,7 @@ STUB = r"""#!/usr/bin/env bash
 name="$(basename "$0")"
 line="$name"
 if [[ "$name" == apt-get ]]; then line="$name DEBIAN_FRONTEND=${DEBIAN_FRONTEND:-unset}"; fi
+if [[ "$name" == python3 ]]; then line="$name UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-unset}"; fi
 for a in "$@"; do line="$line $a"; done
 echo "$line" >> "$CMDLOG"
 case "$name" in
@@ -30,14 +31,40 @@ case "$name" in
     virsh)
         case "$1" in
             domblklist) printf ' Type   Device   Target   Source\n----\n file   disk     vda      /x/t.qcow2\n file   cdrom    sda      /x/t.iso\n' ;;
-            net-info) printf 'Name: default\nActive: yes\nAutostart: yes\n' ;;
+            net-info) printf 'Name: default\nActive: %s\nAutostart: yes\n' "$(cat "$NETFILE")" ;;
+            net-start)
+                case "${NET_START:-ok}" in
+                    ok) echo yes > "$NETFILE" ;;
+                    race) echo yes > "$NETFILE"; echo "error: Requested operation is not valid: network is already active" >&2; exit 1 ;;
+                    fail) echo "error: Failed to start network default" >&2; exit 1 ;;
+                esac
+                ;;
+            dumpxml) [[ -r "${DUMPXML:-}" ]] && cat "$DUMPXML" ;;
         esac
         ;;
+    systemctl)
+        case "$1" in
+            is-active)
+                for last; do :; done
+                [[ "$(cat "$UNITS/$last" 2>/dev/null || echo active)" == active ]]
+                exit $?
+                ;;
+            show)
+                if [[ -e "$RELABELED" ]]; then echo success; else echo "${EXEC_RESULT:-success}"; fi
+                ;;
+            status) echo "Active: failed (Result: exit-code)" ;;
+        esac
+        ;;
+    semanage)
+        if [[ "$1 $2" == "fcontext -a" && -n "${SEMANAGE_EXISTS:-}" ]]; then echo "ValueError: File context for $5 already defined" >&2; exit 1; fi
+        touch "$RELABELED"
+        ;;
+    python3) ;;
 esac
 exit 0
 """
 
-STUBBED = ["apt-get", "dnf", "kvm-ok", "virt-host-validate", "cloud-localds", "xorrisofs", "virt-install", "virsh", "qemu-img", "systemctl", "uname", "getenforce", "lscpu"]
+STUBBED = ["apt-get", "dnf", "kvm-ok", "virt-host-validate", "cloud-localds", "xorrisofs", "virt-install", "virsh", "qemu-img", "systemctl", "uname", "getenforce", "lscpu", "systemd-run", "restorecon", "semanage", "go", "install", "python3", "taskset", "sleep"]
 
 M8I = ["0,0,0,0", "1,1,0,0", "2,0,0,0", "3,1,0,0"]
 NO_SMT_4 = ["0,0,0,0", "1,1,0,0", "2,2,0,0", "3,3,0,0"]
@@ -73,6 +100,12 @@ class Host:
         self.state = tmp_path / "state"
         self.conf.mkdir()
         self.state.mkdir()
+        self.net = tmp_path / "net-active"
+        self.net.write_text("yes\n")
+        self.units = tmp_path / "units"
+        self.units.mkdir()
+        self.python_dir = tmp_path / "python"
+        self.repo = tmp_path / "repo"
         self.env = {
             **os.environ,
             "PATH": f"{self.bin}:/usr/bin:/bin",
@@ -81,8 +114,14 @@ class Host:
             "OS_RELEASE_FILE": str(self.os_release),
             "CONF_DIR": str(self.conf),
             "STATE_DIR": str(self.state),
+            "NETFILE": str(self.net),
+            "UNITS": str(self.units),
+            "RELABELED": str(tmp_path / "relabeled"),
+            "PYTHON_DIR": str(self.python_dir),
+            "REPO_DIR": str(self.repo),
+            "NET_WAIT_S": "0",
         }
-        for k in ("HYPERION_DISTRO", "SNAPSHOT_MODE", "EXTERNAL_REVERT", "RESULTS_USER", "SUDO_USER"):
+        for k in ("HYPERION_DISTRO", "SNAPSHOT_MODE", "EXTERNAL_REVERT", "RESULTS_USER", "SUDO_USER", "FIRMWARE", "NET_START", "EXEC_RESULT", "DUMPXML", "SEMANAGE_EXISTS", "METRICS_WAIT_S"):
             self.env.pop(k, None)
 
     def run(self, snippet, **env):
@@ -173,7 +212,7 @@ def test_rocky_installs_from_the_base_repos_and_validates_kvm(tmp_path):
     h = Host(tmp_path, "rocky")
     ok(h.run("host_install_packages; host_check_kvm"))
     cmds = h.commands()
-    assert cmds[0].startswith("dnf -y -q install qemu-kvm libvirt-daemon-kvm") and "xorriso" in cmds[0] and "perf" in cmds[0] and "epel" not in cmds[0]
+    assert cmds[0].startswith("dnf -y -q install qemu-kvm libvirt-daemon-kvm") and "policycoreutils-python-utils" in cmds[0] and "xorriso" in cmds[0] and "perf" in cmds[0] and "epel" not in cmds[0]
     assert "cpu-checker" not in cmds[0] and "cloud-image-utils" not in cmds[0]
     assert cmds[1] == "virt-host-validate qemu" and not any(c.startswith("apt-get") for c in cmds)
 
@@ -187,7 +226,7 @@ def test_rocky_starts_the_modular_daemons_the_default_network_and_firewalld(tmp_
     assert "virsh net-start default" not in cmds and "virsh net-define /usr/share/libvirt/networks/default.xml" not in cmds
 
 
-def test_rocky_builds_the_seed_iso_without_cloud_localds_and_picks_bios_explicitly(tmp_path):
+def test_rocky_builds_the_seed_iso_without_cloud_localds_and_boots_uefi_with_secure_boot_off(tmp_path):
     h = Host(tmp_path, "rocky")
     (h.tmp / "ud").write_text("u")
     (h.tmp / "md").write_text("m")
@@ -195,7 +234,7 @@ def test_rocky_builds_the_seed_iso_without_cloud_localds_and_picks_bios_explicit
     cmds = h.commands()
     assert cmds[0].startswith(f"xorrisofs -quiet -output {h.tmp}/seed.iso -volid cidata -joliet -rock ") and cmds[0].endswith("/user-data " + cmds[0].split()[-1])
     install = cmds[1]
-    assert install.endswith("--boot firmware=bios") and "--cpuset 1-3" in install and "--vcpus 1" in install and "--memory 2048" in install
+    assert install.endswith("--boot firmware=efi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no") and "--cpuset 1-3" in install and "--vcpus 1" in install and "--memory 2048" in install
     assert not any("cloud-localds" in c for c in cmds)
 
 
@@ -333,3 +372,260 @@ def test_the_reset_check_summary_reads_a_run_correctly(tmp_path):
 def test_the_new_scripts_parse():
     for name in ("common.sh", "distro.sh", "setup_host.sh", "make_vms.sh", "reset.sh", "collect_results.sh", "reset_check.sh"):
         assert subprocess.run(["bash", "-n", str(SCRIPTS / name)], check=False).returncode == 0
+
+
+# ---- first dry run: the five findings ----
+
+def test_the_default_network_start_is_skipped_when_it_is_already_active(tmp_path):
+    h = Host(tmp_path, "rocky")
+    ok(h.run("host_prepare_libvirt"))
+    assert "virsh net-start default" not in h.commands()
+
+
+def test_an_inactive_default_network_is_started_once(tmp_path):
+    h = Host(tmp_path, "rocky")
+    h.net.write_text("no\n")
+    ok(h.run("host_prepare_libvirt"))
+    assert h.commands().count("virsh net-start default") == 1
+
+
+def test_a_start_that_loses_the_race_with_autostart_counts_as_success(tmp_path):
+    h = Host(tmp_path, "rocky")
+    h.net.write_text("no\n")
+    r = h.run("host_prepare_libvirt", NET_START="race")
+    assert r.returncode == 0, r.stderr
+    assert h.commands().count("virsh net-start default") == 1
+
+
+def test_a_default_network_that_cannot_be_started_stops_setup_with_the_reason(tmp_path):
+    h = Host(tmp_path, "rocky")
+    h.net.write_text("no\n")
+    r = h.run("host_prepare_libvirt", NET_START="fail")
+    assert r.returncode == 1
+    assert "libvirt network default is not active" in r.stderr and "Failed to start network default" in r.stderr
+
+
+def test_the_guest_firmware_is_efi_on_rocky_and_the_host_default_on_ubuntu(tmp_path):
+    (tmp_path / "r").mkdir()
+    (tmp_path / "u").mkdir()
+    rocky = Host(tmp_path / "r", "rocky")
+    ubuntu = Host(tmp_path / "u", "ubuntu")
+    assert ok(rocky.run("default_firmware")) == "efi" and ok(ubuntu.run("default_firmware")) == "bios"
+    ok(ubuntu.run("install_vm t1"))
+    assert "--boot" not in ubuntu.commands()[0]
+    ok(rocky.run("install_vm t1", FIRMWARE="bios"))
+    assert "--boot" not in rocky.commands()[-1]
+
+
+def test_the_testbed_file_names_its_firmware_and_old_files_mean_bios(tmp_path):
+    h = Host(tmp_path, "rocky")
+    assert ok(h.run("testbed_firmware")) == "bios"
+    (h.conf / "testbed.yaml").write_text("snapshot_mode: external\nfirmware: efi\n")
+    assert ok(h.run("testbed_firmware")) == "efi"
+    base = {"domains": {"t1": "t1"}, "vcpus": {"t1": 2}, "metrics_file": "m"}
+    assert BedConfig.model_validate(base).firmware == "bios"
+    assert BedConfig.model_validate({**base, "firmware": "efi"}).firmware == "efi"
+    with pytest.raises(ValueError):
+        BedConfig.model_validate({**base, "firmware": "both"})
+    assert "firmware: $FIRMWARE" in (SCRIPTS / "make_vms.sh").read_text()
+
+
+def nvram_host(tmp_path, present=True):
+    h = Host(tmp_path, "rocky")
+    (h.conf / "testbed.yaml").write_text("snapshot_mode: external\nfirmware: efi\n")
+    nv = tmp_path / "t1_VARS.fd"
+    if present:
+        nv.write_bytes(b"vars-as-the-guest-left-them")
+    xml = tmp_path / "t1.xml"
+    xml.write_text(f"<domain>\n  <os>\n    <nvram template='/usr/share/edk2/ovmf/OVMF_VARS.fd' format='raw'>{nv}</nvram>\n  </os>\n</domain>\n")
+    return h, nv, xml
+
+
+def test_a_uefi_revert_restores_the_memory_and_leaves_the_nvram_file_alone(tmp_path):
+    h, nv, xml = nvram_host(tmp_path)
+    ok(h.run('SNAPSHOT_MODE=external; snapshot_revert t1', DUMPXML=str(xml)))
+    assert h.commands() == [
+        "virsh destroy t1",
+        f"qemu-img create -q -f qcow2 -F qcow2 -b {IMG}/t1.qcow2 {IMG}/t1-clean.qcow2",
+        "virsh dumpxml --inactive t1",
+        f"virsh restore {IMG}/t1-clean.mem --xml {h.state}/t1-restore.xml --running",
+    ]
+    assert nv.read_bytes() == b"vars-as-the-guest-left-them"
+    assert f"<nvram template='/usr/share/edk2/ovmf/OVMF_VARS.fd' format='raw'>{nv}</nvram>" in (h.state / "t1-restore.xml").read_text()
+
+
+def test_a_uefi_revert_refuses_when_the_nvram_file_is_gone(tmp_path):
+    h, _, xml = nvram_host(tmp_path, present=False)
+    r = h.run('SNAPSHOT_MODE=external; snapshot_revert t1', DUMPXML=str(xml))
+    assert r.returncode == 1 and "no NVRAM file" in r.stderr
+    assert not any(c.startswith("virsh restore") for c in h.commands())
+
+
+def test_no_testbed_script_undefines_a_guest_and_the_only_nvram_code_is_a_read_only_check():
+    for path in SCRIPTS.glob("*.sh"):
+        text = path.read_text()
+        assert "undefine" not in text, path.name
+        for line in text.splitlines():
+            if "nvram" in line.lower() and path.name != "distro.sh":
+                raise AssertionError(f"{path.name} mentions the NVRAM file: {line}")
+    body = (SCRIPTS / "distro.sh").read_text().split("require_nvram_file() {")[1].split("\n}\n")[0]
+    assert not re.search(r"\b(rm|cp|mv|dd|truncate|chmod|chown)\b|>>?\s*\"?\$nvram", body)
+
+
+def proc_tree(tmp_path, in_process=None, own_thread=None, qemu_pid=1234):
+    proc = tmp_path / "proc"
+    run = tmp_path / "run"
+    (run).mkdir(exist_ok=True)
+    (run / "t1.pid").write_text(f"{qemu_pid}\n")
+    (proc / str(qemu_pid) / "task" / str(qemu_pid)).mkdir(parents=True)
+    (proc / str(qemu_pid) / "task" / str(qemu_pid) / "comm").write_text("qemu-system-x86\n")
+    for tid, comm in (in_process or {}).items():
+        (proc / str(qemu_pid) / "task" / str(tid)).mkdir(parents=True)
+        (proc / str(qemu_pid) / "task" / str(tid) / "comm").write_text(comm + "\n")
+    for pid, comm in (own_thread or {}).items():
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "comm").write_text(comm + "\n")
+    return {"PROC_DIR": str(proc), "LIBVIRT_RUN_DIR": str(run)}
+
+
+def test_vhost_threads_inside_the_qemu_process_are_found_as_before(tmp_path):
+    h = Host(tmp_path, "ubuntu")
+    env = proc_tree(tmp_path, in_process={1240: "vhost-1234", 1241: "CPU 0/KVM"}, own_thread={1300: "vhost-1234"})
+    assert ok(h.run("vhost_tids t1", **env)) == "1240"
+
+
+def test_a_vhost_worker_that_is_its_own_kernel_thread_is_found_by_its_exact_name(tmp_path):
+    (tmp_path / "r").mkdir()
+    (tmp_path / "u").mkdir()
+    for name, sub in (("rocky", "r"), ("ubuntu", "u")):
+        h = Host(tmp_path / sub, name)
+        env = proc_tree(tmp_path / sub, in_process={1241: "CPU 0/KVM"}, own_thread={1300: "vhost-1234", 1301: "vhost-12345", 1302: "vhost-99", 1303: "bash"})
+        assert ok(h.run("vhost_tids t1", **env)) == "1300"
+        ok(h.run('vhost_pin t1 1,3', **env))
+        assert h.commands() == ["taskset -pc 1,3 1300"]
+
+
+def test_no_vhost_thread_anywhere_gives_no_thread_and_no_pin(tmp_path):
+    h = Host(tmp_path, "rocky")
+    env = proc_tree(tmp_path, own_thread={1302: "vhost-99"})
+    assert ok(h.run("vhost_tids t1", **env)) == ""
+    ok(h.run("vhost_pin t1 1,3", **env))
+    assert h.commands() == []
+
+
+def test_ubuntu_builds_the_load_generator_and_the_environment_with_the_same_commands(tmp_path):
+    h = Host(tmp_path, "ubuntu")
+    ok(h.run("install_loadgen; uv_sync; label_service_programs"))
+    assert h.commands() == ["go build -o /usr/local/bin/hyperion-loadgen .", "python3 UV_PYTHON_INSTALL_DIR=unset -m uv sync --frozen --no-dev --python 3.13"]
+
+
+def test_rocky_installs_the_load_generator_with_install_and_the_python_outside_roots_home(tmp_path):
+    h = Host(tmp_path, "rocky")
+    (h.repo / ".venv" / "bin").mkdir(parents=True)
+    (h.python_dir / "cpython" / "bin").mkdir(parents=True)
+    (h.python_dir / "cpython" / "bin" / "python3.13").write_text("")
+    (h.repo / ".venv" / "bin" / "python").symlink_to(h.python_dir / "cpython" / "bin" / "python3.13")
+    ok(h.run(f'install_loadgen; cd "{h.repo}"; uv_sync'))
+    cmds = h.commands()
+    assert re.fullmatch(r"go build -o /\S+/hyperion-loadgen \.", cmds[0])
+    assert re.fullmatch(r"install -m 0755 /\S+/hyperion-loadgen /usr/local/bin/hyperion-loadgen", cmds[1])
+    assert cmds[2:] == [f"python3 UV_PYTHON_INSTALL_DIR={h.python_dir} -m uv sync --frozen --no-dev --python 3.13"]
+
+
+def test_rocky_rebuilds_a_virtualenv_that_still_points_at_a_python_in_roots_home(tmp_path):
+    h = Host(tmp_path, "rocky")
+    old = tmp_path / "root-home-python"
+    old.write_text("")
+    (h.repo / ".venv" / "bin").mkdir(parents=True)
+    (h.repo / ".venv" / "bin" / "python").symlink_to(old)
+    ok(h.run(f'cd "{h.repo}"; uv_sync'))
+    assert len(h.commands()) == 2 and not (h.repo / ".venv").exists()
+
+
+def relabel_cmds(h):
+    return [c for c in h.commands() if c.startswith(("restorecon", "semanage"))]
+
+
+def test_rocky_labels_the_programs_and_checks_systemd_can_start_both(tmp_path):
+    h = Host(tmp_path, "rocky")
+    (h.repo / ".venv" / "bin").mkdir(parents=True)
+    ok(h.run("label_service_programs"))
+    cmds = h.commands()
+    assert cmds[0] == f"restorecon -R /usr/local/bin/hyperion-loadgen {h.python_dir} {h.repo}"
+    runs = [c for c in cmds if c.startswith("systemd-run")]
+    assert runs == [
+        "systemd-run --quiet --wait --unit=hyperion-exec-check /usr/local/bin/hyperion-loadgen -h",
+        f"systemd-run --quiet --wait --unit=hyperion-exec-check {h.repo}/.venv/bin/hyperion --help",
+    ]
+    assert not any(c.startswith("semanage") for c in cmds)
+
+
+def test_rocky_adds_a_persistent_label_rule_only_when_the_default_label_is_not_enough(tmp_path):
+    h = Host(tmp_path, "rocky")
+    r = h.run("label_service_programs", EXEC_RESULT="exit-code")
+    assert r.returncode == 0, r.stderr
+    rules = [c for c in h.commands() if c.startswith("semanage")]
+    assert rules == [f"semanage fcontext -a -t bin_t {h.python_dir}(/.*)?", f"semanage fcontext -a -t bin_t {h.repo}/.venv/bin(/.*)?"]
+    assert len([c for c in h.commands() if c.startswith("restorecon")]) == 2
+    assert not any(c.startswith("chcon") for c in h.commands())
+
+
+def test_an_existing_label_rule_is_modified_not_added_twice(tmp_path):
+    h = Host(tmp_path, "rocky")
+    assert h.run("label_service_programs", EXEC_RESULT="exit-code", SEMANAGE_EXISTS="1").returncode == 0
+    assert any(c.startswith("semanage fcontext -m -t bin_t") for c in h.commands())
+
+
+def test_setup_stops_when_selinux_still_blocks_the_programs_after_relabelling(tmp_path):
+    h = Host(tmp_path, "rocky")
+    stub = h.bin / "semanage"
+    stub.write_text("#!/usr/bin/env bash\nexit 0\n")
+    r = h.run("label_service_programs", EXEC_RESULT="exit-code")
+    assert r.returncode == 1 and "SELinux still blocks" in r.stderr and "systemd cannot start" in r.stderr
+
+
+def metrics(h, text='{"window": 1}\n'):
+    (h.state / "metrics.jsonl").write_text(text)
+
+
+@pytest.mark.parametrize("os_name", ["ubuntu", "rocky"])
+def test_a_reset_passes_only_with_both_units_active_and_a_metrics_window(tmp_path, os_name):
+    h = Host(tmp_path, os_name)
+    metrics(h)
+    ok(h.run("confirm_measurement"))
+    assert h.commands() == ["systemctl is-active --quiet hyperion-loadgen", "systemctl is-active --quiet hyperion-collector"]
+
+
+@pytest.mark.parametrize("os_name", ["ubuntu", "rocky"])
+@pytest.mark.parametrize("unit", ["hyperion-loadgen", "hyperion-collector"])
+def test_a_reset_fails_when_a_measurement_unit_is_not_running(tmp_path, os_name, unit):
+    h = Host(tmp_path, os_name)
+    metrics(h)
+    (h.units / unit).write_text("failed\n")
+    r = h.run("confirm_measurement")
+    assert r.returncode == 1 and f"{unit} is not running" in r.stderr
+
+
+@pytest.mark.parametrize("os_name", ["ubuntu", "rocky"])
+def test_a_reset_fails_when_no_metrics_window_appears_in_time(tmp_path, os_name):
+    h = Host(tmp_path, os_name)
+    metrics(h, "")
+    r = h.run("confirm_measurement", METRICS_WAIT_S="3")
+    assert r.returncode == 1 and "no metrics window" in r.stderr and "within 3s" in r.stderr
+    assert h.commands().count("sleep 1") == 3
+
+
+def test_the_reset_script_confirms_the_units_after_it_starts_them_and_before_it_reports_done():
+    text = (SCRIPTS / "reset.sh").read_text()
+    assert text.index("collect --testbed") < text.index("\nconfirm_measurement\n") < text.index('log "reset done"')
+
+
+def test_every_script_with_a_shebang_is_executable_in_git():
+    out = subprocess.run(["git", "ls-files", "-s", "scripts"], cwd=ROOT, capture_output=True, text=True, check=False)
+    if out.returncode != 0:
+        pytest.skip("not a git checkout")
+    for line in out.stdout.splitlines():
+        mode, _, _, path = line.split(None, 3)
+        with open(ROOT / path, "rb") as fh:
+            head = fh.read(2)
+        assert not (head == b"#!" and mode != "100755"), path

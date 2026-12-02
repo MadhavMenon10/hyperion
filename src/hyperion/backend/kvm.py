@@ -73,6 +73,7 @@ class TestbedConfig(BaseModel):
     reset_script: str = "scripts/testbed/reset.sh"
     warmup_s: float = 30.0
     snapshot_mode: Literal["internal", "external"] = "internal"
+    firmware: Literal["efi", "bios"] = "bios"
     notes: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 
@@ -190,7 +191,23 @@ class KvmBackend:
                 continue
             if comm.startswith("vhost-"):
                 tids.append(int(tid))
-        return tids
+        return tids or self._vhost_kthreads(pid)
+
+    def _vhost_kthreads(self, qemu_pid: int) -> list[int]:
+        # Some kernels (seen on Rocky Linux 10) run the vhost worker as its own kernel thread, named after the QEMU pid
+        # and not listed under the QEMU process.
+        wanted = f"vhost-{qemu_pid}"
+        found = []
+        for entry in self.files.listdir("/proc/"):
+            if not entry.isdigit():
+                continue
+            try:
+                comm = self.files.read(f"/proc/{entry}/comm").strip()
+            except OSError:
+                continue
+            if comm == wanted:
+                found.append(int(entry))
+        return found
 
     def measure_window(self) -> WindowMetrics:
         return self.metrics.next_window()

@@ -15,9 +15,10 @@ chmod 700 "$STATE_DIR"
 log "installing uv and the hyperion environment from the lockfile"
 python3 -m pip install --quiet --only-binary :all: --require-hashes -r "$REPO_DIR/scripts/testbed/uv-requirements.txt"
 cd "$REPO_DIR"
-python3 -m uv sync --frozen --no-dev --python 3.13
+uv_sync
 log "building the load generator"
-(cd "$REPO_DIR/tools/loadgen" && go build -o /usr/local/bin/hyperion-loadgen .)
+(cd "$REPO_DIR/tools/loadgen" && install_loadgen)
+label_service_programs
 log "recording host baseline settings"
 : > "$STATE_DIR/host_baseline.tsv"
 for f in "${HOST_KNOBS[@]}"; do

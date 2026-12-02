@@ -336,3 +336,31 @@ def test_swap_is_reenabled_even_when_swapoff_fails(catalog):
     host._agent = failing
     be.write_knob(catalog.get("vm_memory_mib"), "t1", 4096)
     assert ("/usr/sbin/swapon", "-a") in host.pids.values()
+
+
+def test_vhost_worker_that_is_its_own_kernel_thread_is_found_by_its_exact_name(catalog):
+    files = {
+        "/proc/1234/task/1234/comm": "qemu-system-x86\n",
+        "/proc/1234/task/1241/comm": "CPU 0/KVM\n",
+        "/proc/1240/comm": "vhost-1234\n",
+        "/proc/1250/comm": "vhost-12345\n",
+        "/proc/1260/comm": "vhost-99\n",
+        "/proc/1270/comm": "bash\n",
+    }
+    be, host, _ = backend(files)
+    assert be._vhost_pids("t1") == [1240]
+    be.write_knob(catalog.get("vhost_pin"), "t1", "2")
+    assert ["/usr/bin/taskset", "-pc", "2", "1240"] in host.calls
+    host.virsh[("-pc", "1240")] = "pid 1240's current affinity list: 1-3\n"
+    assert be.read_knob(catalog.get("vhost_pin"), "t1") == "1-3"
+
+
+def test_the_in_process_vhost_thread_wins_when_both_layouts_are_present():
+    be, _, _ = backend({"/proc/1234/task/1240/comm": "vhost-1234\n", "/proc/1300/comm": "vhost-1234\n"})
+    assert be._vhost_pids("t1") == [1240]
+
+
+def test_no_vhost_thread_anywhere_is_still_reported(catalog):
+    be, _, _ = backend({"/proc/1234/task/1234/comm": "qemu-system-x86\n", "/proc/1270/comm": "bash\n"})
+    with pytest.raises(KeyError, match="no vhost threads"):
+        be.read_knob(catalog.get("vhost_pin"), "t1")
