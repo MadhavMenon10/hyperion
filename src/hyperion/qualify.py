@@ -88,6 +88,8 @@ def qualify(
         if condition == "fixed":
             for c in fix:
                 backend.write_knob(knobs[c.knob], c.target, c.value)
+            for target, kind in sorted({(c.target, knobs[c.knob].restart) for c in fix if knobs[c.knob].restart != "none"}):
+                backend.restart(target, kind)
         settle()
         return _measure_run(backend, windows, skip_windows)
 
