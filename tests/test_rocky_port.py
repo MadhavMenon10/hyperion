@@ -212,9 +212,18 @@ def test_rocky_installs_from_the_base_repos_and_validates_kvm(tmp_path):
     h = Host(tmp_path, "rocky")
     ok(h.run("host_install_packages; host_check_kvm"))
     cmds = h.commands()
-    assert cmds[0].startswith("dnf -y -q install qemu-kvm libvirt-daemon-kvm") and "policycoreutils-python-utils" in cmds[0] and "xorriso" in cmds[0] and "perf" in cmds[0] and "epel" not in cmds[0]
+    assert cmds[0].startswith("dnf -y -q --disablerepo=epel* --setopt=install_weak_deps=False install qemu-kvm libvirt-daemon-kvm") and "policycoreutils-python-utils" in cmds[0] and "xorriso" in cmds[0] and "perf" in cmds[0] and "epel" not in cmds[0].split(" install ", 1)[1]
     assert "cpu-checker" not in cmds[0] and "cloud-image-utils" not in cmds[0]
     assert cmds[1] == "virt-host-validate qemu" and not any(c.startswith("apt-get") for c in cmds)
+
+
+def test_rocky_leaves_epel_and_weak_dependencies_out_and_names_the_uefi_firmware_package(tmp_path):
+    h = Host(tmp_path, "rocky")
+    ok(h.run("host_install_packages"))
+    (cmd,) = [c for c in h.commands() if c.startswith("dnf")]
+    words = cmd.split()
+    assert words.index("--disablerepo=epel*") < words.index("install") and words.index("--setopt=install_weak_deps=False") < words.index("install")
+    assert "edk2-ovmf" in words and "perf" in words
 
 
 def test_rocky_starts_the_modular_daemons_the_default_network_and_firewalld(tmp_path):

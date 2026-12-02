@@ -10,7 +10,7 @@ virsh suspend t3 >/dev/null
 pin_vm t1 3
 
 bogo_rate() {
-    awk '{for (i = 1; i < NF; i++) if ($i == "cpu" && $(i + 1) ~ /^[0-9]+$/) {print $(i + 1) / 20; exit}}'
+    awk '!done {for (i = 1; i < NF; i++) if ($i == "cpu" && $(i + 1) ~ /^[0-9]+$/) {print $(i + 1) / 20; done = 1; break}}'
 }
 
 cpu_host() {

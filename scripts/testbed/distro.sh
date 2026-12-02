@@ -71,8 +71,8 @@ testbed_snapshot_mode() {
 host_install_packages() {
     require_known_distro
     if [[ "$DISTRO" == rhel ]]; then
-        dnf -y -q install qemu-kvm libvirt-daemon-kvm libvirt-daemon-driver-network libvirt-daemon-config-network libvirt-daemon-common libvirt-client virt-install \
-            xorriso perf golang jq git python3-pip stress-ng fio iperf3 firewalld util-linux policycoreutils-python-utils
+        dnf -y -q --disablerepo='epel*' --setopt=install_weak_deps=False install qemu-kvm libvirt-daemon-kvm libvirt-daemon-driver-network libvirt-daemon-config-network libvirt-daemon-common libvirt-client virt-install \
+            xorriso edk2-ovmf perf golang jq git python3-pip stress-ng fio iperf3 firewalld util-linux policycoreutils-python-utils
         return
     fi
     export DEBIAN_FRONTEND=noninteractive
@@ -151,7 +151,7 @@ install_vm() {
 }
 
 blk_target() {
-    virsh domblklist "$1" --details | awk -v kind="$2" '$2 == kind {print $3; exit}'
+    virsh domblklist "$1" --details | awk -v kind="$2" '$2 == kind && !f {print $3; f = 1}'
 }
 
 snapshot_take() {

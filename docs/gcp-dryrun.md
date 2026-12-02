@@ -7,7 +7,7 @@ The VM bills until it is deleted. The last step deletes it.
 ## What changed in the scripts
 
 - **One detection point.** `scripts/testbed/distro.sh` reads `/etc/os-release`. Ubuntu and Debian take the path the scripts always had. Rocky, RHEL and Alma take the Rocky path. Anything else stops `setup_host.sh` with a message. Set `HYPERION_DISTRO=ubuntu` or `rhel` to override while experimenting.
-- **Packages.** Table below. Nothing needs EPEL. The Google image ships with EPEL enabled, so step 3 checks where installed packages came from.
+- **Packages.** Table below. Nothing needs EPEL. The Google image ships with EPEL enabled, so on Rocky `host_install_packages` runs `dnf -y -q --disablerepo='epel*' --setopt=install_weak_deps=False install ...`, and step 3 checks where installed packages came from. Ubuntu is unchanged. Without those options the first C4 run pulled `mercurial`, `netcat` (with `libretls`, `libbsd`, `libmd`) and `llvm21-libs` from EPEL: the first two as weak dependencies, `llvm21-libs` because CIQ's `perf` build needs `libLLVM.so.21`, which only EPEL provides. With EPEL off, AppStream's `perf` needs `libLLVM.so.22`, which `llvm-libs` provides outside EPEL, and `/usr/bin/nc` comes from `nmap-ncat` (AppStream). Weak dependencies are off, so the UEFI firmware package is named explicitly (`edk2-ovmf`).
 - **Reset.** Ubuntu keeps the internal libvirt snapshot (`snapshot-create-as ... clean`, `snapshot-revert`). Rocky uses an external snapshot. `make_vms.sh` writes `snapshot_mode: internal|external` into `/etc/hyperion/testbed.yaml`, and `reset.sh` reads it from there. A testbed file without the line means internal, so existing Ubuntu testbeds do not change.
 - **CPU roles.** `common.sh` defines them in one place: CPU 0 reserved, t1 on CPUs 1 and 3, t2 and t3 sharing CPU 2, tenants confined to CPUs 1 to 3, and `host_cpus: 4` in `testbed.yaml`. `check_topology` accepts the m8i.xlarge map exactly as before, or a host with one thread per core whose CPUs 0 to 3 share one socket and one NUMA node. Anything else is refused with the reason.
 - **Results.** `collect_results.sh` writes to the login user's home. On Ubuntu that is still `ubuntu`. On Rocky it is `$RESULTS_USER`, else `$SUDO_USER`.
@@ -20,7 +20,8 @@ The VM bills until it is deleted. The last step deletes it.
 | `virtinst` | `virt-install` | AppStream |
 | `cloud-image-utils` (`cloud-localds`) | `xorriso` (`xorrisofs` builds the NoCloud seed ISO) | AppStream |
 | `cpu-checker` (`kvm-ok`) | `virt-host-validate qemu`, from `libvirt-daemon-common` | AppStream |
-| `linux-tools-$(uname -r)`, `linux-tools-common` | `perf` | AppStream |
+| `linux-tools-$(uname -r)`, `linux-tools-common` | `perf` (AppStream build; see the EPEL note above) | AppStream |
+| none | `edk2-ovmf` (UEFI firmware for the guests) | AppStream |
 | `golang-go` | `golang` | AppStream |
 | `jq`, `git`, `python3-pip`, `stress-ng`, `fio`, `iperf3` | the same names | `jq` BaseOS, the rest AppStream |
 | none | `firewalld` (BaseOS), `util-linux` (BaseOS, has `lscpu`), `policycoreutils-python-utils` (AppStream, has `semanage`) | |
@@ -150,7 +151,7 @@ All as root (`sudo -i`), **in `/opt/hyperion`** (`cd /opt/hyperion` first). Save
    dnf repoquery --installed --qf '%{name} %{from_repo}\n' | grep -viE ' (baseos|appstream|ciq[^ ]*)$'
    ```
 
-   Expect only packages that came with the image from other Google or CIQ repos; any package from `epel` is a finding. Confirm the repo ids with `dnf repolist`.
+   Expect only packages that came with the image from other Google or CIQ repos; any package from `epel` is a finding. Also `rpm -q perf` should show an `el10_3`-style AppStream build, not a `_ciq` one. Confirm the repo ids with `dnf repolist`.
 4. `scripts/testbed/make_vms.sh` (about 10 minutes). Afterwards: `grep -E 'snapshot_mode|firmware' /etc/hyperion/testbed.yaml` (expect `external` and `efi`), `virsh dumpxml t1 | grep -E 'nvram|firmware'`, `virsh snapshot-list t1`, `ls -lh /var/lib/libvirt/images`.
 5. **External reset, 20 times.** `scripts/testbed/reset_check.sh 20` (executable now; run it directly). The first reset after boot also reads the disks once. It prints a JSON summary and keeps the table in `/var/lib/hyperion/reset-check-external-manual.tsv`. Every reset now fails if the load generator or collector is not running or no metrics window appears, so `failed_resets: 0` means metrics were produced. Also: `systemctl is-active hyperion-loadgen hyperion-collector; tail -n 2 /var/lib/hyperion/metrics.jsonl`.
 6. `.venv/bin/hyperion check-backend --testbed /etc/hyperion/testbed.yaml --out /var/lib/hyperion/check-backend.json`. `vhost_pin` must now find vhost threads for t1 to t3. On the C4 variant `perf_counters` should pass; on N2 it is expected to fail.
@@ -183,7 +184,7 @@ All as root (`sudo -i`), **in `/opt/hyperion`** (`cd /opt/hyperion` first). Save
    scripts/testbed/reset_check.sh 20
    ```
 
-   If `snapshot-create-as` or the first reset fails, keep the error text: it answers the question.
+   `make_vms.sh` removes the first build's DHCP reservations itself (any `ip-dhcp-host` entry with the same name, address or MAC but different details), so no `virsh net-update` by hand. If `snapshot-create-as` or the first reset fails, keep the error text: it answers the question.
 10. **Optional, last.** Native external revert: rebuild with the default mode as in step 9, then `EXTERNAL_REVERT=native scripts/testbed/reset_check.sh 5`. Untested with UEFI.
 11. **SELinux.** `ausearch -m avc -ts boot | tail -30`. Any denial for `qemu`, `virtqemud`, `systemd-run` units, `taskset` or debugfs is a finding. Do not switch SELinux to permissive.
 
@@ -217,9 +218,19 @@ Then confirm: `gcloud compute instances list --project "$PROJECT"` and `gcloud c
 - **Not on this branch:** a failing probe (`perf_counters` exited 255 on N2) ended the live episode with `episode_error`. That is a bug on main and has its own PR.
 - **Changed in the guide:** project setup first, the bundle route through Downloads and Cloud Shell, `cd /opt/hyperion`, key handling with `read -rs`, the EPEL check, one results tarball, a C4 variant.
 
+## Second dry run (C4, c4-standard-8, 4 vCPUs, 1 thread per core)
+
+Image family `rocky-linux-10-optimized-gcp-oot-gve`, Rocky Linux 10.2. CPU: Intel Xeon Platinum 8581C (Emerald Rapids), 4 CPUs, 1 thread per core, one NUMA node, `/dev/kvm` present, SELinux Enforcing.
+
+- **Passed with no manual step:** the machine check; `setup_host.sh` (network active, `virtqemud`, `virtnetworkd` and `firewalld` active, no missing host knobs, `hyperion-loadgen` labelled `bin_t`, no `semanage` rule needed, no `chcon`); `virt-host-validate` with only the two expected WARNs (no IOMMU, no SEV or TDX); the osinfo variant found; 0 AVC denials over the whole run; t1's external snapshot taken with UEFI NVRAM.
+- **Failed, and fixed on this branch:**
+  1. `make_vms.sh` died with exit 141 (SIGPIPE) and no message after t1's snapshot. `blk_target` piped `virsh domblklist` into an `awk` that exited at its first match, so `virsh` was killed while still writing, and `set -euo pipefail` ended the script. It is a race. The same pattern was in `guest_ip`, `ensure_dhcp_reservation` (which can stop `reset.sh` on Ubuntu too), and `measure_overhead.sh`. Now no pipeline in `scripts/testbed/` ends early: `awk` reads all its input and prints the first match, and the reservation check reads a captured variable. Two tests guard it: a fake `virsh` that writes one line at a time, and a static scan of the scripts.
+  2. A rebuild failed on the first build's DHCP reservations ("an existing dhcp host entry ... matches"), because `ensure_dhcp_reservation` compared only the MAC. It now deletes any entry with the same name, address or MAC but different details, then adds the right one, and does nothing when the entry is already exact.
+  3. Setup pulled packages from EPEL. See "Packages" above.
+
 ## Checklist for the dry run
 
-Items 1 to 6 are the first run's five findings and must now pass with no manual step.
+Items 1 to 6 are the first run's five findings, and items 7 to 9 the second run's three; all must pass with no manual step.
 
 - [ ] 1. `setup_host.sh` finishes when the `default` network is already active (no "already active" error); `virsh net-info default` shows active at the end.
 - [ ] 2. Guests boot as UEFI (`firmware: efi` in `testbed.yaml`, `<nvram>` in the domain XML); the NVRAM file is still there after 20 resets and after the reset script runs; `virsh restore` works every time.
@@ -227,6 +238,9 @@ Items 1 to 6 are the first run's five findings and must now pass with no manual 
 - [ ] 4. With SELinux `Enforcing`, `hyperion-loadgen` and `hyperion-collector` start under systemd; `ausearch -m avc -ts boot` shows no denial for them; `ls -Z` shows executable labels; no `chcon` was used.
 - [ ] 5. `reset_check.sh` runs directly (execute bit), `failed_resets` is 0, and `metrics.jsonl` has fresh windows after every reset.
 - [ ] 6. A reset with a dead measurement unit fails: stop `hyperion-collector` and run `scripts/testbed/reset.sh` only if you want to see it; the unit failing during a normal reset makes `reset.sh` exit non-zero within 60 s with the unit named.
+- [ ] 7. `make_vms.sh` finishes and writes `testbed.yaml`; the log shows `snapshot clean taken` for t1, t2 and t3 (no exit 141).
+- [ ] 8. After removing t1 to t3 (step 9's commands), `make_vms.sh` runs again with no `virsh net-update` by hand, and `virsh net-dumpxml default` holds one `<host>` entry per guest.
+- [ ] 9. Step 3's query shows nothing from `epel`, and `rpm -q perf` is the AppStream build.
 - [ ] The chosen image family boots on the machine type; note which family and which machine type.
 - [ ] `lscpu` shows 4 CPUs, one thread per core, and `check_topology` accepts it. On C4, note the CPU model (Emerald Rapids or not).
 - [ ] `/dev/kvm` exists and `virt-host-validate qemu` has no FAIL line (on C4 this is the nested virtualization test).

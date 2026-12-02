@@ -47,23 +47,37 @@ log() {
 
 guest_ip() {
     local ip
-    ip="$(virsh domifaddr "$1" --source lease 2>/dev/null | awk '/ipv4/ {split($4, a, "/"); print a[1]; exit}')"
+    ip="$(virsh domifaddr "$1" --source lease 2>/dev/null | awk '/ipv4/ && !f {split($4, a, "/"); print a[1]; f = 1}')"
     if [[ -z "$ip" ]]; then
-        ip="$(virsh domifaddr "$1" --source agent 2>/dev/null | awk '/ipv4/ && $4 !~ /^127\./ {split($4, a, "/"); print a[1]; exit}')"
+        ip="$(virsh domifaddr "$1" --source agent 2>/dev/null | awk '/ipv4/ && $4 !~ /^127\./ && !f {split($4, a, "/"); print a[1]; f = 1}')"
     fi
     echo "$ip"
 }
 
 ensure_dhcp_reservation() {
-    local vm="$1" mac ip
-    mac="$(virsh domiflist "$vm" | awk '$2 == "network" {print $5; exit}')"
+    local vm="$1" mac ip xml entry e_mac e_name e_ip present=0 want
+    mac="$(virsh domiflist "$vm" | awk '$2 == "network" && !f {print $5; f = 1}')"
     ip="$(guest_ip "$vm")"
     if [[ -z "$mac" || -z "$ip" ]]; then
         echo "cannot reserve an address for $vm (mac=$mac ip=$ip)" >&2
         return 1
     fi
-    if ! virsh net-dumpxml default | grep -q "mac='$mac'"; then
-        virsh net-update default add ip-dhcp-host "<host mac='$mac' name='$vm' ip='$ip'/>" --live --config >/dev/null
+    want="<host mac='$mac' name='$vm' ip='$ip'/>"
+    xml="$(virsh net-dumpxml default)"
+    while read -r entry; do
+        [[ -n "$entry" ]] || continue
+        e_mac="" e_name="" e_ip=""
+        [[ "$entry" =~ mac=\'([^\']*)\' ]] && e_mac="${BASH_REMATCH[1]}"
+        [[ "$entry" =~ name=\'([^\']*)\' ]] && e_name="${BASH_REMATCH[1]}"
+        [[ "$entry" =~ ip=\'([^\']*)\' ]] && e_ip="${BASH_REMATCH[1]}"
+        if [[ "$e_mac" == "$mac" && "$e_name" == "$vm" && "$e_ip" == "$ip" ]]; then
+            present=1
+        elif [[ "$e_mac" == "$mac" || "$e_name" == "$vm" || "$e_ip" == "$ip" ]]; then
+            virsh net-update default delete ip-dhcp-host "$entry" --live --config >/dev/null
+        fi
+    done < <(grep -o "<host [^>]*/>" <<<"$xml" || true)
+    if [[ "$present" == 0 ]]; then
+        virsh net-update default add ip-dhcp-host "$want" --live --config >/dev/null
     fi
 }
 
