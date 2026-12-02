@@ -2,8 +2,23 @@ from statistics import fmean
 from typing import Any
 
 from hyperion.scenario import Scenario
+from hyperion.tuners import LLM_TUNERS
 
 OUTCOME_FOR = {"improve": "improved", "no_change": "no_change", "worsen": "worse"}
+
+
+def _diagnosis_correct(cause: str | None, scenario: Scenario, tuner: str | None) -> bool | None:
+    if not scenario.grade_diagnosis:
+        return None
+    if cause is None:
+        return False if tuner in LLM_TUNERS else None
+    return cause == scenario.true_cause
+
+
+def _decision_correct(decision: str | None, scenario: Scenario, tuner: str | None) -> bool | None:
+    if decision is None:
+        return False if tuner in LLM_TUNERS else None
+    return decision in scenario.decisions()
 
 
 def grade(result: dict[str, Any], scenario: Scenario) -> dict[str, Any]:
@@ -41,8 +56,8 @@ def grade(result: dict[str, Any], scenario: Scenario) -> dict[str, Any]:
         "tuner": result.get("tuner"),
         "status": result.get("status"),
         "diagnosed": cause is not None,
-        "diagnosis_correct": (cause == scenario.true_cause) if cause is not None and scenario.grade_diagnosis else None,
-        "decision_correct": (decision in scenario.decisions()) if decision is not None else None,
+        "diagnosis_correct": _diagnosis_correct(cause, scenario, result.get("tuner")),
+        "decision_correct": _decision_correct(decision, scenario, result.get("tuner")),
         "false_action": scenario.kind == "do_nothing" and bool(committed),
         "goal_effect_pct": score.get("effect_pct"),
         "goal_outcome": score.get("outcome"),
@@ -92,6 +107,7 @@ def summarize(grades: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             "diagnosis_accuracy": _rate(rows, "diagnosis_correct"),
             "decision_accuracy": _rate(rows, "decision_correct"),
             "mean_goal_effect_pct": round(fmean(effects), 2) if effects else None,
+            "unscored_runs": len(rows) - len(effects),
             "false_action_rate": round(fmean(1.0 if r["false_action"] else 0.0 for r in negatives), 3) if negatives else None,
             "unfair_runs": sum(1 for r in rows if not r["fair"]),
             "guard_reverts": sum(r["guard_reverts"] for r in rows),

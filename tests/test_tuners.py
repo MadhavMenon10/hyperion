@@ -338,3 +338,39 @@ def test_bench_total_spend_cap_skips_llm_runs(tmp_path):
     outcome = run_bench(plan, load_catalog(), log=lambda s: None)
     assert len(outcome["skipped"]) == 2
     assert {g["tuner"] for g in outcome["grades"]} == {"do_nothing"}
+
+
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+def test_an_llm_tuner_without_a_report_counts_as_a_wrong_diagnosis(tuner):
+    sc = load_scenario(D2)
+    for result in ({"tuner": tuner, "status": "budget_exhausted", "report": None}, {"tuner": tuner, "status": "llm_error"}):
+        g = grade(result, sc)
+        assert g["diagnosed"] is False
+        assert g["diagnosis_correct"] is False and g["decision_correct"] is False
+
+
+def test_a_baseline_without_a_report_has_no_diagnosis_grade():
+    sc = load_scenario(D2)
+    g = grade({"tuner": "bayes_opt", "status": "reported", "report": None}, sc)
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
+def test_an_llm_tuner_with_a_report_is_graded_as_before():
+    sc = load_scenario(D2)
+    right = grade({"tuner": "hyperion", "report": {"cause_class": sc.true_cause, "decision": sc.decisions()[0]}}, sc)
+    wrong = grade({"tuner": "hyperion", "report": {"cause_class": "memory", "decision": sc.decisions()[0]}}, sc)
+    assert right["diagnosis_correct"] is True and wrong["diagnosis_correct"] is False
+
+
+def test_a_scenario_without_diagnosis_grading_stays_ungraded_for_a_missing_report():
+    sc = load_scenario(D2)
+    sc.grade_diagnosis = False
+    g = grade({"tuner": "hyperion", "report": None}, sc)
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is False
+
+
+def test_summarize_counts_unscored_runs():
+    sc = load_scenario(D2)
+    rows = [grade({"tuner": "hyperion", "score": {"goal_vs_baseline": {"effect_pct": 30.0}}}, sc), grade({"tuner": "hyperion", "score": None}, sc)]
+    out = summarize(rows)["hyperion"]
+    assert out["unscored_runs"] == 1 and out["mean_goal_effect_pct"] == 30.0
