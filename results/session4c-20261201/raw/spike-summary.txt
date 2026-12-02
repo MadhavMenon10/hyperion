@@ -1,0 +1,8 @@
+n1-r1.jsonl: windows 7-45 median_22on=1266us w17x=1.01 w18x=1.01 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=0.9
+n1-r2.jsonl: windows 6-45 median_22on=1151us w17x=1.01 w18x=0.99 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=1.02
+n1-r3.jsonl: windows 6-45 median_22on=1567us w17x=0.97 w18x=1.0 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=1.01
+n1-r4.jsonl: windows 6-45 median_22on=1179us w17x=1.0 w18x=1.0 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=1.0
+n1-r5.jsonl: windows 6-45 median_22on=624us w17x=1.01 w18x=1.01 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=0.99
+n1-r6.jsonl: windows 6-45 median_22on=1442us w17x=1.0 w18x=0.99 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=0.96
+d2-r1.jsonl: windows 7-45 median_22on=2215us w17x=0.91 w18x=0.99 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=0.96
+d2-r2.jsonl: windows 7-45 median_22on=3787us w17x=1.11 w18x=1.0 over2x_before22=none last_over1.5x_before22=None second_half_vs_first=1.04

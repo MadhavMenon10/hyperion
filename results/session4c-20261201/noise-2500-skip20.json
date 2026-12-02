@@ -1,0 +1,127 @@
+{
+ "scenario_id": "N1",
+ "runs": 10,
+ "windows_per_run": 24,
+ "skip_windows": 20,
+ "measured_window_numbers": [
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ],
+  [
+   21,
+   44
+  ]
+ ],
+ "goal_metric": "t1.p99_us",
+ "goal_noise": {
+  "mean": 1225.042,
+  "cv_pct": 18.49,
+  "suggested_noise_floor_pct": 36.98
+ },
+ "metrics": {
+  "host.cpu_pct": {
+   "mean": 15.535,
+   "cv_pct": 18.76,
+   "suggested_noise_floor_pct": 37.51
+  },
+  "host.runq": {
+   "mean": 2.362,
+   "cv_pct": 9.69,
+   "suggested_noise_floor_pct": 19.39
+  },
+  "t1.cpu_pct": {
+   "mean": 21.916,
+   "cv_pct": 15.86,
+   "suggested_noise_floor_pct": 31.71
+  },
+  "t1.p50_us": {
+   "mean": 425.903,
+   "cv_pct": 20.53,
+   "suggested_noise_floor_pct": 41.06
+  },
+  "t1.p999_us": {
+   "mean": 1556.541,
+   "cv_pct": 14.78,
+   "suggested_noise_floor_pct": 29.56
+  },
+  "t1.p99_us": {
+   "mean": 1225.042,
+   "cv_pct": 18.49,
+   "suggested_noise_floor_pct": 36.98
+  },
+  "t1.rps": {
+   "mean": 2500.002,
+   "cv_pct": 0.0,
+   "suggested_noise_floor_pct": 1.0
+  },
+  "t1.steal_pct": {
+   "mean": 1.328,
+   "cv_pct": 32.92,
+   "suggested_noise_floor_pct": 65.84
+  },
+  "t2.cpu_pct": {
+   "mean": 0.155,
+   "cv_pct": 3.78,
+   "suggested_noise_floor_pct": 7.55
+  },
+  "t2.steal_pct": {
+   "mean": 0.001,
+   "cv_pct": 108.62,
+   "suggested_noise_floor_pct": 217.25
+  },
+  "t2.throughput": {
+   "mean": 0.155,
+   "cv_pct": 3.78,
+   "suggested_noise_floor_pct": 7.55
+  },
+  "t3.cpu_pct": {
+   "mean": 0.153,
+   "cv_pct": 5.83,
+   "suggested_noise_floor_pct": 11.65
+  },
+  "t3.steal_pct": {
+   "mean": 0.005,
+   "cv_pct": 17.93,
+   "suggested_noise_floor_pct": 35.85
+  },
+  "t3.throughput": {
+   "mean": 0.153,
+   "cv_pct": 5.83,
+   "suggested_noise_floor_pct": 11.65
+  }
+ },
+ "rule": "suggested floor = max(1%, 2 x run-to-run coefficient of variation)"
+}

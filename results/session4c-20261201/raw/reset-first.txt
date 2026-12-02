@@ -1,0 +1,7 @@
+[20:32:22] first run since boot: reading the VM images once so a disk restored from an AMI is fast (several minutes)
+[20:41:35] prewarm done in 553 s
+[20:42:38] reset done
+
+real	10m16.069s
+user	0m3.017s
+sys	0m4.240s
