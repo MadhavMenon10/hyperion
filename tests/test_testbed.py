@@ -705,3 +705,60 @@ def test_log_guest_jobs_records_an_unreachable_guest(tmp_path):
 def test_quiet_guest_timers_pipes_the_script_and_logs_its_line(tmp_path):
     raw = _run_common(tmp_path, "quiet_guest_timers t1", 'grep -q "snap refresh --hold" && echo "stopped: man-db.timer | failed: none | timers_still_active: none"')
     assert (raw / "guest-timers.txt").read_text().strip().endswith("t1 stopped: man-db.timer | failed: none | timers_still_active: none")
+
+
+def _queue(tmp_path, *args, outcomes):
+    import subprocess
+
+    repo, state = tmp_path / "repo", tmp_path / "state"
+    (repo / ".venv" / "bin").mkdir(parents=True, exist_ok=True)
+    (repo / "scenarios").mkdir(exist_ok=True)
+    for sid in ("d1", "d2", "d9", "d12"):
+        (repo / "scenarios" / f"{sid}.yaml").write_text("x\n")
+    cases = "\n".join(f"  {sid}) {body};;" for sid, body in outcomes.items())
+    stub = repo / ".venv" / "bin" / "hyperion"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "$@" >> "$CALLS"\n'
+        's=""; prev=""; for a in "$@"; do [ "$prev" = --scenario ] && s="$a"; prev="$a"; done\n'
+        'id=$(basename "$s" .yaml)\n'
+        f'case "$id" in\n{cases}\nesac\n'
+    )
+    stub.chmod(0o755)
+    env = {**__import__("os").environ, "STATE_DIR_OVERRIDE": str(state), "REPO_DIR_OVERRIDE": str(repo), "CALLS": str(tmp_path / "calls")}
+    r = subprocess.run(["bash", str(ROOT / "scripts" / "testbed" / "qualify_queue.sh"), *args], env=env, capture_output=True, text=True, check=False)
+    progress = (state / "raw" / "qualify-progress.txt").read_text() if (state / "raw" / "qualify-progress.txt").exists() else ""
+    calls = (tmp_path / "calls").read_text() if (tmp_path / "calls").exists() else ""
+    return r, state, progress, calls
+
+
+QUALIFIED = """echo '{"scenario_id":"X","qualified":true,"loss_pct":150,"noise_log_sd_pct":8,"recovery":0.9,"signal_ok":true,"fix_ok":true}'"""
+FAILED = """echo '{"scenario_id":"X","qualified":false,"loss_pct":12,"noise_log_sd_pct":21,"recovery":0.4,"signal_ok":false,"fix_ok":false}'; exit 1"""
+CRASHED = "echo 'reset.sh timed out' >&2; exit 1"
+
+
+def test_qualify_queue_runs_each_scenario_and_records_results_failures_and_crashes(tmp_path):
+    r, state, progress, calls = _queue(tmp_path, "8", "1", "d2", "d1", "d9", outcomes={"d2": QUALIFIED, "d1": FAILED, "d9": CRASHED})
+    assert r.returncode == 0
+    assert (state / "qualify-D2-a1.json").exists() and (state / "qualify-D1-a1.json").exists()
+    assert not (state / "qualify-D9-a1.json").exists() and (state / "raw" / "qualify-D9-a1-partial.txt").exists()
+    assert "reset.sh timed out" in (state / "raw" / "qualify-D9-a1-stderr.txt").read_text()
+    assert '"qualified":true' in progress and '"qualified":false' in progress and "D9 rc=1" in progress and "no result" in progress
+    assert progress.strip().endswith("queue done")
+    assert "--skip-windows 8" in calls and "--attempt 1" in calls and "--clean scenarios/n1.yaml" in calls and "--scenario scenarios/d1.yaml" in calls
+
+
+def test_qualify_queue_never_reruns_an_attempt(tmp_path):
+    _queue(tmp_path, "20", "1", "d2", "d9", outcomes={"d2": QUALIFIED, "d9": CRASHED})
+    (tmp_path / "calls").unlink()
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d2", "d9", outcomes={"d2": QUALIFIED, "d9": QUALIFIED})
+    assert calls == ""
+    assert "D2 already done, not re-run" in progress and "D9 attempted before without a result, not re-run" in progress
+
+
+def test_qualify_queue_skips_a_missing_scenario_and_refuses_bad_arguments(tmp_path):
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d8", outcomes={})
+    assert "D8 has no scenario file, skipped" in progress and calls == ""
+    for args in (("20", "1"), ("x", "1", "d2"), ("20", "0", "d2")):
+        r, _, _, _ = _queue(tmp_path, *args, outcomes={})
+        assert r.returncode == 2 and "usage" in r.stderr

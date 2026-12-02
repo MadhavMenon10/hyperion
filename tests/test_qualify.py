@@ -222,3 +222,49 @@ def test_the_saved_output_is_json_and_every_run_window_loads():
     assert len(again["runs"]) == 18
     loaded = [WindowMetrics.model_validate(w) for r in again["runs"] for w in r["windows"]]
     assert len(loaded) == 18 * 5 and all(w.latency_hist is not None and w.window > 20 for w in loaded)
+
+
+class RestartBackend(FakeBackend):
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self.pending = None
+        self.restarts = []
+
+    def write_knob(self, spec, target, value):
+        self.writes += 1
+        self.pending = self.fixed_level
+
+    def restart(self, target, kind):
+        self.restarts.append((target, kind))
+        if self.pending is not None:
+            self.level = self.pending
+
+
+def test_a_restart_only_reference_fix_is_restarted_in_the_fixed_runs():
+    made = []
+    d12 = load_scenario(ROOT / "scenarios" / "d12.yaml")
+
+    def factory(scenario):
+        clean = scenario.task.scenario_id == "N1"
+        be = RestartBackend(d12.task.goal, 2500.0 if clean else 1200.0, lambda: 1.0, 1.0)
+        be.fixed_level = 2500.0
+        made.append(be)
+        return be
+
+    out = qualify(d12, load_scenario(N1), load_catalog(), factory, settle=lambda: None)
+    restarted = [be for be in made if be.restarts]
+    assert len(restarted) == 6 and all(be.restarts == [("t1", "service")] for be in restarted)
+    assert out["recovery"] == 1.0 and out["fix_ok"] is True
+
+
+def test_a_fix_without_restart_knobs_never_restarts():
+    made = []
+
+    def factory(scenario):
+        be = RestartBackend(scenario.task.goal, 1000.0 if scenario.task.scenario_id == "N1" else 2000.0, lambda: 1.0, 1.0)
+        be.fixed_level = 1000.0
+        made.append(be)
+        return be
+
+    qualify(load_scenario(D2), load_scenario(N1), load_catalog(), factory, settle=lambda: None)
+    assert all(be.restarts == [] for be in made)
