@@ -487,3 +487,147 @@ def test_the_record_hypothesis_description_says_how_to_add_and_update():
     assert tool["description"] == (
         "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id."
     )
+
+
+def failing_probe(backend, message="perf exited 255: No supported events found\nsecond line"):
+    from hyperion.backend.system import CommandError
+
+    def run_probe(probe, target):
+        raise CommandError(message)
+
+    backend.run_probe = run_probe
+
+
+def test_a_failing_probe_comes_back_as_a_tool_error_and_the_episode_goes_on(tmp_path):
+    turns = opening() + [turn(tu(3, "run_probe", {"probe": "perf_counters", "target": "host"})), turn(tu(4, "snapshot_metrics", {})), report(5)]
+    ep, backend = build(turns, [approve()], tmp_path=tmp_path)
+    failing_probe(backend)
+    result = ep.run()
+    assert result["status"] == "reported"
+    rows = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    events = [r["event"] for r in rows]
+    assert "episode_error" not in events
+    failed = [r for r in rows if r["event"] == "tool_result" and r["data"]["tool"] == "run_probe"]
+    assert len(failed) == 1 and failed[0]["data"]["is_error"] is True
+    assert failed[0]["data"]["output"]["error"] == "perf_counters failed on this host: perf exited 255: No supported events found. Try a different probe."
+    assert "second line" not in failed[0]["data"]["output"]["error"]
+    assert any(r["event"] == "tool_result" and r["data"]["tool"] == "snapshot_metrics" and not r["data"]["is_error"] for r in rows)
+
+
+def test_a_failing_probe_on_a_vm_names_the_vm(tmp_path):
+    ep, backend = build(opening(), [approve()], tmp_path=tmp_path)
+    failing_probe(backend, "ssh exited 1: connection refused")
+    out, is_error = ep.toolbox.dispatch("run_probe", {"probe": "process_list", "target": "t1"})
+    assert is_error and out["error"] == "process_list failed on t1: ssh exited 1: connection refused. Try a different probe."
+
+
+def test_a_failing_knob_is_unavailable_and_the_other_knobs_and_the_episode_go_on(tmp_path):
+    from hyperion.backend.system import CommandError
+
+    turns = opening() + [
+        turn(tu(3, "read_config", {"target": "t2", "knobs": ["vcpu_pin", "emulator_pin"], "include_topology": False})),
+        turn(tu(4, "snapshot_metrics", {})),
+        report(5),
+    ]
+    ep, backend = build(turns, [approve()], tmp_path=tmp_path)
+    good = backend.read_knob
+
+    def read_knob(spec, target):
+        if spec.name == "vcpu_pin":
+            raise CommandError("virsh exited 1: domain is not running")
+        return good(spec, target)
+
+    backend.read_knob = read_knob
+    result = ep.run()
+    assert result["status"] == "reported"
+    rows = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    assert "episode_error" not in [r["event"] for r in rows]
+    got = [r for r in rows if r["event"] == "tool_result" and r["data"]["tool"] == "read_config"]
+    assert len(got) == 1 and got[0]["data"]["is_error"] is False
+    values = got[0]["data"]["output"]["result"]["values"]
+    assert values["vcpu_pin"] == "unavailable: virsh exited 1: domain is not running"
+    assert not str(values["emulator_pin"]).startswith("unavailable")
+
+
+def test_error_detail_from_the_host_is_cleaned_before_the_model_sees_it(tmp_path):
+    from hyperion.backend.system import BackendError
+
+    ep, backend = build(opening(), [approve()], tmp_path=tmp_path)
+    nasty = "perf exited 1: bad\x07 event \u202eevil <tag> & more"
+
+    def run_probe(probe, target):
+        raise BackendError(nasty)
+
+    backend.run_probe = run_probe
+    out, is_error = ep.toolbox.dispatch("run_probe", {"probe": "perf_counters", "target": "host"})
+    text = out["error"]
+    assert is_error
+    assert "\x07" not in text and "\u202e" not in text and "<tag>" not in text
+    assert "&lt;tag&gt;" in text and "&amp; more" in text
+
+
+def test_cleaned_error_detail_reaches_read_config_and_snapshot_metrics_too(tmp_path):
+    from hyperion.backend.system import BackendError
+
+    turns = opening() + [turn(tu(3, "read_config", {"target": "t2", "knobs": ["vcpu_pin"], "include_topology": False})), report(4)]
+    ep, backend = build(turns, [approve()], tmp_path=tmp_path)
+
+    def read_knob(spec, target):
+        raise BackendError("x\u202e<b>")
+
+    backend.read_knob = read_knob
+    ep.run()
+    rows = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    got = [r for r in rows if r["event"] == "tool_result" and r["data"]["tool"] == "read_config"]
+    assert got[0]["data"]["output"]["result"]["values"]["vcpu_pin"] == "unavailable: x&lt;b&gt;"
+
+    def window():
+        raise BackendError("\x00<i>")
+
+    backend.measure_window = window
+    out, is_error = ep.toolbox.dispatch("snapshot_metrics", {})
+    assert is_error and "&lt;i&gt;" in out["error"] and "<i>" not in out["error"] and "\x00" not in out["error"]
+
+
+def test_error_detail_is_cut_to_300_characters(tmp_path):
+    from hyperion.backend.system import BackendError
+
+    ep, backend = build(opening(), [approve()], tmp_path=tmp_path)
+
+    def run_probe(probe, target):
+        raise BackendError("a" * 1000)
+
+    backend.run_probe = run_probe
+    out, _ = ep.toolbox.dispatch("run_probe", {"probe": "kernel_log", "target": "host"})
+    assert "a" * 300 in out["error"] and "a" * 301 not in out["error"]
+
+
+def test_a_failing_topology_and_a_failing_metrics_read_are_tool_errors(tmp_path):
+    from hyperion.backend.system import BackendError
+
+    ep, backend = build(opening(), [approve()], tmp_path=tmp_path)
+
+    def topology():
+        raise BackendError("lscpu missing")
+
+    backend.topology = topology
+    out, is_error = ep.toolbox.dispatch("read_config", {"target": "host", "knobs": [], "include_topology": True})
+    assert is_error and "topology failed" in out["error"] and "lscpu missing" in out["error"]
+
+    def window():
+        raise BackendError("no new metrics window within 20s")
+
+    backend.measure_window = window
+    out, is_error = ep.toolbox.dispatch("snapshot_metrics", {})
+    assert is_error and out["error"].startswith("snapshot_metrics failed: no new metrics window within 20s")
+
+
+def test_other_exceptions_in_a_read_path_are_still_not_swallowed(tmp_path):
+    ep, backend = build(opening(), [approve()], tmp_path=tmp_path)
+
+    def run_probe(probe, target):
+        raise RuntimeError("bug")
+
+    backend.run_probe = run_probe
+    with pytest.raises(RuntimeError):
+        ep.toolbox.dispatch("run_probe", {"probe": "kernel_log", "target": "host"})
