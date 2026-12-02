@@ -762,3 +762,14 @@ def test_qualify_queue_skips_a_missing_scenario_and_refuses_bad_arguments(tmp_pa
     for args in (("20", "1"), ("x", "1", "d2"), ("20", "0", "d2")):
         r, _, _, _ = _queue(tmp_path, *args, outcomes={})
         assert r.returncode == 2 and "usage" in r.stderr
+
+
+def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "qualify-D2-a1.json.tmp").write_text('{"scenario_id": "D2", "runs": [')
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d2", "d1", outcomes={"d2": QUALIFIED, "d1": QUALIFIED})
+    assert "--scenario scenarios/d2.yaml" not in calls and "--scenario scenarios/d1.yaml" in calls
+    assert not (state / "qualify-D2-a1.json.tmp").exists() and not (state / "qualify-D2-a1.json").exists()
+    assert (state / "raw" / "qualify-D2-a1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
+    assert "D2 was interrupted in an earlier run" in progress
