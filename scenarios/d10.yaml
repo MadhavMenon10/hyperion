@@ -28,6 +28,6 @@ reference_fix:
   target: t1
   value: 10
 injector: scripts/injectors/d10.sh
-split: unassigned
+split: heldout
 notes: 'Injected: vm.dirty_ratio 80 and dirty_background_ratio 50 in t1, so writeback comes in large bursts. Plan: hold out
   the whole disk class.'
