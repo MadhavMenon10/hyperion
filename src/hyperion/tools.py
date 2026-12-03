@@ -13,6 +13,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from hyperion.backend.system import BackendError
 from hyperion.gate import (
     MAX_SCREEN_CANDIDATES,
     MIN_SCREEN_CANDIDATES,
@@ -34,7 +35,7 @@ from hyperion.models import (
 )
 from hyperion.runner import RunnerError, screen_cost
 from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
-from hyperion.untrusted import wrap_untrusted
+from hyperion.untrusted import clean_text, wrap_untrusted
 
 if TYPE_CHECKING:
     from hyperion.episode import Episode
@@ -194,6 +195,11 @@ TOOL_DEFS: list[dict[str, Any]] = [
 
 class ToolError(Exception):
     pass
+
+
+def first_line(exc: Exception) -> str:
+    lines = [ln.strip() for ln in str(exc).splitlines() if ln.strip()]
+    return clean_text((lines[0] if lines else type(exc).__name__)[:300].rstrip("."))
 
 
 class _In(BaseModel):
@@ -380,7 +386,10 @@ class Toolbox:
         raise ToolError(f"invalid target {target!r}")
 
     def _t_snapshot_metrics(self, args: NoArgs) -> dict[str, Any]:
-        w = self.ep.backend.measure_window()
+        try:
+            w = self.ep.backend.measure_window()
+        except BackendError as exc:
+            raise ToolError(f"snapshot_metrics failed: {first_line(exc)}. Try again, or use a probe.") from exc
         self.ep.history.append(w)
         return {"window": w.model_dump(exclude_none=True, exclude={"latency_hist"}), "baseline_means": self.ep.baseline_summary()}
 
@@ -395,7 +404,11 @@ class Toolbox:
         if spec is None:
             raise ToolError(f"unknown probe {args.probe!r}")
         self._target(args.target, allow_host=spec[0] in ("host", "both"), allow_vm=spec[0] in ("vm", "both"))
-        data = self.ep.backend.run_probe(args.probe, args.target)
+        try:
+            data = self.ep.backend.run_probe(args.probe, args.target)
+        except BackendError as exc:
+            where = "this host" if args.target == "host" else args.target
+            raise ToolError(f"{args.probe} failed on {where}: {first_line(exc)}. Try a different probe.") from exc
         if args.target == "host" and args.probe in TRUSTED_HOST_PROBES:
             return {"probe": args.probe, "target": args.target, "data": data}
         return {"probe": args.probe, "target": args.target, "data": wrap_untrusted(data, f"{args.target}:{args.probe}")}
@@ -417,9 +430,14 @@ class Toolbox:
                 values[name] = self.ep.runner.current_value(name, args.target)
             except KeyError as exc:
                 values[name] = f"unavailable: {exc}"
+            except BackendError as exc:
+                values[name] = f"unavailable: {first_line(exc)}"
         out: dict[str, Any] = {"target": args.target, "values": values}
         if args.include_topology:
-            out["topology"] = self.ep.backend.topology()
+            try:
+                out["topology"] = self.ep.backend.topology()
+            except BackendError as exc:
+                raise ToolError(f"topology failed on this host: {first_line(exc)}. Call read_config without include_topology.") from exc
         return out
 
     def _t_search_knobs(self, args: SearchIn) -> dict[str, Any]:
