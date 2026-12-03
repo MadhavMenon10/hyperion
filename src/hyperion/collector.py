@@ -21,6 +21,8 @@ VCPU_THREAD = re.compile(r"^CPU \d+/KVM$")
 # at most a few seconds ahead of the host clock (clock skew, not time travel).
 MAX_LINE_CHARS = 1_048_576
 MAX_FUTURE_TS_S = 5.0
+# --tail files (t3's iperf3) gain a line about every 5.2 s; same bound as GuestTail.
+HOST_TAIL_MAX_AGE_S = 12.0
 
 
 def cpu_times(stat_text: str) -> dict[str, int]:
@@ -87,6 +89,18 @@ def _consume(text: str, offset: int, last: dict[str, Any] | None) -> tuple[int, 
     return offset, rec if _valid_record(rec) else None
 
 
+def _fresh(rec: dict[str, Any] | None, max_age_s: float) -> dict[str, Any] | None:
+    """`rec` if its `ts` is a finite number no older than `max_age_s` and not
+    more than MAX_FUTURE_TS_S ahead of this host's clock, else None."""
+    ts = None if rec is None else rec.get("ts")
+    if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
+        return None
+    skew = time.time() - ts
+    if skew > max_age_s or skew < -MAX_FUTURE_TS_S:
+        return None
+    return rec
+
+
 class LoadgenTail:
     """Follows the host-side loadgen JSONL tail with a bounded read window.
 
@@ -96,11 +110,17 @@ class LoadgenTail:
     older ones and are picked up on the next poll. When the read window
     skips ahead of `offset`, the first line of the chunk is cut mid-line by
     the window and is dropped.
+
+    With `max_age_s` set, `latest()` returns a record only while its `ts` is
+    fresh, so a writer that stopped (iperf3 killed by an injector or a
+    restore) reads as no record instead of repeating its last value. Without
+    it (the loadgen tail) the last valid record is returned as before.
     """
 
-    def __init__(self, path: Path, read_bytes: int = 65536):
+    def __init__(self, path: Path, read_bytes: int = 65536, max_age_s: float | None = None):
         self.path = path
         self.read_bytes = read_bytes
+        self.max_age_s = max_age_s
         # A fresh tail skips history while the file fits the read window and
         # catches up to the newest record once it outgrows it.
         size = path.stat().st_size if path.exists() else 0
@@ -108,6 +128,10 @@ class LoadgenTail:
         self.last: dict[str, Any] | None = None
 
     def latest(self) -> dict[str, Any] | None:
+        rec = self._read()
+        return rec if self.max_age_s is None else _fresh(rec, self.max_age_s)
+
+    def _read(self) -> dict[str, Any] | None:
         if not self.path.exists():
             return self.last
         try:
@@ -185,13 +209,7 @@ class GuestTail:
             return None
         self._warned_missing = False
         _, self.last = _consume(text, 0, self.last)
-        ts = None if self.last is None else self.last.get("ts")
-        if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
-            return None
-        skew = time.time() - ts
-        if skew > self.max_age_s or skew < -MAX_FUTURE_TS_S:
-            return None
-        return self.last
+        return _fresh(self.last, self.max_age_s)
 
 
 class Collector:

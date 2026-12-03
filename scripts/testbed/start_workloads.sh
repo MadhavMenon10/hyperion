@@ -15,9 +15,10 @@ METRICS="$STATE_DIR/metrics.jsonl"
 
 metric_ready() { # tenant metric
     [[ -f "$METRICS" ]] || return 1
+    # Each metrics.jsonl line is {window, tenants: {t1: {...}, ...}, host, ...}.
     # `jq -e` succeeds on empty input with the host jq, so test for a number
     # explicitly: `numbers` only lets numeric values through.
-    tail -n 1 "$METRICS" | jq -e --arg t "$1" --arg m "$2" '.[$t][$m] | numbers' >/dev/null 2>&1
+    tail -n 1 "$METRICS" | jq -e --arg t "$1" --arg m "$2" '.tenants[$t][$m] | numbers' >/dev/null 2>&1
 }
 
 if [[ $# -eq 0 ]]; then
