@@ -1,11 +1,11 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-FIO_FSYNC="${FIO_FSYNC:-32}"
+FIO_FSYNC="${FIO_FSYNC:-0}" # default 0: Dec 2 data shows the D10 fault at 40-50% impact without fsync vs 13-43% with fsync every 32 writes (Madhav/Najam, #34)
 
 FIO_LOOP='#!/usr/bin/env bash
 mkdir -p /run/hyperion
 while :; do
-    out="$(fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync="${FIO_FSYNC:-32}" --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: (.jobs[0].write.clat_ns.percentile[\"50.000000\"] / 1000), wr_p99_us: (.jobs[0].write.clat_ns.percentile[\"99.000000\"] / 1000), wr_p999_us: (.jobs[0].write.clat_ns.percentile[\"99.900000\"] / 1000), ts: (now | floor)}")"
+    out="$(fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync="${FIO_FSYNC:-0}" --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: (.jobs[0].write.clat_ns.percentile[\"50.000000\"] / 1000), wr_p99_us: (.jobs[0].write.clat_ns.percentile[\"99.000000\"] / 1000), wr_p999_us: (.jobs[0].write.clat_ns.percentile[\"99.900000\"] / 1000), ts: (now | floor)}")"
     if [[ -n "$out" ]]; then
         printf "%s\n" "$out" > /run/hyperion/.workload.tmp
         mv /run/hyperion/.workload.tmp /run/hyperion/workload.jsonl
