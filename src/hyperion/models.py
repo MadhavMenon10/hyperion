@@ -42,6 +42,7 @@ TENANT_METRICS = (
     "wr_mbps",
     "wr_p50_us",
     "wr_p99_us",
+    "wr_p999_us",
 )
 HOST_METRICS = ("runq", "ipc", "cpu_pct")
 
@@ -157,6 +158,7 @@ class TenantMetrics(Strict):
     wr_mbps: float | None = None
     wr_p50_us: float | None = None
     wr_p99_us: float | None = None
+    wr_p999_us: float | None = None
 
 
 class HostMetrics(Strict):

@@ -13,6 +13,8 @@ T1_CPUS="1,3"
 SHARED_CPU=2
 LOADGEN_CONNS="${LOADGEN_CONNS:-8}"
 LOADGEN_OUT=/var/lib/hyperion-loadgen/loadgen.jsonl
+IPERF3_OUT=/var/lib/hyperion-iperf3/iperf3.jsonl
+IPERF3_BITRATE="${IPERF3_BITRATE:-500M}"
 HOST_KNOBS=(
     /sys/module/kvm/parameters/halt_poll_ns
     /sys/kernel/mm/ksm/run

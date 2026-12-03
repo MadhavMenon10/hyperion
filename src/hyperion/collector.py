@@ -1,10 +1,13 @@
 import json
+import logging
 import math
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
 
 from hyperion.backend.system import BackendError
 from hyperion.guard import WORKLOAD_METRICS
@@ -167,9 +170,20 @@ class GuestTail:
         self.limit = limit
         self.max_age_s = max_age_s
         self.last: dict[str, Any] | None = None
+        self._warned_missing = False
 
     def latest(self) -> dict[str, Any] | None:
-        text = self.agent.read_file(self.domain, self.path, limit=self.limit)
+        try:
+            text = self.agent.read_file(self.domain, self.path, limit=self.limit)
+        except BackendError:
+            # The guest file not existing yet (workloads not started, guest
+            # agent hiccup) means "no record this window", not "die". Log the
+            # first outage only; the ts staleness check still gates freshness.
+            if not self._warned_missing:
+                logger.warning("guest tail %s:%s unreadable; no record until it appears", self.domain, self.path)
+                self._warned_missing = True
+            return None
+        self._warned_missing = False
         _, self.last = _consume(text, 0, self.last)
         ts = None if self.last is None else self.last.get("ts")
         if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
@@ -184,14 +198,18 @@ class Collector:
     def __init__(
         self,
         backend,
-        tails: dict[str, TailReader],
+        tails: Mapping[str, TailReader | Sequence[TailReader]],
         latency_tenant: str = "t1",
         window_s: float = 5.0,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ):
         self.be = backend
-        self.tails = tails
+        # Several tails may feed one tenant (e.g. t1 keeps its host loadgen
+        # p50/p99/hist AND a guest fio wr_* tail); their fields merge.
+        self.tails: dict[str, list[TailReader]] = {
+            t: list(r) if isinstance(r, Sequence) else [r] for t, r in tails.items()
+        }
         self.latency_tenant = latency_tenant
         self.window_s = window_s
         self.sleep = sleep
@@ -234,17 +252,18 @@ class Collector:
                 row["steal_pct"] = round((b[1] - a[1]) / (elapsed * 1e9 * vcpus) * 100, 2)
             tenants[t] = row
         latency_hist = None
-        for tenant, tail in self.tails.items():
+        for tenant, readers in self.tails.items():
             if tenant not in tenants:
                 continue
-            rec = tail.latest()
-            if rec is None:
-                continue
-            hist = rec.get("hist")
-            clean = {k: v for k, v in rec.items() if k in TENANT_METRICS and isinstance(v, int | float)}
-            tenants[tenant].update(clean)
-            if hist is not None and tenant == self.latency_tenant:
-                latency_hist = hist
+            for tail in readers:
+                rec = tail.latest()
+                if rec is None:
+                    continue
+                hist = rec.get("hist")
+                clean = {k: v for k, v in rec.items() if k in TENANT_METRICS and isinstance(v, int | float)}
+                tenants[tenant].update(clean)
+                if hist is not None and tenant == self.latency_tenant:
+                    latency_hist = hist
         for name, row in tenants.items():
             if name != self.latency_tenant and "cpu_pct" in row and not any(m in row for m in WORKLOAD_METRICS):
                 row["throughput"] = row["cpu_pct"]

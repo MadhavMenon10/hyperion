@@ -42,7 +42,7 @@ RECORD_HYPOTHESIS_NOW = "Add a hypothesis by passing an empty hypothesis_id (its
 # Workload metrics added for D8/D10/G2 (#34): live tool schemas build their metric
 # enums from TENANT_METRICS, so they extend the frozen v0 fixture; patch the same
 # values in here, the way RECORD_HYPOTHESIS handles the merged-hypothesis sentence.
-NEW_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps", "wr_p50_us", "wr_p99_us")
+NEW_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps", "wr_p50_us", "wr_p99_us", "wr_p999_us")
 
 
 def _extend_metric_enums(node):

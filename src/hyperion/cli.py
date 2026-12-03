@@ -306,19 +306,23 @@ def cmd_noise(args) -> int:
 def cmd_collect(args) -> int:
     testbed = load_testbed(args.testbed)
     backend = KvmBackend(testbed, metrics=NullMetrics())
-    tails = {}
+    tails: dict[str, list] = {}
+
+    def add(tenant: str, reader) -> None:
+        tails.setdefault(tenant, []).append(reader)
+
     if args.loadgen_file is not None:
-        tails[args.latency_tenant] = LoadgenTail(args.loadgen_file)
+        add(args.latency_tenant, LoadgenTail(args.loadgen_file))
     for spec in args.tail:
         tenant, sep, path = spec.partition("=")
         if not sep:
             raise SystemExit(f"--tail expects tenant=path, got {spec!r}")
-        tails[tenant] = LoadgenTail(Path(path))
+        add(tenant, LoadgenTail(Path(path)))
     for spec in args.guest_tail:
         tenant, sep, path = spec.partition("=")
         if not sep or tenant not in testbed.domains:
             raise SystemExit(f"--guest-tail expects tenant=path for a known tenant, got {spec!r}")
-        tails[tenant] = GuestTail(backend.agent, testbed.domains[tenant], path)
+        add(tenant, GuestTail(backend.agent, testbed.domains[tenant], path))
     Collector(backend, tails, args.latency_tenant).run(testbed.metrics_file, args.windows)
     return 0
 

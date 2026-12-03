@@ -87,7 +87,7 @@ def _collector(tmp_path: Path, tails: dict) -> Collector:
 def test_new_fields_validate_and_are_queryable():
     m = TenantMetrics(cpu_pct=10.0, net_gbps=0.94, batch_ops_s=5832.4, wr_mbps=210.5, wr_p50_us=310.0, wr_p99_us=1200.0)
     assert m.net_gbps == 0.94 and m.wr_p99_us == 1200.0
-    for name in ("net_gbps", "batch_ops_s", "wr_mbps", "wr_p50_us", "wr_p99_us"):
+    for name in ("net_gbps", "batch_ops_s", "wr_mbps", "wr_p50_us", "wr_p99_us", "wr_p999_us"):
         assert name in TENANT_METRICS
 
 
@@ -284,7 +284,6 @@ def test_loadgen_tail_keeps_updating_past_read_window(tmp_path):
     path = tmp_path / "loadgen.jsonl"
     path.write_text("", encoding="utf-8")
     tail = LoadgenTail(path)
-    line_ts = 1.0
     for i in range(1, 41):
         line = json.dumps({"p99_us": float(i), "rps": 100.0, "pad": "x" * 3200, "ts": float(i)})
         assert len((line + "\n").encode("utf-8")) > 3200
@@ -327,3 +326,33 @@ def test_collector_writes_cpu_proxy_when_no_real_metric(tmp_path):
     assert w.tenants["t3"].throughput is None
     assert w.tenants["t1"].throughput is None
     assert w.tenants["t1"].cpu_pct is not None
+
+
+def test_guest_tail_missing_file_means_no_record():
+    from hyperion.backend.system import CommandError
+
+    class MissingAgent:
+        def read_file(self, domain, path, limit=262144):
+            raise CommandError(f"guest file not found: {path}")
+
+    tail = GuestTail(MissingAgent(), "t1", "/run/hyperion/workload.jsonl")
+    assert tail.latest() is None
+    assert tail.latest() is None  # repeat polls still don't raise
+
+
+def test_collector_merges_loadgen_and_guest_tail_on_one_tenant(tmp_path):
+    # --guest-tail t1=... must add wr_* to t1's record, not replace the host
+    # loadgen tail that carries p50/p99/hist.
+    hist = {"v": 1, "counts": {"5": 100}}
+    tails = {
+        "t1": [
+            FakeTail([{"p50_us": 100, "p99_us": 900, "hist": hist}]),
+            FakeTail([{"wr_mbps": 210.5, "wr_p99_us": 1200.0, "wr_p999_us": 4200.0}]),
+        ],
+        "t2": FakeTail([{"batch_ops_s": 400.0}]),
+    }
+    w = _collector(tmp_path, tails).step()
+    t1 = w.tenants["t1"]
+    assert t1.p99_us == 900 and t1.wr_p99_us == 1200.0 and t1.wr_p999_us == 4200.0
+    assert w.latency_hist is not None and w.latency_hist.counts == {5: 100}
+    assert w.tenants["t2"].batch_ops_s == 400.0
