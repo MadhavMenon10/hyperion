@@ -1,7 +1,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 FIO_FSYNC="${FIO_FSYNC:-0}" # default 0: Dec 2 data shows the D10 fault at 40-50% impact without fsync vs 13-43% with fsync every 32 writes (Madhav/Najam, #34)
-FIO_RATE="${FIO_RATE:-16m}" # fio --rate cap, a background log writer rather than a disk benchmark; 0 = unthrottled (TODO: default from the najam-1 sweep)
+# fio --rate cap: a background log writer, not a disk benchmark; 0 = unthrottled.
+# najam-1 sweep Dec 3 (2 passes, 18 windows each): t1 memcached p99 1.18-1.20 ms
+# without fio; 1.28-1.32 ms at 4m, 2.1-2.6 ms at 16m, 2.5-2.8 ms at 64m, 9.2-9.7 ms
+# unthrottled. At 4m a tight writeback limit (8 MB) moves wr_p999 +50-68% but
+# wr_p99 only ~7%, so a writeback fault should be scored on wr_p999_us.
+FIO_RATE="${FIO_RATE:-4m}"
 
 FIO_LOOP='#!/usr/bin/env bash
 mkdir -p /run/hyperion
