@@ -359,7 +359,12 @@ def test_every_undo_script_matches_an_injector_and_parses():
 
     undo_dir = ROOT / "scripts" / "injectors" / "undo"
     scripts = sorted(undo_dir.glob("*.sh"))
-    assert {p.name for p in scripts} >= {"d1.sh", "d2.sh", "d4.sh", "d6.sh", "x1.sh"}
+    needed = {
+        Path(sc.injector).name
+        for sc in (load_scenario(f) for f in sorted((ROOT / "scenarios").glob("*.yaml")))
+        if sc.kind == "diagnose" and sc.injector and (ROOT / sc.injector).is_file()
+    }
+    assert needed <= {p.name for p in scripts}, sorted(needed - {p.name for p in scripts})
     for p in scripts:
         assert (ROOT / "scripts" / "injectors" / p.name).is_file()
         assert 'source "$(dirname "$0")/../../testbed/common.sh"' in p.read_text()
