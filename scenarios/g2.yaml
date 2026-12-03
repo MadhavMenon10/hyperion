@@ -24,3 +24,4 @@ reference_fix: []
 injector: scripts/injectors/g2.sh
 split: unassigned
 notes: No fault. Goal is throughput, not latency.
+workloads: [stressng]

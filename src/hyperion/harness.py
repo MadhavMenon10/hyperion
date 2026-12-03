@@ -297,6 +297,7 @@ class Harness:
             "episode_id": self.episode_id,
             "scenario_id": self.task.scenario_id,
             "tuner": self.tuner_name,
+            "workloads": list(self.task.workloads),
             "status": self.status,
             "error": self.error,
             "report": self.state.report.model_dump() if self.state.report else None,

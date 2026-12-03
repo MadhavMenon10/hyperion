@@ -773,3 +773,90 @@ def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
     assert not (state / "qualify-D2-a1.json.tmp").exists() and not (state / "qualify-D2-a1.json").exists()
     assert (state / "raw" / "qualify-D2-a1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
     assert "D2 was interrupted in an earlier run" in progress
+
+
+def _bed(tmp_path, warmup=7):
+    return BedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=warmup)
+
+
+def _recorder(ran, fail_on=None):
+    class Rec:
+        def __init__(self, allowed):
+            self.allowed = allowed
+
+        def run(self, argv, timeout=30.0):
+            assert argv[0] in self.allowed
+            ran.append([Path(argv[0]).name, *argv[1:]])
+            if fail_on and Path(argv[0]).name == fail_on:
+                raise BackendError("metric batch_ops_s missing after 60 s")
+            return ""
+
+    return Rec
+
+
+def test_prepare_starts_the_scenario_workloads_after_the_reset_and_before_the_injector(tmp_path):
+    ran, slept = [], []
+    g2 = load_scenario(ROOT / "scenarios" / "g2.yaml")
+    steps = prepare(_bed(tmp_path), g2, runner_for=_recorder(ran), sleep=slept.append)
+    assert ran == [["reset.sh"], ["start_workloads.sh", "stressng"], ["g2.sh"]] and slept == [7]
+    assert [Path(s).name for s in steps] == ["reset.sh", "start_workloads.sh", "g2.sh"]
+
+
+def test_prepare_skips_the_workload_step_when_the_scenario_lists_none(tmp_path):
+    ran = []
+    prepare(_bed(tmp_path), load_scenario(ROOT / "scenarios" / "d2.yaml"), runner_for=_recorder(ran), sleep=lambda s: None)
+    assert ran == [["reset.sh"], ["d2.sh"]]
+
+
+def test_a_failed_workload_check_is_a_workloads_failure_and_nothing_is_injected(tmp_path):
+    from hyperion.testbed import WorkloadsFailed
+
+    ran = []
+    with pytest.raises(WorkloadsFailed, match="stressng failed their start check"):
+        prepare(_bed(tmp_path), load_scenario(ROOT / "scenarios" / "g2.yaml"), runner_for=_recorder(ran, fail_on="start_workloads.sh"), sleep=lambda s: None)
+    assert ran == [["reset.sh"], ["start_workloads.sh", "stressng"]]
+
+
+def test_within_one_reset_the_clean_layout_and_the_scenario_workloads_come_before_the_fault(tmp_path):
+    from hyperion.testbed import begin_reset, inject_in_reset
+
+    ran, slept = [], []
+    d10 = load_scenario(ROOT / "scenarios" / "d10.yaml").model_copy(update={"injector": "scripts/injectors/d2.sh"})
+    n1 = load_scenario(ROOT / "scenarios" / "n1.yaml")
+    begin_reset(_bed(tmp_path), d10, n1, runner_for=_recorder(ran), sleep=slept.append)
+    assert ran == [["reset.sh"], ["n1.sh"], ["start_workloads.sh", "fio"]] and slept == [7]
+    inject_in_reset(_bed(tmp_path), d10, runner_for=_recorder(ran), sleep=slept.append)
+    assert ran[-1] == ["d2.sh"] and slept == [7, 7]
+    assert sum(1 for r in ran if r[0] == "reset.sh") == 1
+
+
+def test_the_reset_steps_never_restart_the_collector():
+    text = (ROOT / "src" / "hyperion" / "testbed.py").read_text()
+    assert "collector" not in text and "systemctl" not in text
+
+
+def test_no_injector_starts_a_workload_its_scenario_lists():
+    tools = {"fio": "fio ", "stressng": "stress-ng", "iperf3": "iperf3"}
+    for path in sorted((ROOT / "scenarios").glob("*.yaml")):
+        sc = load_scenario(path)
+        if not sc.workloads or not (ROOT / sc.injector).exists():
+            continue
+        text = (ROOT / sc.injector).read_text()
+        for w in sc.workloads:
+            assert tools[w] not in text, f"{sc.task.scenario_id}'s injector starts {w}, which its workloads already start"
+
+
+def test_scenario_workloads_are_validated_and_reach_the_task_but_not_its_dump():
+    import yaml as _yaml
+
+    from hyperion.scenario import Scenario
+
+    raw = _yaml.safe_load((ROOT / "scenarios" / "g2.yaml").read_text())
+    sc = Scenario.model_validate(raw)
+    assert sc.workloads == ["stressng"] and sc.task.workloads == ["stressng"] and "workloads" not in sc.task.model_dump()
+    assert Scenario.model_validate({**raw, "workloads": []}).task.workloads == []
+    for bad in (["memcached"], ["fio", "fio"]):
+        with pytest.raises(ValueError):
+            Scenario.model_validate({**raw, "workloads": bad})
+    plain = Scenario.model_validate({k: v for k, v in raw.items() if k != "workloads"})
+    assert plain.workloads == []

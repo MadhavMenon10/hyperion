@@ -31,3 +31,4 @@ injector: scripts/injectors/d10.sh
 split: unassigned
 notes: 'Injected: vm.dirty_ratio 80 and dirty_background_ratio 50 in t1, so writeback comes in large bursts. Plan: hold out
   the whole disk class.'
+workloads: [fio]

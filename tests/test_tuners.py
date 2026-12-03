@@ -338,3 +338,31 @@ def test_bench_total_spend_cap_skips_llm_runs(tmp_path):
     outcome = run_bench(plan, load_catalog(), log=lambda s: None)
     assert len(outcome["skipped"]) == 2
     assert {g["tuner"] for g in outcome["grades"]} == {"do_nothing"}
+
+
+def test_bench_lists_a_setup_failure_for_rerun_and_carries_on(tmp_path):
+    from hyperion.backend.system import BackendError
+
+    sc = load_scenario(D2)
+    calls = []
+
+    def factory(scenario):
+        calls.append(1)
+        if len(calls) == 1:
+            raise BackendError("workloads stressng failed their start check: metric missing")
+        return scripted_backend(scenario)
+
+    plan = BenchPlan([sc], ["do_nothing", "random_search"], 1, tmp_path, config(), factory)
+    out = run_bench(plan, load_catalog())
+    first, second = out["grades"]
+    assert first["status"] == "error" and first["goal_effect_pct"] is None
+    assert second["status"] == "reported"
+    lines = (tmp_path / "results.jsonl").read_text().splitlines()
+    assert "setup: workloads stressng failed" in lines[0]
+
+
+def test_an_episode_result_records_the_scenario_workloads():
+    tuner, _, _ = make(DoNothing)
+    assert tuner.run()["workloads"] == []
+    g2 = load_scenario(CATALOG_DIR / "g2.yaml")
+    assert g2.task.workloads == ["stressng"]
