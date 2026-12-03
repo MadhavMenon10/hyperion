@@ -143,6 +143,17 @@ class FileMetricsSource:
                 raise MetricsTimeout(f"no new metrics window in {self.path} within {self.timeout_s}s")
             self.sleep(0.2)
 
+    def drop_backlog(self) -> int:
+        chunk = ""
+        if self.path.exists():
+            with self.path.open("r", encoding="utf-8") as fh:
+                fh.seek(self.offset)
+                chunk = fh.read()
+                self.offset = fh.tell()
+        lines = (self.pending + chunk).split("\n")
+        self.pending = lines[-1]
+        return sum(1 for line in lines[:-1] if line.strip())
+
 
 class NullMetrics:
     def next_window(self) -> WindowMetrics:

@@ -21,18 +21,24 @@ from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
-from hyperion.collector import Collector, LoadgenTail
+from hyperion.collector import Collector, GuestTail, LoadgenTail
 from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig, HeldOutRefused
 from hyperion.llm import RecordingLlm, ScriptedLlm
 from hyperion.noise import noise_study
-from hyperion.qualify import qualify
+from hyperion.qualify import (
+    DEFAULT_RESETS,
+    DEFAULT_SETTLE_WINDOWS,
+    qualify,
+    qualify_within_reset,
+    scripted_within_reset,
+)
 from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.skip import DEFAULT_SKIP_WINDOWS
 from hyperion.snapshot import snapshot_evidence
-from hyperion.testbed import prepare
+from hyperion.testbed import begin_reset, prepare, run_injector, run_undo
 from hyperion.tuners import TUNERS
 
 
@@ -98,10 +104,13 @@ def _parser() -> argparse.ArgumentParser:
     qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
     qual.add_argument("--scenario", type=Path, required=True)
     qual.add_argument("--clean", type=Path, required=True, help="the healthy scenario used for the noise floor")
-    qual.add_argument("--runs", type=int, default=6, help="number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
+    qual.add_argument("--design", choices=["within", "across"], default="within", help="within (default): every reset measures clean, faulted, fixed and clean again, and the verdict pools per-reset differences; across: the old design of decision 7, one condition per reset")
+    qual.add_argument("--resets", type=int, default=DEFAULT_RESETS, help="within design: number of resets, at least 4")
+    qual.add_argument("--settle-windows", type=int, default=DEFAULT_SETTLE_WINDOWS, help="within design: windows measured and not scored after each change inside a reset (injection, fix, restore)")
+    qual.add_argument("--runs", type=int, default=6, help="across design: number of blocks, at least 6; each block runs one clean, one faulted and one fixed run in random order (3 x runs in all)")
     qual.add_argument("--attempt", type=int, default=1, help="attempt number for this scenario on this testbed; it sets the default seed and is recorded")
-    qual.add_argument("--seed", type=int, help="seed for the block orders; default is derived from the scenario id and --attempt")
-    qual.add_argument("--windows", type=int, default=24, help="windows measured per run, after the skipped windows and the first-window drop (24 matches the session 3 references)")
+    qual.add_argument("--seed", type=int, help="across design: seed for the block orders; default is derived from the scenario id and --attempt")
+    qual.add_argument("--windows", type=int, default=24, help="windows measured per run (across) or per scored segment (within); 24 matches the session 3 references")
     qual.add_argument("--skip-windows", type=int, default=20, help="windows numbered this or below after the reset are measured and dropped, the post-reset spike (default 20)")
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
@@ -118,7 +127,9 @@ def _parser() -> argparse.ArgumentParser:
 
     col = sub.add_parser("collect", help="write one metrics window every 5 s for the KVM backend")
     col.add_argument("--testbed", type=Path, required=True)
-    col.add_argument("--loadgen-file", type=Path, required=True)
+    col.add_argument("--loadgen-file", type=Path)
+    col.add_argument("--tail", action="append", default=[], metavar="tenant=path", help="tail a host JSONL metrics file for a tenant (repeatable)")
+    col.add_argument("--guest-tail", action="append", default=[], metavar="tenant=path", help="tail a guest JSONL metrics file inside the tenant VM (repeatable)")
     col.add_argument("--latency-tenant", default="t1")
     col.add_argument("--windows", type=int)
 
@@ -296,9 +307,45 @@ def cmd_bench(args) -> int:
     return 0
 
 
+def _drop_backlog(backend) -> int:
+    return backend.metrics.drop_backlog()
+
+
+def _qualify_within(args, scenario, clean) -> dict:
+    catalog = load_catalog()
+    if args.backend == "scripted":
+        start_reset, inject = scripted_within_reset(scenario, catalog, scripted_backend)
+        drop = lambda backend: 0
+        undo = lambda backend: True
+    else:
+        if args.testbed is None:
+            raise SystemExit("--backend kvm needs --testbed")
+        testbed = load_testbed(args.testbed)
+
+        def start_reset():
+            begin_reset(testbed, scenario, clean)
+            return KvmBackend(testbed)
+
+        def inject(backend):
+            run_injector(testbed, scenario)
+
+        def undo(backend):
+            return bool(run_undo(testbed, scenario))
+
+        drop = _drop_backlog
+    return qualify_within_reset(scenario, catalog, start_reset, inject, drop, undo, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows)
+
+
 def cmd_qualify(args) -> int:
     scenario = load_scenario(args.scenario)
     clean = load_scenario(args.clean)
+    if args.design == "within":
+        try:
+            outcome = _qualify_within(args, scenario, clean)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(json.dumps(outcome, indent=1))
+        return 0 if outcome["qualified"] is not False else 1
     settle = lambda: None
     if args.backend == "kvm":
         if args.testbed is None:
@@ -329,7 +376,24 @@ def cmd_noise(args) -> int:
 def cmd_collect(args) -> int:
     testbed = load_testbed(args.testbed)
     backend = KvmBackend(testbed, metrics=NullMetrics())
-    Collector(backend, LoadgenTail(args.loadgen_file), args.latency_tenant).run(testbed.metrics_file, args.windows)
+    tails: dict[str, list] = {}
+
+    def add(tenant: str, reader) -> None:
+        tails.setdefault(tenant, []).append(reader)
+
+    if args.loadgen_file is not None:
+        add(args.latency_tenant, LoadgenTail(args.loadgen_file))
+    for spec in args.tail:
+        tenant, sep, path = spec.partition("=")
+        if not sep:
+            raise SystemExit(f"--tail expects tenant=path, got {spec!r}")
+        add(tenant, LoadgenTail(Path(path)))
+    for spec in args.guest_tail:
+        tenant, sep, path = spec.partition("=")
+        if not sep or tenant not in testbed.domains:
+            raise SystemExit(f"--guest-tail expects tenant=path for a known tenant, got {spec!r}")
+        add(tenant, GuestTail(backend.agent, testbed.domains[tenant], path))
+    Collector(backend, tails, args.latency_tenant).run(testbed.metrics_file, args.windows)
     return 0
 
 

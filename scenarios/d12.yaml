@@ -25,5 +25,5 @@ reference_fix:
   target: t1
   value: 4
 injector: scripts/injectors/d12.sh
-split: unassigned
+split: heldout
 notes: 'Injected: memcached restarted with one worker thread.'

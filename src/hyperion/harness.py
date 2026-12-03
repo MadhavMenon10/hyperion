@@ -303,6 +303,7 @@ class Harness:
             "scenario_id": self.task.scenario_id,
             "testbed_id": self.testbed_id,
             "tuner": self.tuner_name,
+            "workloads": list(self.task.workloads),
             "status": self.status,
             "error": self.error,
             "report": self.state.report.model_dump() if self.state.report else None,

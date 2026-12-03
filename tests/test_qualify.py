@@ -268,3 +268,18 @@ def test_a_fix_without_restart_knobs_never_restarts():
 
     qualify(load_scenario(D2), load_scenario(N1), load_catalog(), factory, settle=lambda: None)
     assert all(be.restarts == [] for be in made)
+
+
+def test_the_clean_arm_runs_with_the_scenario_workloads():
+    seen = []
+    d10 = load_scenario(ROOT / "scenarios" / "d10.yaml")
+
+    def factory(scenario):
+        seen.append((scenario.task.scenario_id, list(scenario.workloads)))
+        be = FakeBackend(d10.task.goal, 1000.0 if scenario.task.scenario_id == "N1" else 2000.0, lambda: 1.0, 1.0)
+        be.fixed_level = 1000.0
+        return be
+
+    out = qualify(d10, load_scenario(N1), load_catalog(), factory, settle=lambda: None)
+    assert [w for sid, w in seen if sid == "N1"] and all(w == ["fio"] for _, w in seen)
+    assert out["design"]["workloads"] == ["fio"]

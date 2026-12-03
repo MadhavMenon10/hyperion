@@ -28,6 +28,7 @@
 - **Checks on every PR:** the full test suite passes, ruff adds no new findings compared with `main`, and the mypy error count doesn't go up. gitleaks finds no secrets.
 - **Secrets:** none in code, logs, prompts, commits or chat (API keys, passwords, AWS account IDs). Never paste a password or an MFA code into an AI chat.
 - **AWS:** only Madhav and Najam run AWS steps, each in their own account on their own testbed, one session at a time per testbed. Ask before spending money or changing resources. No GitHub credentials on a testbed, ever: code goes in as a `git bundle`, and results come out with `collect_results.sh`, then `scripts/push_results.sh` on a laptop.
+- **Email to Madhav:** send project email to madhavmenonagent@gmail.com.
 - **Results branches** (`results/<session>`) are never merged into `main`.
 - **Real results only:** results from the replay backend or the scripted LLM are never reported as findings.
 - **The freeze (decided Nov 30):** the agent can change freely until the first held-out final run starts. After that, a change is allowed only if every completed episode it affects is re-run on the new version (all tuners for a scenario must use the same agent version) and the change and its reason are logged in `docs/decisions.md`. Najam can override even that, and if he does, the report states that the agent changed mid-evaluation and why. The reason: the held-out results are only believable if the agent wasn't tuned after seeing held-out data.

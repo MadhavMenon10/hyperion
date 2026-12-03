@@ -32,7 +32,7 @@ for s in "$@"; do
     mins=$(( ($(date +%s) - start) / 60 ))
     if jq -e .scenario_id "$out.tmp" > /dev/null 2>&1; then
         mv "$out.tmp" "$out"
-        note "$id rc=$rc ${mins}min $(jq -c '{qualified, loss_pct, noise_log_sd_pct, recovery, signal_ok, fix_ok}' "$out")"
+        note "$id rc=$rc ${mins}min $(jq -c '{qualified, loss_pct, noise_log_sd_pct, drift_log_mean, recovery, signal_ok, fix_ok}' "$out")"
     else
         mv "$out.tmp" "$partial"
         note "$id rc=$rc ${mins}min no result, see raw/qualify-$testbed-$id-attempt$attempt-stderr.txt"

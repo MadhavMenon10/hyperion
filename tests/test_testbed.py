@@ -89,7 +89,7 @@ def test_collector_uses_host_side_counters(tmp_path):
     def sleep(s):
         files.tick = 1
 
-    col = Collector(be, tail, sleep=sleep, clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=sleep, clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     w = json.loads(cfg.metrics_file.read_text().strip())
     assert w["tenants"]["t1"]["p99_us"] == 900 and w["tenants"]["t1"]["rps"] == 20000
@@ -126,7 +126,7 @@ def test_prepare_runs_reset_then_injector(tmp_path):
     assert slept == [7]
 
 
-NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
+NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
 
 
 def test_every_scenario_has_an_injector_or_a_reason():
@@ -461,7 +461,7 @@ def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path)
     with lg.open("a") as fh:
         fh.write(json.dumps(line) + "\n")
     clock = iter([0.0, 0.0, 5.0])
-    col = Collector(be, tail, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     raw = json.loads(cfg.metrics_file.read_text().strip())
     assert raw["tenants"]["t1"]["p99_us"] == 9000 and "latency_hist" in raw
@@ -780,3 +780,25 @@ def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
     assert not (state / "qualify-madhav-1-D2-attempt1.json.tmp").exists() and not (state / "qualify-madhav-1-D2-attempt1.json").exists()
     assert (state / "raw" / "qualify-madhav-1-D2-attempt1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
     assert "D2 was interrupted in an earlier run" in progress
+
+
+def test_d10_sets_the_byte_dirty_limits_that_its_ratio_fix_replaces():
+    import re
+
+    text = (ROOT / "scripts" / "injectors" / "d10.sh").read_text()
+    injected = dict(re.findall(r"(vm\.dirty_[a-z_]+)=(\d+)", text))
+    assert injected == {"vm.dirty_bytes": "8388608", "vm.dirty_background_bytes": "4194304"}
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    fixed = {f["knob"]: f["value"] for f in sc.reference_fix}
+    assert fixed == {"vm_dirty_ratio": 10, "vm_dirty_background_ratio": 5}
+    assert all(f["target"] == "t1" for f in sc.reference_fix) and "gssh t1" in text
+    assert "reset.sh" not in text and "sleep" not in text and "fio " not in text
+
+
+def test_d10_fix_passes_the_gate_from_the_zero_ratios_the_fault_leaves():
+    from hyperion.gate import check_step
+
+    catalog = load_catalog()
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    for f in sc.reference_fix:
+        assert check_step(catalog.get(f["knob"]), 0, f["value"]) == []

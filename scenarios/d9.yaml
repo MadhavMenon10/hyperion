@@ -28,5 +28,5 @@ reference_fix:
   target: t3
   value: '2'
 injector: scripts/injectors/d9.sh
-split: unassigned
+split: heldout
 notes: 'Injected: iperf3 flood between t2 and t3 whose vhost threads share t1''s CPUs.'
