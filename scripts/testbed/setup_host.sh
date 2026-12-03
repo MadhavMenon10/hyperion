@@ -2,6 +2,10 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 require_root
+if [[ -z "${TESTBED_ID:-}" || ! "$TESTBED_ID" =~ ^[a-z0-9]+-[0-9]+$ ]]; then
+    echo "usage: TESTBED_ID=madhav-1 (or najam-1) scripts/testbed/setup_host.sh; the id names this machine in every result, e.g. madhav-1" >&2
+    exit 2
+fi
 log "checking KVM"
 grep -qw vmx /proc/cpuinfo
 test -e /dev/kvm
@@ -14,6 +18,7 @@ kvm-ok
 mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug
 mkdir -p "$STATE_DIR" "$CONF_DIR"
 chmod 700 "$STATE_DIR"
+echo "$TESTBED_ID" > "$CONF_DIR/testbed_id"
 log "installing uv and the hyperion environment from the lockfile"
 python3 -m pip install --quiet --only-binary :all: --require-hashes -r "$REPO_DIR/scripts/testbed/uv-requirements.txt"
 cd "$REPO_DIR"

@@ -1,12 +1,13 @@
 import json
 import re
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from hyperion.backend.probes import run_probe
 from hyperion.backend.system import (
@@ -20,6 +21,7 @@ from hyperion.backend.system import (
     check_path,
 )
 from hyperion.models import KnobSpec, KnobValue, WindowMetrics
+from hyperion.testbeds import check_id
 
 HOST_FILES = {
     "halt_poll_ns": ("/sys/module/kvm/parameters/halt_poll_ns", "int"),
@@ -62,6 +64,7 @@ CGROUP_PERIOD_US = 100000
 
 class TestbedConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    testbed_id: str
     domains: dict[str, str]
     vcpus: dict[str, int]
     metrics_file: Path
@@ -75,9 +78,38 @@ class TestbedConfig(BaseModel):
     notes: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("testbed_id")
+    @classmethod
+    def _id_has_the_agreed_form(cls, value: str) -> str:
+        return check_id(value)
+
+
+TESTBED_ID_FILE = Path("/etc/hyperion/testbed_id")
+_warned_missing_id_file: set[Path] = set()
+
 
 def load_testbed(path: Path) -> TestbedConfig:
-    return TestbedConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and "testbed_id" not in raw:
+        raise ValueError(
+            f"{path} has no testbed_id. Add a line `testbed_id: madhav-1` (or `najam-1`, whichever machine this is) to it, "
+            f"and write the same id to {TESTBED_ID_FILE}; docs/testbed-setup.md says how."
+        )
+    return TestbedConfig.model_validate(raw)
+
+
+def check_testbed_id_file(config: TestbedConfig, path: Path) -> None:
+    if not path.exists():
+        if path not in _warned_missing_id_file:
+            _warned_missing_id_file.add(path)
+            print(f"warning: {path} does not exist, so the testbed id {config.testbed_id} in testbed.yaml cannot be cross-checked; write it there", file=sys.stderr)
+        return
+    found = path.read_text(encoding="utf-8").strip()
+    if found != config.testbed_id:
+        raise BackendError(
+            f"testbed.yaml says this is testbed {config.testbed_id}, but {path} says {found}. One of them is wrong (an AMI launched from another testbed carries its file with it); "
+            "fix whichever is wrong, then start again"
+        )
 
 
 class MetricsTimeout(BackendError):
@@ -145,13 +177,19 @@ class KvmBackend:
         files: FileIO | None = None,
         metrics: FileMetricsSource | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        testbed_id_file: Path = TESTBED_ID_FILE,
     ):
+        check_testbed_id_file(config, testbed_id_file)
         self.config = config
         self.runner = runner or LocalRunner(HOST_EXECUTABLES)
         self.files = files or LocalFiles()
         self.metrics = metrics or FileMetricsSource(config.metrics_file, config.window_timeout_s)
         self.sleep = sleep
         self.agent = GuestAgent(self.runner, config.virsh, sleep=sleep)
+
+    @property
+    def testbed_id(self) -> str:
+        return self.config.testbed_id
 
     def _domain(self, target: str) -> str:
         if target not in self.config.domains:

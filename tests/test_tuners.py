@@ -58,7 +58,7 @@ def test_scenario_catalog_is_complete_and_valid(catalog):
 
 @pytest.mark.parametrize("name", ["stock", "expert"])
 def test_profiles_pass_the_safety_gate(catalog, task, name):
-    values = resolve_profile(load_profile(name)["values"], catalog, task)
+    values = resolve_profile(load_profile(name, "madhav-1")["values"], catalog, task)
     assert values
     state = EpisodeState(task)
     for (knob, target), value in values.items():

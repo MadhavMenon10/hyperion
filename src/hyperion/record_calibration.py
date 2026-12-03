@@ -7,6 +7,7 @@ from hyperion.catalog import Catalog
 from hyperion.models import metric_value
 from hyperion.scenario import Scenario
 from hyperion.stats import judge
+from hyperion.testbeds import noise_floor
 
 AA_KNOBS = (("vcpu_pin", "t2"), ("halt_poll_ns", "host"), ("net_busy_poll", "t1"))
 AA_ARMS = ("old", "new", "new", "old")
@@ -31,7 +32,7 @@ def _aa_piece(rec: RecordingBackend, catalog: Catalog, scenario: Scenario, index
                 series[arm].append(v)
     verdict = None
     if len(series["old"]) > 1 and len(series["new"]) > 1:
-        verdict = judge(series["old"], series["new"], goal.direction, scenario.task.noise_floor_pct).model_dump()
+        verdict = judge(series["old"], series["new"], goal.direction, noise_floor(scenario.task, rec.testbed_id)).model_dump()
     return {"piece": index, "when": when, "knob": knob, "target": target, "value": value, "windows": arms, "current_verdict": verdict}
 
 
@@ -70,6 +71,7 @@ def record_calibration(
 
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": rec.testbed_id,
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "out": str(out),
         "skipped_windows": span(skipped),

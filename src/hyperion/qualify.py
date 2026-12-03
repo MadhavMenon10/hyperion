@@ -11,6 +11,7 @@ from hyperion.models import Change, Goal, KnobSpec, WindowMetrics, metric_value
 from hyperion.scenario import Scenario
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
 from hyperion.state import EpisodeState
+from hyperion.testbeds import noise_floor, testbed_id_of
 
 MIN_SIGNAL_TO_NOISE = 3.0
 MIN_RECOVERY = 0.75
@@ -80,11 +81,14 @@ def qualify(
     used_seed = qualstats.default_seed(scenario.task.scenario_id, attempt) if seed is None else seed
     orders = qualstats.block_orders(conditions, runs, used_seed)
 
+    seen_ids: set[str] = set()
+
     def one_run(condition: str) -> list[WindowMetrics]:
         if condition == "clean":
             backend = backend_for(clean)
         else:
             backend = backend_for(scenario)
+        seen_ids.add(testbed_id_of(backend))
         if condition == "fixed":
             for c in fix:
                 backend.write_knob(knobs[c.knob], c.target, c.value)
@@ -110,7 +114,11 @@ def qualify(
             "windows": [w.model_dump(exclude_none=True) for w in r["windows"]],
         })
 
-    stats = qualstats.analyze(blocks, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
+    if len(seen_ids) != 1:
+        raise ValueError(f"the runs of one qualification came from different testbeds: {sorted(seen_ids)}")
+    (testbed_id,) = seen_ids
+    floor_pct = noise_floor(scenario.task, testbed_id)
+    stats = qualstats.analyze(blocks, goal.direction, floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
     clean_values = [b["clean"] for b in blocks]
     base = fmean(clean_values)
     faulted = fmean(b["faulted"] for b in blocks)
@@ -121,6 +129,7 @@ def qualify(
     interval = stats["recovery_fieller_ci"]
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": testbed_id,
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "clean_mean": round(base, 2),
         "clean_run_means": [round(m, 2) for m in clean_values],
@@ -132,7 +141,7 @@ def qualify(
         "qualified": bool(stats["signal_ok"] and stats["fix_ok"]) if expects_loss else None,
         "rule": (
             f"screening rule: the one-sided 95% lower bound of the mean log loss is at least {MIN_SIGNAL_TO_NOISE} x the estimated noise "
-            f"(the larger of the sample SD of the clean runs' log values and log(1 + {scenario.task.noise_floor_pct}%)); "
+            f"(the larger of the sample SD of the clean runs' log values and log(1 + {floor_pct}%)); "
             f"see docs/decisions.md entry 7 for its operating characteristics. "
             f"recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - {MIN_RECOVERY} x (faulted - clean) "
             f"is above zero. Both must pass"

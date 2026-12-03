@@ -76,7 +76,7 @@ class HostFiles:
 
 
 def test_collector_uses_host_side_counters(tmp_path):
-    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
     files = HostFiles()
     be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
     lg = tmp_path / "lg.jsonl"
@@ -108,7 +108,7 @@ def test_script_paths_are_confined(tmp_path):
 
 
 def test_prepare_runs_reset_then_injector(tmp_path):
-    cfg = BedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=7)
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=7)
     scenario = load_scenario(ROOT / "scenarios" / "d2.yaml")
     ran, slept = [], []
 
@@ -232,7 +232,7 @@ def test_decoys_are_inside_catalog_ranges_and_differ_from_stock(catalog):
     from hyperion.space import load_profile
 
     decoys = {"ksm_pages_to_scan": 150, "ksm_sleep_millisecs": 30, "host_swappiness": 50, "vm_dirty_expire_centisecs": 2500, "net_netdev_max_backlog": 2000, "guest_swappiness": 50, "sched_migration_cost_ns": 400000}
-    stock = load_profile("stock")["values"]
+    stock = load_profile("stock", "madhav-1")["values"]
     script = (ROOT / "scripts" / "testbed" / "decoys.sh").read_text()
     for knob, value in decoys.items():
         spec = catalog.get(knob)
@@ -450,7 +450,7 @@ def test_results_record_the_code_that_produced_them():
 def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path):
     from hyperion import latency_hist as lh
 
-    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
     files = HostFiles()
     be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
     lg = tmp_path / "lg.jsonl"
@@ -725,7 +725,14 @@ def _queue(tmp_path, *args, outcomes):
         f'case "$id" in\n{cases}\nesac\n'
     )
     stub.chmod(0o755)
-    env = {**__import__("os").environ, "STATE_DIR_OVERRIDE": str(state), "REPO_DIR_OVERRIDE": str(repo), "CALLS": str(tmp_path / "calls")}
+    (tmp_path / "testbed.yaml").write_text("testbed_id: madhav-1\ndomains: {}\n")
+    env = {
+        **__import__("os").environ,
+        "STATE_DIR_OVERRIDE": str(state),
+        "REPO_DIR_OVERRIDE": str(repo),
+        "CALLS": str(tmp_path / "calls"),
+        "TESTBED_YAML_OVERRIDE": str(tmp_path / "testbed.yaml"),
+    }
     r = subprocess.run(["bash", str(ROOT / "scripts" / "testbed" / "qualify_queue.sh"), *args], env=env, capture_output=True, text=True, check=False)
     progress = (state / "raw" / "qualify-progress.txt").read_text() if (state / "raw" / "qualify-progress.txt").exists() else ""
     calls = (tmp_path / "calls").read_text() if (tmp_path / "calls").exists() else ""
@@ -740,9 +747,9 @@ CRASHED = "echo 'reset.sh timed out' >&2; exit 1"
 def test_qualify_queue_runs_each_scenario_and_records_results_failures_and_crashes(tmp_path):
     r, state, progress, calls = _queue(tmp_path, "8", "1", "d2", "d1", "d9", outcomes={"d2": QUALIFIED, "d1": FAILED, "d9": CRASHED})
     assert r.returncode == 0
-    assert (state / "qualify-D2-a1.json").exists() and (state / "qualify-D1-a1.json").exists()
-    assert not (state / "qualify-D9-a1.json").exists() and (state / "raw" / "qualify-D9-a1-partial.txt").exists()
-    assert "reset.sh timed out" in (state / "raw" / "qualify-D9-a1-stderr.txt").read_text()
+    assert (state / "qualify-madhav-1-D2-attempt1.json").exists() and (state / "qualify-madhav-1-D1-attempt1.json").exists()
+    assert not (state / "qualify-madhav-1-D9-attempt1.json").exists() and (state / "raw" / "qualify-madhav-1-D9-attempt1-partial.txt").exists()
+    assert "reset.sh timed out" in (state / "raw" / "qualify-madhav-1-D9-attempt1-stderr.txt").read_text()
     assert '"qualified":true' in progress and '"qualified":false' in progress and "D9 rc=1" in progress and "no result" in progress
     assert progress.strip().endswith("queue done")
     assert "--skip-windows 8" in calls and "--attempt 1" in calls and "--clean scenarios/n1.yaml" in calls and "--scenario scenarios/d1.yaml" in calls
@@ -767,9 +774,9 @@ def test_qualify_queue_skips_a_missing_scenario_and_refuses_bad_arguments(tmp_pa
 def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
     state = tmp_path / "state"
     state.mkdir()
-    (state / "qualify-D2-a1.json.tmp").write_text('{"scenario_id": "D2", "runs": [')
+    (state / "qualify-madhav-1-D2-attempt1.json.tmp").write_text('{"scenario_id": "D2", "runs": [')
     _, _, progress, calls = _queue(tmp_path, "20", "1", "d2", "d1", outcomes={"d2": QUALIFIED, "d1": QUALIFIED})
     assert "--scenario scenarios/d2.yaml" not in calls and "--scenario scenarios/d1.yaml" in calls
-    assert not (state / "qualify-D2-a1.json.tmp").exists() and not (state / "qualify-D2-a1.json").exists()
-    assert (state / "raw" / "qualify-D2-a1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
+    assert not (state / "qualify-madhav-1-D2-attempt1.json.tmp").exists() and not (state / "qualify-madhav-1-D2-attempt1.json").exists()
+    assert (state / "raw" / "qualify-madhav-1-D2-attempt1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
     assert "D2 was interrupted in an earlier run" in progress

@@ -1,9 +1,11 @@
 import json
 import math
+import sys
 from pathlib import Path
 from statistics import fmean, stdev
 from typing import Any
 
+from hyperion import testbeds
 from hyperion.qualstats import MAX_DF, sign_flip_p, t_two_sided_975
 from hyperion.scenario import Scenario
 
@@ -25,13 +27,51 @@ def goal_type(scenario: Scenario) -> str:
     return "efficiency"
 
 
-def load_grades(paths: list[Path]) -> list[dict[str, Any]]:
+def load_grades(paths: list[Path], testbeds_dir: Path | None = None) -> list[dict[str, Any]]:
     grades = []
     for p in paths:
+        assumed: str | None = None
         for line in p.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                grades.append(json.loads(line)["grade"])
+            if not line.strip():
+                continue
+            g = json.loads(line)["grade"]
+            if not g.get("testbed_id"):
+                if assumed is None:
+                    assumed = testbeds.assumed_id(p, testbeds_dir)
+                    print(f"warning: {p} has records with no testbed_id; reading them as {assumed}", file=sys.stderr)
+                g["testbed_id"] = assumed
+            g["_file"] = str(p)
+            grades.append(g)
     return grades
+
+
+class MixedTestbeds(testbeds.Refused):
+    pass
+
+
+def _ids(rows: list[dict[str, Any]]) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for g in rows:
+        found.setdefault(g.get("testbed_id") or testbeds.DEFAULT_ID, set()).add(g.get("_file") or "(no file)")
+    return found
+
+
+def check_one_testbed_per_scenario(grades: list[dict[str, Any]]) -> None:
+    """A scenario's records, for every tuner, must come from one testbed. Scripted and replay are never pooled with a real testbed."""
+    by_scenario: dict[str, list[dict[str, Any]]] = {}
+    for g in grades:
+        by_scenario.setdefault(g["scenario_id"], []).append(g)
+    for scenario_id, rows in sorted(by_scenario.items()):
+        found = _ids(rows)
+        if len(found) > 1:
+            detail = "; ".join(f"{i}: {', '.join(sorted(files))}" for i, files in sorted(found.items()))
+            raise MixedTestbeds(f"refusing to compare scenario {scenario_id}: its records come from more than one testbed ({detail}). Analyze one testbed at a time with --testbed-id")
+    everywhere = _ids(grades)
+    real = sorted(i for i in everywhere if testbeds.is_real(i))
+    fake = sorted(i for i in everywhere if not testbeds.is_real(i))
+    if real and fake:
+        detail = "; ".join(f"{i}: {', '.join(sorted(everywhere[i]))}" for i in fake + real)
+        raise MixedTestbeds(f"refusing to pool results from a real testbed ({', '.join(real)}) with {', '.join(fake)} results, which are tests only ({detail}). Use --testbed-id to pick one")
 
 
 def _log_ratio(effect_pct: float | None) -> float | None:
@@ -125,6 +165,27 @@ def analyze(
     scenarios: dict[str, Scenario],
     rate_rule: str = "point",
     comparison_rule: str = "interval",
+    testbed_id: str | None = None,
+) -> dict[str, Any]:
+    grades = [g for g in grades if g["scenario_id"] in scenarios]
+    if testbed_id is not None:
+        grades = [g for g in grades if (g.get("testbed_id") or testbeds.DEFAULT_ID) == testbed_id]
+    check_one_testbed_per_scenario(grades)
+    report = _analyze(grades, scenarios, rate_rule, comparison_rule)
+    ids = sorted(_ids(grades))
+    report["testbed_ids"] = ids
+    if testbed_id is not None:
+        report["filtered_to_testbed"] = testbed_id
+    if len(ids) > 1:
+        report["by_testbed"] = {i: _analyze([g for g in grades if (g.get("testbed_id") or testbeds.DEFAULT_ID) == i], scenarios, rate_rule, comparison_rule) for i in ids}
+    return report
+
+
+def _analyze(
+    grades: list[dict[str, Any]],
+    scenarios: dict[str, Scenario],
+    rate_rule: str,
+    comparison_rule: str,
 ) -> dict[str, Any]:
     if rate_rule not in RATE_RULES or comparison_rule not in COMPARISON_RULES:
         raise ValueError(f"rate_rule must be one of {RATE_RULES} and comparison_rule one of {COMPARISON_RULES}")
@@ -259,7 +320,10 @@ def analyze(
 
 
 def to_markdown(report: dict[str, Any]) -> str:
-    lines = [f"# Hyperion results ({report['scope']})", "", f"Overall: **{report['overall']}**", "", "## Success criteria", "", "| Criterion | Status | Details |", "| --- | --- | --- |"]
+    lines = [f"# Hyperion results ({report['scope']})", "", f"Overall: **{report['overall']}**", ""]
+    if report.get("testbed_ids"):
+        lines += [f"Testbeds: {', '.join(report['testbed_ids'])}" + (f" (filtered to {report['filtered_to_testbed']})" if report.get("filtered_to_testbed") else ""), ""]
+    lines += ["## Success criteria", "", "| Criterion | Status | Details |", "| --- | --- | --- |"]
     for name, c in report["criteria"].items():
         details = {k: v for k, v in c.items() if k != "status"}
         lines.append(f"| {name} | {c['status']} | `{json.dumps(details, default=str)}` |")
@@ -286,5 +350,8 @@ def to_markdown(report: dict[str, Any]) -> str:
     not_covered = report["criteria"]["2_fixes_more"].get("goal_types_not_covered")
     if not_covered:
         lines.append(f"- 2_fixes_more: no scored scenario for {', '.join(not_covered)}, so the criterion is capped at partial.")
+    for tid, part in (report.get("by_testbed") or {}).items():
+        lines += ["", f"## Testbed {tid} alone", "", f"Overall: **{part['overall']}**; scenarios: {', '.join(part['scenarios'])}", "", "| Criterion | Status |", "| --- | --- |"]
+        lines += [f"| {name} | {c['status']} |" for name, c in part["criteria"].items()]
     lines += ["", f"Scenarios: {', '.join(report['scenarios'])}"]
     return "\n".join(lines) + "\n"

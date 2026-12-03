@@ -102,7 +102,7 @@ CGROUP = "/sys/fs/cgroup/machine.slice/machine-qemu\\x2d1\\x2dt1.scope"
 
 
 def backend(files=None):
-    cfg = BedConfig(domains={"t1": "dom-t1", "t2": "dom-t2", "t3": "dom-t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file="/tmp/none.jsonl", probe_interval_s=1.0)
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "dom-t1", "t2": "dom-t2", "t3": "dom-t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file="/tmp/none.jsonl", probe_interval_s=1.0)
     host = FakeHost()
     host.guest = {"dom-t1": {}, "dom-t2": {}, "dom-t3": {}}
     base = {

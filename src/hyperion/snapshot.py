@@ -54,6 +54,7 @@ def snapshot_evidence(
         counts["topology_error"] = 1
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": rec.testbed_id,
         "out": str(out),
         "bytes": out.stat().st_size,
         "skip_windows": skip_windows,

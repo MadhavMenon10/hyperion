@@ -6,10 +6,17 @@ from pathlib import Path
 
 import yaml
 
-from hyperion.analysis import analyze, load_grades, to_markdown
+from hyperion import testbeds
+from hyperion.analysis import MixedTestbeds, analyze, load_grades, to_markdown
 from hyperion.backend.kvm import KvmBackend, NullMetrics, load_testbed
 from hyperion.backend.replay import RecordingBackend, ReplayBackend, recorded_skip
-from hyperion.bench import BenchPlan, build_tuner, refuse_heldout_plan, run_bench
+from hyperion.bench import (
+    BenchPlan,
+    build_tuner,
+    refuse_heldout_plan,
+    refuse_unusable_plan,
+    run_bench,
+)
 from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
@@ -62,6 +69,11 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--block-windows", type=int, default=3)
     p.add_argument("--stable-windows", type=int, default=20)
     p.add_argument("--out", type=Path, default=Path("runs"))
+    _testbeds_dir(p)
+
+
+def _testbeds_dir(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--testbeds-dir", type=Path, default=None, help="per-testbed stock profiles and noise floors, testbeds/<id>/ (default testbeds in the working directory, the repo checkout)")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -93,6 +105,7 @@ def _parser() -> argparse.ArgumentParser:
     qual.add_argument("--skip-windows", type=int, default=20, help="windows numbered this or below after the reset are measured and dropped, the post-reset spike (default 20)")
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
+    _testbeds_dir(qual)
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
@@ -124,6 +137,8 @@ def _parser() -> argparse.ArgumentParser:
     ana.add_argument("--scenarios", type=Path, default=Path("scenarios"))
     ana.add_argument("--out", type=Path, help="write a markdown report here; JSON goes next to it")
     ana.add_argument("--rate-rule", choices=["point", "lower_bound"], default="point", help="criteria 1 and 3 pass on the point estimate (decision 6, default) or on the Wilson lower bound")
+    ana.add_argument("--testbed-id", metavar="ID", help="keep only the records from this testbed (e.g. madhav-1 or najam-1)")
+    _testbeds_dir(ana)
     ana.add_argument("--one-shot-rule", choices=["interval", "point"], default="interval", help="criterion 1 beats the one-shot LLM only if the difference interval excludes zero (default), or on the point estimate")
 
     snap = sub.add_parser("snapshot-evidence", help="reset, inject a scenario, then record metrics, every probe and every knob for offline replay")
@@ -144,6 +159,7 @@ def _parser() -> argparse.ArgumentParser:
     cal.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     cal.add_argument("--testbed", type=Path)
     cal.add_argument("--out", type=Path, required=True, help="recording file (.jsonl); a summary is written next to it as .json")
+    _testbeds_dir(cal)
 
     knobs = sub.add_parser("knobs", help="list the knob catalog")
     knobs.add_argument("--layer", choices=["host", "guest", "app"])
@@ -242,11 +258,20 @@ def _backend_factory(args):
     return make
 
 
+def _plan_testbed_id(args) -> str:
+    if args.backend == "kvm":
+        return load_testbed(args.testbed).testbed_id
+    if args.backend == "replay":
+        return testbeds.REPLAY
+    return testbeds.SCRIPTED
+
+
 def cmd_run(args) -> int:
     scenario = load_scenario(args.scenario)
     refuse_heldout_plan([scenario], [args.tuner], _config(args))
     run_id = f"{scenario.task.scenario_id}-{args.tuner}-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir = args.out / run_id
+    refuse_unusable_plan(_plan_testbed_id(args), [args.tuner], out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     plan = BenchPlan([scenario], [args.tuner], 1, out_dir, _config(args), _backend_factory(args), _llm_factory(args))
     backend = plan.backend_factory(scenario)
@@ -264,7 +289,7 @@ def cmd_bench(args) -> int:
     out_dir = args.out / f"bench-{time.strftime('%Y%m%d-%H%M%S')}"
     plan = BenchPlan(
         scenarios, list(args.tuners), args.repeats, out_dir, _config(args), _backend_factory(args), _llm_factory(args), args.max_total_usd,
-        args.record_backend,
+        args.record_backend, _plan_testbed_id(args),
     )
     outcome = run_bench(plan, load_catalog())
     print(json.dumps({"out_dir": str(out_dir), "total_usd": round(outcome["total_usd"], 4), "skipped": outcome["skipped"], "summary": outcome["summary"]}, indent=1))
@@ -312,7 +337,13 @@ def cmd_capture_stock(args) -> int:
     testbed = load_testbed(args.testbed)
     values, skipped = capture_profile(KvmBackend(testbed, metrics=NullMetrics()), load_catalog(), sorted(testbed.domains))
     text = yaml.safe_dump(
-        {"stock": {"source": f"Captured from the testbed on {time.strftime('%Y-%m-%d')} after make_vms.sh, before any injector.", "values": values}},
+        {
+            "stock": {
+                "source": f"Captured from the testbed on {time.strftime('%Y-%m-%d')} after make_vms.sh, before any injector.",
+                "testbed_id": testbed.testbed_id,
+                "values": values,
+            }
+        },
         sort_keys=False,
     )
     if args.out:
@@ -336,6 +367,7 @@ def cmd_check_backend(args) -> int:
             return 2
         tests.append((knob, int(value)))
     report = check_backend(backend, catalog, sorted(testbed.domains), args.probe_vm)
+    report["testbed_id"] = backend.testbed_id
     report["restart_tests"] = [restart_test(backend, catalog, args.probe_vm, k, v) for k, v in tests]
     for row in report["restart_tests"]:
         key = f"restart_test {row['status']}"
@@ -357,7 +389,10 @@ def cmd_analyze(args) -> int:
         sc = load_scenario(path)
         scenarios[sc.task.scenario_id] = sc
     try:
-        report = analyze(load_grades(args.results), scenarios, args.rate_rule, args.one_shot_rule)
+        report = analyze(load_grades(args.results, args.testbeds_dir), scenarios, args.rate_rule, args.one_shot_rule, args.testbed_id)
+    except MixedTestbeds as exc:
+        print(exc, file=sys.stderr)
+        return 2
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     if args.out:
@@ -407,12 +442,13 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _dispatch(args)
-    except HeldOutRefused as exc:
+    except (HeldOutRefused, testbeds.Refused) as exc:
         print(exc, file=sys.stderr)
         return 2
 
 
 def _dispatch(args) -> int:
+    testbeds.use_dir(getattr(args, "testbeds_dir", None))
     if args.command == "run":
         return cmd_run(args)
     if args.command == "bench":

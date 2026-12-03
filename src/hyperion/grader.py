@@ -37,6 +37,7 @@ def grade(result: dict[str, Any], scenario: Scenario) -> dict[str, Any]:
 
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": result.get("testbed_id"),
         "kind": scenario.kind,
         "tuner": result.get("tuner"),
         "status": result.get("status"),
