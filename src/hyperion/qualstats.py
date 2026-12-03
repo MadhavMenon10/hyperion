@@ -195,3 +195,96 @@ def analyze(
     out["fix_ok"] = c_lcb > 0
     out["permutation_p"]["recovery"] = sign_flip_p(contrast)
     return out
+
+
+WITHIN_RESET_SEGMENTS = ("clean", "faulted", "fixed", "clean_end")
+
+
+def analyze_within_reset(
+    resets: list[dict[str, float]],
+    direction: Direction,
+    noise_floor_pct: float,
+    signal_ratio: float = 3.0,
+    min_recovery: float = 0.75,
+) -> dict[str, Any]:
+    """Per-reset segment values {"clean", "faulted", "fixed", "clean_end"} to the within-reset qualification statistics.
+
+    Every segment of one reset shares that reset's level, so each comparison is made inside a reset and only the per-reset
+    differences are pooled across resets. The clean reference of a reset is its first clean segment, the only one measured
+    before anything was injected. The final clean segment restores only the reference-fix knobs, so where an injector also
+    starts a load (D4's stress-ng, D7's iperf3, X1's stress-ng on t2) it sits near the fixed state, not the clean one.
+    Using it in the reference would shrink the gap the fix has to close and let a weak fix pass; here it only feeds the
+    noise and the drift, where a leftover load can make the rule stricter, never looser.
+
+    Noise is the within-reset segment-to-segment SD of the log values, from the two clean segments of each reset:
+    sqrt(sum((log clean_end - log clean)^2) / (2 R)) with R degrees of freedom. Drift inside a reset, or a load the
+    restore leaves behind, inflates it, so either makes the signal test harder, never easier. Its 95% interval comes from the chi-square
+    quantiles with R df.
+
+    signal_ok: the one-sided 95% lower bound (t, R - 1 df) of the mean per-reset log loss, log faulted minus log clean in
+    the bad direction, is at least signal_ratio times max(noise, log(1 + floor%)). The same screening rule as
+    the across-reset design (docs/decisions.md entry 7), with the noise now measured where the comparison is made.
+    fix_ok: a one-sided 95% t-test (R - 1 df) that the mean per-reset contrast (faulted - fixed) - min_recovery x
+    (faulted - clean), direction-signed, is above zero. Without "fixed" values the recovery fields are None and
+    fix_ok is False.
+    drift: the per-reset log change from the first clean segment to the last, direction-signed so that positive means the
+    clean level got worse. Reported with its mean and two-sided 95% interval, not used to decide. Linear drift biases the
+    loss by the drift over one segment interval, a third of the clean-to-clean_end drift: about 1.3% at the 4% seen on t1.
+    """
+    n = len(resets)
+    if n < 2:
+        raise ValueError("need at least two resets")
+    if n > MAX_DF:
+        raise ValueError(f"at most {MAX_DF} resets, got {n}")
+    s = direction_sign(direction)
+    start = _logs([r["clean"] for r in resets], "clean")
+    end = _logs([r["clean_end"] for r in resets], "clean_end")
+    faulted_logs = _logs([r["faulted"] for r in resets], "faulted")
+    diffs = [b - a for a, b in zip(start, end, strict=True)]
+
+    sd = math.sqrt(sum(d * d for d in diffs) / (2 * n))
+    low_q, high_q = chi2_quantiles(n)
+    sd_ci = (math.sqrt(n * sd * sd / high_q), math.sqrt(n * sd * sd / low_q))
+    floor = math.log1p(noise_floor_pct / 100.0)
+    noise_used = max(sd, floor)
+    loss = [s * (f - c) for f, c in zip(faulted_logs, start, strict=True)]
+    loss_mean, _, loss_lcb = mean_lcb(loss)
+    threshold = signal_ratio * noise_used
+    drift = [s * d for d in diffs]
+    drift_mean = fmean(drift)
+    drift_half = t_two_sided_975(n - 1) * stdev(drift) / math.sqrt(n)
+    out: dict[str, Any] = {
+        "resets": n,
+        "noise_log_sd": sd,
+        "noise_sd_ci": sd_ci,
+        "noise_floor_log": floor,
+        "noise_used": noise_used,
+        "loss_log_mean": loss_mean,
+        "loss_lcb": loss_lcb,
+        "signal_threshold": threshold,
+        "signal_ok": loss_lcb >= threshold,
+        "drift_log_mean": drift_mean,
+        "drift_log_ci": (drift_mean - drift_half, drift_mean + drift_half),
+        "recovery": None,
+        "recovery_contrast_mean": None,
+        "recovery_contrast_lcb": None,
+        "recovery_fieller_ci": None,
+        "fix_ok": False,
+        "permutation_p": {"loss": sign_flip_p(loss), "recovery": None},
+    }
+    if not all("fixed" in r for r in resets):
+        return out
+    clean = [r["clean"] for r in resets]
+    faulted = [r["faulted"] for r in resets]
+    fixed = [r["fixed"] for r in resets]
+    drop = [s * (f - x) for f, x in zip(faulted, fixed, strict=True)]
+    gap = [s * (f - c) for f, c in zip(faulted, clean, strict=True)]
+    contrast = [d - min_recovery * g for d, g in zip(drop, gap, strict=True)]
+    c_mean, _, c_lcb = mean_lcb(contrast)
+    out["recovery"] = fmean(drop) / fmean(gap) if fmean(gap) != 0 else None
+    out["recovery_contrast_mean"] = c_mean
+    out["recovery_contrast_lcb"] = c_lcb
+    out["recovery_fieller_ci"] = fieller_ci(drop, gap)
+    out["fix_ok"] = c_lcb > 0
+    out["permutation_p"]["recovery"] = sign_flip_p(contrast)
+    return out
