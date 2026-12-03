@@ -31,7 +31,7 @@ from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.skip import DEFAULT_SKIP_WINDOWS
 from hyperion.snapshot import snapshot_evidence
-from hyperion.testbed import begin_reset, prepare, run_injector
+from hyperion.testbed import begin_reset, prepare, run_injector, run_undo
 from hyperion.tuners import TUNERS
 
 
@@ -289,6 +289,7 @@ def _qualify_within(args, scenario, clean) -> dict:
     if args.backend == "scripted":
         start_reset, inject = scripted_within_reset(scenario, catalog, scripted_backend)
         drop = lambda backend: 0
+        undo = lambda backend: True
     else:
         if args.testbed is None:
             raise SystemExit("--backend kvm needs --testbed")
@@ -301,8 +302,11 @@ def _qualify_within(args, scenario, clean) -> dict:
         def inject(backend):
             run_injector(testbed, scenario)
 
+        def undo(backend):
+            return bool(run_undo(testbed, scenario))
+
         drop = _drop_backlog
-    return qualify_within_reset(scenario, catalog, start_reset, inject, drop, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows)
+    return qualify_within_reset(scenario, catalog, start_reset, inject, drop, undo, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows)
 
 
 def cmd_qualify(args) -> int:

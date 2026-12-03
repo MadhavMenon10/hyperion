@@ -206,6 +206,7 @@ def analyze_within_reset(
     noise_floor_pct: float,
     signal_ratio: float = 3.0,
     min_recovery: float = 0.75,
+    positions: list[dict[str, float]] | None = None,
 ) -> dict[str, Any]:
     """Per-reset segment values {"clean", "faulted", "fixed", "clean_end"} to the within-reset qualification statistics.
 
@@ -230,6 +231,17 @@ def analyze_within_reset(
     drift: the per-reset log change from the first clean segment to the last, direction-signed so that positive means the
     clean level got worse. Reported with its mean and two-sided 95% interval, not used to decide. Linear drift biases the
     loss by the drift over one segment interval, a third of the clean-to-clean_end drift: about 1.3% at the 4% seen on t1.
+    The fixed segment always comes after the faulted one, so the same drift also biases the recovery test: in Najam's
+    simulation (30% loss, 90% true recovery, 2% noise, 6 resets) the pass rate fell from 96% to about 50% at +4% drift,
+    and a 70% fix passed 18% at -4%.
+
+    positions: per reset, the time of each segment (the mean window number of its measured windows). When given, every
+    reset is detrended on its own: slope = (log clean_end - log clean) / (t_clean_end - t_clean), and the faulted and fixed
+    values are divided by exp(slope x (t - t_clean)) before the loss and the recovery are computed. That recovers the
+    96% pass rate with no false passes in the simulation. It is valid only when clean_end is truly clean (the injector's
+    load stopped before the restore); with a leftover load the detrend reads the load as drift and a 60% fix passed 30%,
+    so the caller passes positions only for scenarios whose undo step ran in every reset. The noise is computed from the
+    raw clean segments either way, so drift still inflates it.
     """
     n = len(resets)
     if n < 2:
@@ -239,7 +251,21 @@ def analyze_within_reset(
     s = direction_sign(direction)
     start = _logs([r["clean"] for r in resets], "clean")
     end = _logs([r["clean_end"] for r in resets], "clean_end")
-    faulted_logs = _logs([r["faulted"] for r in resets], "faulted")
+    detrended = positions is not None
+    if positions is not None and len(positions) != n:
+        raise ValueError(f"positions has {len(positions)} resets, values have {n}")
+    slopes = [
+        (b - a) / (p["clean_end"] - p["clean"]) if detrended and p["clean_end"] != p["clean"] else 0.0
+        for a, b, p in zip(start, end, positions or [{"clean": 0.0, "clean_end": 0.0}] * n, strict=True)
+    ]
+
+    def corrected(segment: str) -> list[float]:
+        values = [r[segment] for r in resets]
+        if positions is None:
+            return values
+        return [v * math.exp(-k * (p[segment] - p["clean"])) for v, k, p in zip(values, slopes, positions, strict=True)]
+
+    faulted_logs = _logs(corrected("faulted"), "faulted")
     diffs = [b - a for a, b in zip(start, end, strict=True)]
 
     sd = math.sqrt(sum(d * d for d in diffs) / (2 * n))
@@ -263,6 +289,7 @@ def analyze_within_reset(
         "loss_lcb": loss_lcb,
         "signal_threshold": threshold,
         "signal_ok": loss_lcb >= threshold,
+        "detrended": detrended,
         "drift_log_mean": drift_mean,
         "drift_log_ci": (drift_mean - drift_half, drift_mean + drift_half),
         "recovery": None,
@@ -275,8 +302,8 @@ def analyze_within_reset(
     if not all("fixed" in r for r in resets):
         return out
     clean = [r["clean"] for r in resets]
-    faulted = [r["faulted"] for r in resets]
-    fixed = [r["fixed"] for r in resets]
+    faulted = corrected("faulted")
+    fixed = corrected("fixed")
     drop = [s * (f - x) for f, x in zip(faulted, fixed, strict=True)]
     gap = [s * (f - c) for f, c in zip(faulted, clean, strict=True)]
     contrast = [d - min_recovery * g for d, g in zip(drop, gap, strict=True)]

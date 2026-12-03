@@ -202,6 +202,7 @@ def qualify_within_reset(
     start_reset: Callable[[], Backend],
     inject: Callable[[Backend], None],
     drop_backlog: Callable[[Backend], int] = lambda backend: 0,
+    undo: Callable[[Backend], bool] = lambda backend: False,
     resets: int = DEFAULT_RESETS,
     windows: int = DEFAULT_WINDOWS,
     settle_windows: int = DEFAULT_SETTLE_WINDOWS,
@@ -235,6 +236,7 @@ def qualify_within_reset(
 
     records: list[dict[str, Any]] = []
     restored: list[list[dict[str, Any]]] = []
+    undone: list[bool] = []
     for r in range(1, resets + 1):
         backend = start_reset()
         skip_post_reset(backend, skip_windows)
@@ -246,6 +248,7 @@ def qualify_within_reset(
             elif segment == "settle_fixed":
                 _apply(backend, knobs, fix)
             elif segment == "settle_clean_end":
+                undone.append(undo(backend))
                 _apply(backend, knobs, clean_values)
                 restored.append([c.model_dump() for c in clean_values])
             dropped = drop_backlog(backend) if condition == "settle" else 0
@@ -255,11 +258,13 @@ def qualify_within_reset(
     scored = [x for x in records if x["condition"] != "settle"]
     _, statistic = _run_values([x["windows"] for x in scored], goal)
     per_reset: list[dict[str, float]] = [{} for _ in range(resets)]
+    positions: list[dict[str, float]] = [{} for _ in range(resets)]
     log: list[dict[str, Any]] = []
     for x in records:
         value = None if x["condition"] == "settle" else _segment_value(x["windows"], goal, statistic)
         if value is not None:
             per_reset[x["reset"] - 1][x["segment"]] = value
+            positions[x["reset"] - 1][x["segment"]] = fmean(w.window for w in x["windows"])
         log.append({
             "reset": x["reset"],
             "segment": x["segment"],
@@ -270,7 +275,16 @@ def qualify_within_reset(
             "windows": [w.model_dump(exclude_none=True) for w in x["windows"]],
         })
 
-    stats = qualstats.analyze_within_reset(per_reset, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
+    detrend = bool(undone) and all(undone)
+    stats = qualstats.analyze_within_reset(
+        per_reset, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY, positions if detrend else None,
+    )
+    if detrend:
+        detrend_note = "each reset detrended by its own clean to clean_end change, over the segments' mean window numbers"
+    elif not any(undone):
+        detrend_note = "not detrended: this scenario has no undo step, so clean_end may hold the injector's load and cannot measure drift"
+    else:
+        detrend_note = f"not detrended: the undo step ran in only {sum(undone)} of {len(undone)} resets"
     reference = [p["clean"] for p in per_reset]
     base = fmean(reference)
     faulted = fmean(p["faulted"] for p in per_reset)
@@ -311,6 +325,8 @@ def qualify_within_reset(
             "dropped_windows": DROPPED_WINDOWS,
             "measured_window_numbers": [min(numbers), max(numbers)] if numbers else None,
             "clean_end_restores": restored,
+            "undo_ran": undone,
+            "segment_positions": [{k: round(v, 2) for k, v in p.items()} for p in positions],
         },
         "runs": log,
         "signal_ok": stats["signal_ok"],
@@ -321,6 +337,8 @@ def qualify_within_reset(
         "noise_sd_ci": [round(x, 4) for x in stats["noise_sd_ci"]],
         "loss_log_mean": round(stats["loss_log_mean"], 4),
         "loss_lcb": round(stats["loss_lcb"], 4),
+        "detrended": stats["detrended"],
+        "detrend_note": detrend_note,
         "drift_log_mean": round(stats["drift_log_mean"], 4),
         "drift_log_ci": [round(x, 4) for x in stats["drift_log_ci"]],
         "recovery_contrast_mean": _round(stats["recovery_contrast_mean"], 2),
