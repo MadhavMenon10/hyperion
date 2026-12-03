@@ -20,7 +20,6 @@ class RecordingBackend:
 
     def _log(self, record: dict[str, Any]) -> None:
         with self.path.open("a", encoding="utf-8") as fh:
-            # The meta line comes first and only into an empty file, so a recording always names its testbed.
             if record.get("op") != "meta" and fh.tell() == 0:
                 fh.write(json.dumps({"op": "meta", "testbed_id": self.testbed_id}) + "\n")
             fh.write(json.dumps(record, default=str) + "\n")
@@ -119,8 +118,6 @@ def recorded_testbed_id(path: Path) -> str | None:
 
 
 class ReplayBackend:
-    # A replay is a test. Its results carry "replay" whatever machine the recording came from, so they are never pooled with real ones;
-    # the machine the recording names is kept in recorded_testbed_id.
     testbed_id = REPLAY
 
     def __init__(self, path: Path, cycle: bool = True, skip_windows: int | None = None, scenario_id: str | None = None):

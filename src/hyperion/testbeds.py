@@ -1,5 +1,3 @@
-"""Which testbed produced a result, and the per-testbed files under testbeds/ (docs/testbed-id-proposal.md)."""
-
 import importlib
 import re
 import sys
@@ -8,7 +6,6 @@ from typing import Any
 
 from hyperion.models import Task
 
-# Loaded this way so that this module adds no import-untyped finding where the yaml stubs are not installed (the other yaml users have the same one).
 yaml: Any = importlib.import_module("yaml")
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+-[0-9]+$")
@@ -52,12 +49,10 @@ def is_real(testbed_id: str) -> bool:
 
 
 def testbed_id_of(backend: Any) -> str:
-    # Test doubles written before the id existed have none; they are scripted.
     return str(getattr(backend, "testbed_id", SCRIPTED))
 
 
 def stock_path(testbed_id: str, testbeds_dir: Path | None = None) -> Path:
-    # scripted and replay runs are not a testbed; they use the reference testbed's stock so tests need no file of their own.
     owner = testbed_id if is_real(testbed_id) else REFERENCE_ID
     return (testbeds_dir or _dir) / owner / "stock.yaml"
 
@@ -99,7 +94,6 @@ def noise_floors(testbed_id: str, testbeds_dir: Path | None = None) -> dict[str,
 
 
 def noise_floor(task: Task, testbed_id: str, testbeds_dir: Path | None = None) -> float:
-    """The scenario file's value if it sets one (a person chose it), else this testbed's measured value, else 3.0 with a warning."""
     if "noise_floor_pct" in task.model_fields_set:
         return task.noise_floor_pct
     if not is_real(testbed_id):
@@ -136,7 +130,6 @@ def legacy_sessions(testbeds_dir: Path | None = None) -> dict[str, str]:
 
 
 def assumed_id(path: Path, testbeds_dir: Path | None = None) -> str:
-    """The testbed of a record that has no testbed_id: a legacy.yaml entry for a directory on its path, else madhav-1."""
     sessions = legacy_sessions(testbeds_dir)
     for part in reversed(path.parts):
         if part in sessions:

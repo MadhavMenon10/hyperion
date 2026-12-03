@@ -271,6 +271,8 @@ def _backend_factory(args):
 
 def _plan_testbed_id(args) -> str:
     if args.backend == "kvm":
+        if args.testbed is None:
+            raise SystemExit("--backend kvm needs --testbed")
         return load_testbed(args.testbed).testbed_id
     if args.backend == "replay":
         return testbeds.REPLAY

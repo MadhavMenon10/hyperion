@@ -57,7 +57,6 @@ def _ids(rows: list[dict[str, Any]]) -> dict[str, set[str]]:
 
 
 def check_one_testbed_per_scenario(grades: list[dict[str, Any]]) -> None:
-    """A scenario's records, for every tuner, must come from one testbed. Scripted and replay are never pooled with a real testbed."""
     by_scenario: dict[str, list[dict[str, Any]]] = {}
     for g in grades:
         by_scenario.setdefault(g["scenario_id"], []).append(g)

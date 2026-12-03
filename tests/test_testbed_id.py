@@ -92,9 +92,6 @@ def scenarios():
     return {"D2": load_scenario(D2), "N1": load_scenario(N1)}
 
 
-# ---- the field and the id format ------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("good", ["madhav-1", "najam-1", "x9-12"])
 def test_the_two_ids_and_the_agreed_format_pass(good):
     assert testbeds.check_id(good) == good
@@ -160,9 +157,6 @@ def test_scripted_and_replay_backends_have_their_own_ids(tmp_path):
     recording = RecordingBackend(scripted_backend(sc), rec)
     recording.measure_window()
     assert ReplayBackend(rec).testbed_id == "replay"
-
-
-# ---- writers --------------------------------------------------------------------------------------------------
 
 
 def test_the_result_the_grade_and_the_audit_start_event_carry_the_backends_id(tmp_path):
@@ -288,9 +282,6 @@ def test_check_backend_output_carries_the_id(tmp_path, monkeypatch):
     assert json.loads(out.read_text())["testbed_id"] == "najam-1"
 
 
-# ---- analyze --------------------------------------------------------------------------------------------------
-
-
 def test_a_scenario_whose_records_mix_testbeds_is_refused_naming_both_ids_and_the_files(tmp_path, capsys):
     a = write_results(tmp_path / "a" / "results.jsonl", [grade_row("D2", "hyperion", "madhav-1")])
     b = write_results(tmp_path / "b" / "results.jsonl", [grade_row("D2", "hyperion", "najam-1")])
@@ -378,9 +369,6 @@ def test_the_shipped_legacy_file_is_empty():
     assert (ROOT / "testbeds" / "legacy.yaml").read_text().strip().startswith("#")
 
 
-# ---- stock profiles -------------------------------------------------------------------------------------------
-
-
 def stock_dir(tmp_path, testbed_id, value, extra=None):
     d = tmp_path / "bed"
     (d / testbed_id).mkdir(parents=True)
@@ -412,7 +400,6 @@ DECOYS = {
 
 
 def test_no_shipped_stock_holds_the_decoys():
-    # A stock captured after any reset holds what decoys.sh sets, and reset_to_stock would then restore the decoys.
     text = (ROOT / "scripts" / "testbed" / "decoys.sh").read_text()
     for value in DECOYS.values():
         assert str(value) in text
@@ -509,9 +496,6 @@ def test_bench_appends_to_its_own_testbeds_results(tmp_path):
     assert len((out / "results.jsonl").read_text().splitlines()) == 2
 
 
-# ---- noise floors ---------------------------------------------------------------------------------------------
-
-
 def floors_dir(tmp_path, testbed_id, scenario_id, floor):
     d = tmp_path / "floors"
     (d / testbed_id).mkdir(parents=True)
@@ -564,9 +548,6 @@ def test_scripted_runs_do_not_warn_about_noise_floors(tmp_path, capsys):
     assert capsys.readouterr().err == ""
 
 
-# ---- scripts --------------------------------------------------------------------------------------------------
-
-
 def test_setup_host_requires_a_testbed_id_and_writes_the_file():
     text = (SCRIPTS / "setup_host.sh").read_text()
     assert 'TESTBED_ID' in text and "^[a-z0-9]+-[0-9]+$" in text
@@ -602,3 +583,9 @@ def test_rerun_and_unscored_lists_name_the_testbed_per_record(tmp_path):
     assert mine["rerun_run_records"] == [{"scenario_id": "N1", "testbed_id": "najam-1"}]
     text = to_markdown(report)
     assert "D2 on madhav-1" in text and "N1 on najam-1" in text
+
+
+@pytest.mark.parametrize("command", [["run", "--scenario", str(D2)], ["bench", "--scenarios", str(D2), "--tuners", "do_nothing"]])
+def test_kvm_without_a_testbed_exits_with_the_usual_message(command, tmp_path):
+    with pytest.raises(SystemExit, match="--backend kvm needs --testbed"):
+        main([*command, "--backend", "kvm", "--out", str(tmp_path)])
