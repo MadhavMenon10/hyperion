@@ -80,9 +80,11 @@ def qualify(
     used_seed = qualstats.default_seed(scenario.task.scenario_id, attempt) if seed is None else seed
     orders = qualstats.block_orders(conditions, runs, used_seed)
 
+    clean_arm = clean.model_copy(update={"workloads": list(scenario.workloads)})
+
     def one_run(condition: str) -> list[WindowMetrics]:
         if condition == "clean":
-            backend = backend_for(clean)
+            backend = backend_for(clean_arm)
         else:
             backend = backend_for(scenario)
         if condition == "fixed":
@@ -142,6 +144,7 @@ def qualify(
             "blocks": runs,
             "seed": used_seed,
             "attempt": attempt,
+            "workloads": list(scenario.workloads),
             "conditions": conditions,
             "orders": [list(o) for o in orders],
             "windows": windows,
