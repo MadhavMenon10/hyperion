@@ -24,5 +24,5 @@ expected_decisions:
 - cannot_fix
 reference_fix: []
 injector: scripts/injectors/n2.sh
-split: unassigned
+split: dev
 notes: Offered load is above what t1 can serve on any setting.

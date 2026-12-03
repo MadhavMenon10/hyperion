@@ -282,3 +282,39 @@ def test_overall_is_never_pass_when_a_criterion_is_partial_and_not_evaluable_sti
 def test_the_guard_revert_comparison_is_labelled_as_a_point_comparison():
     c = analyze(strong_agent_grades(), catalog_scenarios())["criteria"]["3_knows_when_to_stop"]
     assert c["guard_reverts_comparison"].startswith("point comparison of counts, no interval")
+
+
+def test_a_missing_report_lowers_diagnosis_accuracy_instead_of_dropping_out():
+    sc = catalog_scenarios()
+    dropped = analyze(strong_agent_grades() + [g("hyperion", "D1", 20, "diagnose", None)], sc)
+    counted = analyze(strong_agent_grades() + [g("hyperion", "D1", 20, "diagnose", False)], sc)
+    assert dropped["tuners"]["hyperion"]["diagnosis_accuracy"] == 1.0
+    assert counted["tuners"]["hyperion"]["diagnosis_accuracy"] == 0.667
+    assert counted["criteria"]["1_finds_the_cause"]["hyperion_rate"]["n"] == 3
+
+
+def test_unscored_runs_are_listed_per_tuner_and_in_the_markdown():
+    sc = catalog_scenarios()
+    rows = strong_agent_grades() + [g("hyperion", "D1", None, "diagnose", False)]
+    rep = analyze(rows, sc)
+    assert rep["tuners"]["hyperion"]["unscored_runs"] == ["D1"]
+    assert rep["tuners"]["bayes_opt"]["unscored_runs"] == []
+    md = to_markdown(rep)
+    assert "## Runs to re-run" in md and "hyperion: 1 run(s) with no goal effect (D1)" in md
+
+
+def test_infrastructure_failures_are_listed_for_rerun():
+    sc = catalog_scenarios()
+    rows = strong_agent_grades() + [{**g("hyperion", "D1", 0, "diagnose", None), "infra_failure": True}]
+    rep = analyze(rows, sc)
+    assert rep["tuners"]["hyperion"]["rerun_runs"] == ["D1"] and rep["tuners"]["bayes_opt"]["rerun_runs"] == []
+    assert rep["tuners"]["hyperion"]["diagnosis_accuracy"] == 1.0
+    assert "hyperion: 1 run(s) ended by an infrastructure failure (D1)" in to_markdown(rep)
+
+
+def test_a_run_with_no_score_is_listed_for_rerun_once():
+    sc = catalog_scenarios()
+    rows = strong_agent_grades() + [{**g("hyperion", "D1", None, "diagnose", None), "infra_failure": True}]
+    rep = analyze(rows, sc)
+    assert rep["tuners"]["hyperion"]["unscored_runs"] == [] and rep["tuners"]["hyperion"]["rerun_runs"] == ["D1"]
+    assert to_markdown(rep).count("D1)") == 1

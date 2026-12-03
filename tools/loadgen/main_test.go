@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"math"
 	"math/rand"
+	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -137,5 +139,94 @@ func TestNonFiniteLatenciesAreCountedAsErrorsNotAsRequests(t *testing.T) {
 	}
 	if bucketIndex(math.Inf(1)) != histBuckets-1 || bucketIndex(math.Inf(-1)) != 0 || bucketIndex(math.NaN()) != 0 {
 		t.Fatal("the bucket function must not overflow on non-finite input")
+	}
+}
+
+func fakeMemcached(t *testing.T, dropFirstAfter int) (string, func() int) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	accepted := 0
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			accepted++
+			first := accepted == 1
+			mu.Unlock()
+			go func(c net.Conn, first bool) {
+				defer c.Close()
+				r := bufio.NewReader(c)
+				served := 0
+				for {
+					if _, err := r.ReadString('\n'); err != nil {
+						return
+					}
+					if first && served == dropFirstAfter {
+						return
+					}
+					if _, err := c.Write([]byte("END\r\n")); err != nil {
+						return
+					}
+					served++
+				}
+			}(c, first)
+		}
+	}()
+	t.Cleanup(func() { ln.Close() })
+	return ln.Addr().String(), func() int { mu.Lock(); defer mu.Unlock(); return accepted }
+}
+
+func TestRunConnReconnectsWhenTheServerDropsTheConnection(t *testing.T) {
+	addr, accepted := fakeMemcached(t, 5)
+	st := &stats{}
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go runConn(addr, 2*time.Millisecond, 100, 1000, st, stop, &wg, 0)
+	time.Sleep(600 * time.Millisecond)
+	close(stop)
+	wg.Wait()
+	lat, sent, errs, dropped := st.take()
+	if accepted() < 2 {
+		t.Fatalf("expected a reconnect, got %d connection(s)", accepted())
+	}
+	if len(lat) < 50 {
+		t.Fatalf("expected responses after the reconnect, got %d (sent %d, errors %d)", len(lat), sent, errs)
+	}
+	if errs < 1 || dropped < 10 {
+		t.Fatalf("the outage should show as errors and dropped sends: errors %d dropped %d", errs, dropped)
+	}
+}
+
+func TestRunConnStopsWhileTheServerIsDown(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	st := &stats{}
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go runConn(addr, 2*time.Millisecond, 100, 1000, st, stop, &wg, 0)
+	time.Sleep(250 * time.Millisecond)
+	close(stop)
+	finished := make(chan struct{})
+	go func() { wg.Wait(); close(finished) }()
+	select {
+	case <-finished:
+	case <-time.After(2 * time.Second):
+		t.Fatal("runConn did not stop while the server was down")
+	}
+	_, _, errs, _ := st.take()
+	if errs < 2 {
+		t.Fatalf("each failed dial should count as an error, got %d", errs)
 	}
 }

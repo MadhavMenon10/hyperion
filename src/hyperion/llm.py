@@ -9,9 +9,10 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 class LlmError(Exception):
-    def __init__(self, message: str, retryable: bool):
+    def __init__(self, message: str, retryable: bool, auth: bool = False):
         super().__init__(message)
         self.retryable = retryable
+        self.auth = auth
 
 
 @dataclass
@@ -90,7 +91,7 @@ class AnthropicLlm:
         except a.BadRequestError as exc:
             raise LlmError(f"bad request: {exc.message}", retryable=False) from exc
         except a.AuthenticationError as exc:
-            raise LlmError(f"authentication failed: check {self.key_env}", retryable=False) from exc
+            raise LlmError(f"authentication failed: check {self.key_env}", retryable=False, auth=True) from exc
         except a.APIStatusError as exc:
             raise LlmError(f"API error {exc.status_code}", retryable=exc.status_code >= 500) from exc
         except a.APIConnectionError as exc:

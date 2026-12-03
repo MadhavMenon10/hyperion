@@ -143,6 +143,8 @@ class SearchTuner(Harness):
         except BudgetExceeded as exc:
             self.status = "budget_exhausted"
             self._add_error(str(exc))
+        except LlmError as exc:
+            self._llm_failed(exc)
         except Exception as exc:
             self.status = "error"
             self._add_error(f"{type(exc).__name__}: {exc}")
@@ -262,11 +264,7 @@ class OneShotLlm(SearchTuner):
         eid = self.state.add_evidence("baseline", {}, brief["baseline_means"])
         messages = [{"role": "user", "content": json.dumps(brief, indent=1, default=str)}]
         self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(ONE_SHOT_SYSTEM, ONE_SHOT_TOOL, messages), self.llm.endpoint)
-        try:
-            resp = self.llm.create(ONE_SHOT_SYSTEM, messages, [ONE_SHOT_TOOL], self.max_tokens)
-        except LlmError as exc:
-            self._add_error(str(exc))
-            return
+        resp = self.llm.create(ONE_SHOT_SYSTEM, messages, [ONE_SHOT_TOOL], self.max_tokens)
         self.governor.after_llm_call(resp.model, resp.usage, self.llm.endpoint)
         self.audit.write("one_shot_call", stop_reason=resp.stop_reason, usage=vars(resp.usage), blocks=resp.blocks)
         answer = None
