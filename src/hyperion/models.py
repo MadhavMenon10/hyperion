@@ -82,6 +82,9 @@ class Goal(Strict):
     target: float | None = None
 
 
+Workload = Literal["fio", "stressng", "iperf3"]
+
+
 class Task(Strict):
     scenario_id: str
     description: str
@@ -95,6 +98,7 @@ class Task(Strict):
     noise_floor_pct: float = 3.0
     constraints: list[Goal] = Field(default_factory=list)
     split: Literal["dev", "heldout", "unassigned"] = Field(default="unassigned", exclude=True)
+    workloads: list[Workload] = Field(default_factory=list, exclude=True)
 
 
 class Change(Strict):

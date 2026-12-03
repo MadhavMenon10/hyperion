@@ -126,7 +126,7 @@ def test_prepare_runs_reset_then_injector(tmp_path):
     assert slept == [7]
 
 
-NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
+NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
 
 
 def test_every_scenario_has_an_injector_or_a_reason():
@@ -773,3 +773,25 @@ def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
     assert not (state / "qualify-D2-a1.json.tmp").exists() and not (state / "qualify-D2-a1.json").exists()
     assert (state / "raw" / "qualify-D2-a1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
     assert "D2 was interrupted in an earlier run" in progress
+
+
+def test_d10_sets_the_byte_dirty_limits_that_its_ratio_fix_replaces():
+    import re
+
+    text = (ROOT / "scripts" / "injectors" / "d10.sh").read_text()
+    injected = dict(re.findall(r"(vm\.dirty_[a-z_]+)=(\d+)", text))
+    assert injected == {"vm.dirty_bytes": "8388608", "vm.dirty_background_bytes": "4194304"}
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    fixed = {f["knob"]: f["value"] for f in sc.reference_fix}
+    assert fixed == {"vm_dirty_ratio": 10, "vm_dirty_background_ratio": 5}
+    assert all(f["target"] == "t1" for f in sc.reference_fix) and "gssh t1" in text
+    assert "reset.sh" not in text and "sleep" not in text and "fio " not in text
+
+
+def test_d10_fix_passes_the_gate_from_the_zero_ratios_the_fault_leaves():
+    from hyperion.gate import check_step
+
+    catalog = load_catalog()
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    for f in sc.reference_fix:
+        assert check_step(catalog.get(f["knob"]), 0, f["value"]) == []
