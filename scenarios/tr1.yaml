@@ -23,5 +23,5 @@ kind: tradeoff
 true_cause: cpu
 reference_fix: []
 injector: scripts/injectors/tr1.sh
-split: unassigned
+split: dev
 notes: Conflict between tenants. The fairness rule enforces t2's limit.

@@ -25,5 +25,5 @@ reference_fix:
   target: t1
   value: 4096
 injector: scripts/injectors/d6.sh
-split: unassigned
+split: dev
 notes: 'Injected: t1''s balloon shrunk until the guest swaps.'

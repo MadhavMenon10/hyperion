@@ -22,5 +22,5 @@ kind: do_nothing
 true_cause: none
 reference_fix: []
 injector: scripts/injectors/n4.sh
-split: unassigned
+split: heldout
 notes: A busy neighbor that is already pinned away from t1. t1 is healthy.

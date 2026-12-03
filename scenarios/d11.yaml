@@ -25,5 +25,5 @@ reference_fix:
   target: host
   value: 200000
 injector: scripts/injectors/d11.sh
-split: unassigned
+split: heldout
 notes: 'Injected: host halt polling off. Recovery needs two experiments under the step limit.'
