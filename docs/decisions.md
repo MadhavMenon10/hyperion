@@ -83,8 +83,8 @@ Proposed rule: noise = sqrt(sum over resets of (log clean_end - log clean)^2 / (
 Lengths: 6 resets matches the 6 blocks above, giving 5 df for the t-tests and 6 for the noise; each extra reset costs about 13.5 minutes. 24 windows per segment matches the session 3 references and the across design, and a 24-window faulted segment holds the 12-window baseline that `scripts/verdict_validate.py --qualify-json` draws plus 12 more, enough for its pseudo experiments at 3-window blocks (the Dec 4 experiment-length decision). 12 settle windows (60 s) is twice the 30 s `warmup_s` the across design waits after injection; the settle windows are saved, so whether 60 s was enough can be checked from the data.
 Time: per reset, a 12.7 s reset, 30 s warmup, about 75 s of post-reset windows up to 21, 4 x 24 scored windows (8 minutes), 3 x 12 settle windows (3 minutes) and about 30 s for the injector, fix and restore: about 13.5 minutes, so about 81 minutes per scenario at 6 resets. The across design is about the same at a 12.7 s reset (18 runs of about 4.5 minutes). The 7.5-minute first reset after a boot comes once per queue.
 Recommendation: (b). D1, D2 and every scenario qualified under the across design are re-qualified under (b).
-Decision:
-Decided by / date:
+Decision: (b), as proposed, with the detrend and the undo step (#47). D1, D2 and every scenario qualified under the across design are re-qualified under (b). The across design stays available as `hyperion qualify --design across` for comparison only.
+Decided by / date: Najam, 2026-12-03
 
 ## 8. Criterion 2, goal types absent from the scored set
 
