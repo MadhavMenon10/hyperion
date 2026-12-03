@@ -333,7 +333,7 @@ def test_run_undo_runs_the_scenarios_undo_script_only_when_it_exists(tmp_path):
     from hyperion.backend.kvm import TestbedConfig
     from hyperion.testbed import run_undo, undo_script
 
-    bed = TestbedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=0)
+    bed = TestbedConfig(testbed_id="madhav-1", domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=0)
     ran = []
 
     class Rec:
@@ -364,3 +364,54 @@ def test_every_undo_script_matches_an_injector_and_parses():
         assert (ROOT / "scripts" / "injectors" / p.name).is_file()
         assert 'source "$(dirname "$0")/../../testbed/common.sh"' in p.read_text()
         subprocess.run(["bash", "-n", str(p)], check=True)
+
+
+def test_within_reset_output_carries_the_testbed_id():
+    scenario, start_reset, inject, _ = driver(LEVELS)
+
+    def on_najam():
+        be = start_reset()
+        be.testbed_id = "najam-1"
+        return be
+
+    out = qualify_within_reset(scenario, load_catalog(), on_najam, inject, windows=4, settle_windows=1)
+    assert out["testbed_id"] == "najam-1"
+    scripted, _ = run(windows=4, settle_windows=1)
+    assert scripted["testbed_id"] == "scripted"
+
+
+def test_resets_from_two_testbeds_are_refused():
+    scenario, start_reset, inject, _ = driver(LEVELS)
+    ids = iter(["madhav-1", "najam-1"] * 3)
+
+    def mixed():
+        be = start_reset()
+        be.testbed_id = next(ids)
+        return be
+
+    with pytest.raises(ValueError, match="different testbeds"):
+        qualify_within_reset(scenario, load_catalog(), mixed, inject, windows=4, settle_windows=1)
+
+
+def test_within_reset_uses_the_testbeds_noise_floor(tmp_path, monkeypatch):
+    import yaml
+
+    from hyperion import testbeds
+
+    scenario, start_reset, inject, _ = driver(LEVELS)
+    task = scenario.task.model_copy()
+    task.model_fields_set.discard("noise_floor_pct")
+    scenario = scenario.model_copy(update={"task": task})
+    (tmp_path / "najam-1").mkdir()
+    (tmp_path / "najam-1" / "noise-floors.yaml").write_text(
+        yaml.safe_dump({scenario.task.scenario_id: {"noise_floor_pct": 7.5, "runs": 6, "windows": 24, "date": "2026-12-03"}}), encoding="utf-8"
+    )
+    monkeypatch.setattr(testbeds, "_dir", tmp_path)
+
+    def on_najam():
+        be = start_reset()
+        be.testbed_id = "najam-1"
+        return be
+
+    out = qualify_within_reset(scenario, load_catalog(), on_najam, inject, windows=4, settle_windows=1)
+    assert "log(1 + 7.5%)" in out["rule"]

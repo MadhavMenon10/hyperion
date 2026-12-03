@@ -86,7 +86,9 @@ for vm in "${VMS[@]}"; do
     log "snapshot clean taken for $vm"
 done
 t1_ip="$(guest_ip t1)"
+testbed_id="$(cat "$CONF_DIR/testbed_id")"
 cat > "$CONF_DIR/testbed.yaml" <<YAML
+testbed_id: $testbed_id
 domains: {t1: t1, t2: t2, t3: t3}
 vcpus: {t1: 2, t2: 1, t3: 1}
 metrics_file: $STATE_DIR/metrics.jsonl

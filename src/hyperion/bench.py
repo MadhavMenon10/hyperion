@@ -13,6 +13,7 @@ from hyperion.grader import grade, summarize
 from hyperion.harness import EpisodeConfig, HeldOutRefused, heldout_refusal
 from hyperion.llm import LlmClient
 from hyperion.scenario import Scenario
+from hyperion.testbeds import DEFAULT_ID, Refused, refuse_if_stock_missing
 from hyperion.tuners import LLM_TUNERS, TUNERS, OneShotLlm, SearchTuner
 
 LlmFactory = Callable[[str, str, Path], LlmClient]
@@ -30,6 +31,7 @@ class BenchPlan:
     llm_factory: LlmFactory | None = None
     max_total_usd: float = 10.0
     record_backend: bool = False
+    testbed_id: str | None = None
 
 
 def refuse_heldout_plan(scenarios: list[Scenario], tuners: list[str], config: EpisodeConfig) -> None:
@@ -39,6 +41,23 @@ def refuse_heldout_plan(scenarios: list[Scenario], tuners: list[str], config: Ep
         message = heldout_refusal(scenario.task.scenario_id, scenario.split, config.final)
         if message:
             raise HeldOutRefused(message)
+
+
+def refuse_unusable_plan(testbed_id: str | None, tuners: list[str], out_dir: Path) -> None:
+    if testbed_id is None:
+        return
+    refuse_if_stock_missing(testbed_id, tuners)
+    existing = out_dir / "results.jsonl"
+    if not existing.is_file():
+        return
+    found = set()
+    for line in existing.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            found.add((row.get("grade") or {}).get("testbed_id") or (row.get("result") or {}).get("testbed_id") or DEFAULT_ID)
+    others = sorted(str(i) for i in found if i != testbed_id)
+    if others:
+        raise Refused(f"refusing to append to {existing}: it holds results from testbed {', '.join(others)} and this run is on {testbed_id}. Use another --out directory")
 
 
 def order_for(tuners: list[str], repeat: int) -> list[str]:
@@ -84,6 +103,7 @@ def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = pr
     if unknown:
         raise ValueError(f"unknown tuners: {unknown}")
     refuse_heldout_plan(plan.scenarios, plan.tuners, plan.config)
+    refuse_unusable_plan(plan.testbed_id, plan.tuners, plan.out_dir)
     plan.out_dir.mkdir(parents=True, exist_ok=True)
     results_path = plan.out_dir / "results.jsonl"
     grades = []
@@ -118,6 +138,7 @@ def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = pr
                     fh.write(json.dumps({"run_id": run_id, "grade": g, "result": result}, default=str) + "\n")
                 log(f"{run_id}: status={g['status']} effect={g['goal_effect_pct']} cause_ok={g['diagnosis_correct']}")
     summary = summarize(grades)
-    report = {"tuners": summary, "total_usd": round(spent, 4), "skipped_for_budget": skipped}
+    ids = sorted({g["testbed_id"] for g in grades if g.get("testbed_id")})
+    report = {"testbed_id": ids[0] if len(ids) == 1 else (ids or plan.testbed_id), "tuners": summary, "total_usd": round(spent, 4), "skipped_for_budget": skipped}
     (plan.out_dir / "summary.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     return {"grades": grades, "summary": summary, "total_usd": spent, "skipped": skipped}

@@ -1,6 +1,6 @@
 # Testbed ID proposal (T7 step 1)
 
-Status: proposal only. No code changes. Najam posts this to the team before step 2 (implementation). Written against `main` at `6855d9c`. Section 8 lists what #10, #14 and #15 add to it.
+Status: step 1 (the proposal). Step 2 is implemented on `najam/testbed-id`, except the #10 parts below. Najam posts this to the team before step 2 (implementation). Written against `main` at `6855d9c`. Section 8 lists what #10, #14 and #15 add to it.
 
 ## 1. The problem
 
@@ -121,3 +121,11 @@ Step 2 should start after #10, #14 and #15 are merged or at least approved, so o
 ## 11. What I did not check
 
 I read the code paths above on `main`. I did not run anything, and I did not open any results branch, so the list of old result files is not exhaustive. Writers inside `scripts/` that I did not open (`unattended.sh`, `measure_overhead.sh`, `validate_cgroups.sh`) may produce files that need the same field.
+
+## 12. Step 2 notes
+
+Step 2 implements sections 2 to 7 and the consumers in section 8, except the #10 parts: calibration files (`testbeds/<id>/calibration/`), `verdictstats`, `hyperion calibrate`, `scripts/verdict_validate.py` and `final_problems`. #10 is parked and adds the field itself when it lands.
+
+Settled choices: id format `^[a-z0-9]+-[0-9]+$` (`madhav-1`, `najam-1`); per-testbed files in the tracked `testbeds/` directory; `testbeds/legacy.yaml` exists and is empty (every older result came from madhav-1); `expert` stays in package data; bench does not check qualification.
+
+Interpretations to confirm: a replay backend always reports `replay`, and keeps the id its recording names in `recorded_testbed_id`, so replay results never pool with real ones; scripted and replay runs read `testbeds/madhav-1/stock.yaml` for `reset_to_stock` so tests need no file of their own, and skip the noise-floor lookup.

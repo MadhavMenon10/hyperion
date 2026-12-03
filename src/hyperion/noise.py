@@ -6,6 +6,7 @@ from hyperion.backend import Backend
 from hyperion.models import HOST_METRICS, TENANT_METRICS, metric_value
 from hyperion.scenario import Scenario
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
+from hyperion.testbeds import testbed_id_of
 
 MIN_FLOOR_PCT = 1.0
 
@@ -26,8 +27,10 @@ def noise_study(
     names = [*sorted(scenario.task.tenants), "host"]
     per_run: dict[str, list[float]] = {}
     measured_ranges: list[list[int]] = []
+    testbed_id = None
     for _ in range(runs):
         be = backend_for(scenario)
+        testbed_id = testbed_id_of(be)
         ws = [skip_post_reset(be, skip_windows)]
         ws += [be.measure_window() for _ in range(windows - 1)]
         measured_ranges.append([ws[0].window, ws[-1].window])
@@ -47,6 +50,7 @@ def noise_study(
     goal_key = f"{goal.tenant}.{goal.metric}"
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": testbed_id,
         "runs": runs,
         "windows_per_run": windows,
         "skip_windows": skip_windows,

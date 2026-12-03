@@ -39,6 +39,8 @@ class ScriptedSystem(BaseModel):
 
 
 class ScriptedBackend:
+    testbed_id = "scripted"
+
     def __init__(self, system: ScriptedSystem):
         self.system = system
         self.values: dict[tuple[str, str], KnobValue] = {}

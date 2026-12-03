@@ -15,6 +15,7 @@ from hyperion.runner import ExperimentRunner
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
 from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
+from hyperion.testbeds import resolve_task, testbed_id_of
 
 SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
 
@@ -79,6 +80,8 @@ class Harness:
     ):
         if self.uses_llm:
             refuse_heldout(task, backend, config or EpisodeConfig())
+        self.testbed_id = testbed_id_of(backend)
+        task = resolve_task(task, self.testbed_id)
         self.task = task
         self.backend = backend
         self.catalog = catalog
@@ -298,6 +301,7 @@ class Harness:
         result = {
             "episode_id": self.episode_id,
             "scenario_id": self.task.scenario_id,
+            "testbed_id": self.testbed_id,
             "tuner": self.tuner_name,
             "workloads": list(self.task.workloads),
             "status": self.status,

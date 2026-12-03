@@ -29,7 +29,7 @@ def make(cls, path=D2):
 
 
 def _bed(tmp_path, warmup=7):
-    return BedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=warmup)
+    return BedConfig(testbed_id="madhav-1", domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=warmup)
 
 
 def _recorder(ran, fail_on=None):

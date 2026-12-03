@@ -11,6 +11,7 @@ from hyperion.models import Change, Goal, KnobSpec, WindowMetrics, metric_value
 from hyperion.scenario import Scenario
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
 from hyperion.state import EpisodeState
+from hyperion.testbeds import noise_floor, testbed_id_of
 
 MIN_SIGNAL_TO_NOISE = 3.0
 MIN_RECOVERY = 0.75
@@ -80,6 +81,7 @@ def qualify(
     used_seed = qualstats.default_seed(scenario.task.scenario_id, attempt) if seed is None else seed
     orders = qualstats.block_orders(conditions, runs, used_seed)
 
+    seen_ids: set[str] = set()
     clean_arm = clean.model_copy(update={"workloads": list(scenario.workloads)})
 
     def one_run(condition: str) -> list[WindowMetrics]:
@@ -87,6 +89,7 @@ def qualify(
             backend = backend_for(clean_arm)
         else:
             backend = backend_for(scenario)
+        seen_ids.add(testbed_id_of(backend))
         if condition == "fixed":
             for c in fix:
                 backend.write_knob(knobs[c.knob], c.target, c.value)
@@ -112,7 +115,11 @@ def qualify(
             "windows": [w.model_dump(exclude_none=True) for w in r["windows"]],
         })
 
-    stats = qualstats.analyze(blocks, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
+    if len(seen_ids) != 1:
+        raise ValueError(f"the runs of one qualification came from different testbeds: {sorted(seen_ids)}")
+    (testbed_id,) = seen_ids
+    floor_pct = noise_floor(scenario.task, testbed_id)
+    stats = qualstats.analyze(blocks, goal.direction, floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY)
     clean_values = [b["clean"] for b in blocks]
     base = fmean(clean_values)
     faulted = fmean(b["faulted"] for b in blocks)
@@ -123,6 +130,7 @@ def qualify(
     interval = stats["recovery_fieller_ci"]
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": testbed_id,
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "clean_mean": round(base, 2),
         "clean_run_means": [round(m, 2) for m in clean_values],
@@ -134,7 +142,7 @@ def qualify(
         "qualified": bool(stats["signal_ok"] and stats["fix_ok"]) if expects_loss else None,
         "rule": (
             f"screening rule: the one-sided 95% lower bound of the mean log loss is at least {MIN_SIGNAL_TO_NOISE} x the estimated noise "
-            f"(the larger of the sample SD of the clean runs' log values and log(1 + {scenario.task.noise_floor_pct}%)); "
+            f"(the larger of the sample SD of the clean runs' log values and log(1 + {floor_pct}%)); "
             f"see docs/decisions.md entry 7 for its operating characteristics. "
             f"recovery: a one-sided 95% t-test that the mean per-block contrast (faulted - fixed) - {MIN_RECOVERY} x (faulted - clean) "
             f"is above zero. Both must pass"
@@ -237,8 +245,10 @@ def qualify_within_reset(
     records: list[dict[str, Any]] = []
     restored: list[list[dict[str, Any]]] = []
     undone: list[bool] = []
+    seen_ids: set[str] = set()
     for r in range(1, resets + 1):
         backend = start_reset()
+        seen_ids.add(testbed_id_of(backend))
         skip_post_reset(backend, skip_windows)
         clean_values: list[Change] = []
         for segment, condition, count in plan:
@@ -275,9 +285,13 @@ def qualify_within_reset(
             "windows": [w.model_dump(exclude_none=True) for w in x["windows"]],
         })
 
+    if len(seen_ids) != 1:
+        raise ValueError(f"the resets of one qualification came from different testbeds: {sorted(seen_ids)}")
+    (testbed_id,) = seen_ids
+    floor_pct = noise_floor(scenario.task, testbed_id)
     detrend = bool(undone) and all(undone)
     stats = qualstats.analyze_within_reset(
-        per_reset, goal.direction, scenario.task.noise_floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY, positions if detrend else None,
+        per_reset, goal.direction, floor_pct, MIN_SIGNAL_TO_NOISE, MIN_RECOVERY, positions if detrend else None,
     )
     if detrend:
         detrend_note = "each reset detrended by its own clean to clean_end change, over the segments' mean window numbers"
@@ -295,6 +309,7 @@ def qualify_within_reset(
     numbers = [w.window for x in records for w in x["windows"]]
     return {
         "scenario_id": scenario.task.scenario_id,
+        "testbed_id": testbed_id,
         "goal": f"{goal.tenant}.{goal.metric} ({goal.direction})",
         "clean_mean": round(base, 2),
         "clean_reset_means": [round(m, 2) for m in reference],
@@ -308,7 +323,7 @@ def qualify_within_reset(
             f"within-reset design (docs/decisions.md entry 7): every reset measures clean, faulted, fixed and a final clean segment, and only "
             f"per-reset differences are pooled over {resets} resets. screening rule: the one-sided 95% lower bound of the mean per-reset log loss "
             f"against the reset's first clean segment is at least {MIN_SIGNAL_TO_NOISE} x the noise "
-            f"(the larger of the within-reset SD between the two clean segments and log(1 + {scenario.task.noise_floor_pct}%)). "
+            f"(the larger of the within-reset SD between the two clean segments and log(1 + {floor_pct}%)). "
             f"recovery: a one-sided 95% t-test that the mean per-reset contrast (faulted - fixed) - {MIN_RECOVERY} x (faulted - clean) "
             f"is above zero. Both must pass. The final clean segment restores only the reference-fix knobs and feeds the noise and the drift, not the reference"
         ),

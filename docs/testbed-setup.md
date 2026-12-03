@@ -207,12 +207,14 @@ If it is not 6.8, stop and ask before installing a kernel. The repo has no scrip
 
 ## 8. Build (Instance, root, in /opt/hyperion)
 
-Order matters. Every reset applies the decoy settings, which differ from stock (KSM scan rate, swappiness and others). `data/profiles.yaml` says stock was captured "before any reset or injector". So capture the stock profile before the first reset, and note that `validate_cgroups.sh` and `qualify` both reset.
+Order matters. Every reset applies the decoy settings, which differ from stock (KSM scan rate, swappiness and others). `testbeds/madhav-1/stock.yaml` says stock was captured "before any reset or injector". So capture the stock profile before the first reset, and note that `validate_cgroups.sh` and `qualify` both reset.
 
 ```bash
-scripts/testbed/setup_host.sh
+TESTBED_ID=najam-1 scripts/testbed/setup_host.sh
 scripts/testbed/make_vms.sh
 ```
+
+`TESTBED_ID` is required and must look like `madhav-1` or `najam-1` (lowercase letters or digits, a dash, a number). `setup_host.sh` writes it to `/etc/hyperion/testbed_id`, and `make_vms.sh` copies it into `testbed.yaml` as the `testbed_id:` line. Every result, recording and stock profile names this id, and `KvmBackend` refuses to start if `/etc/hyperion/testbed_id` and `testbed.yaml` disagree. An AMI carries `/etc/hyperion/testbed_id` with it, so a testbed launched from an AMI of another testbed must have that file rewritten (and the `testbed_id:` line in `testbed.yaml`) before anything runs. A build from stock Ubuntu, as this runbook does, is not affected.
 
 `make_vms.sh` takes several minutes per VM, and each VM reboots once. It prints each VM's kernel, the cpuidle governor and the memcached state at the end of its wait. Then, before any reset:
 
@@ -222,7 +224,7 @@ uname -r > /var/lib/hyperion/raw/versions.txt
 .venv/bin/hyperion capture-stock --testbed /etc/hyperion/testbed.yaml --out /var/lib/hyperion/stock-captured.yaml
 ```
 
-Keep this file as your testbed's own stock profile. Your values may differ from Madhav's. Do not copy it over `src/hyperion/data/profiles.yaml`, which is shared. Per-testbed profiles are a separate, planned change.
+This file is your testbed's own stock profile and carries a `testbed_id:` line next to `source`. Commit it as `testbeds/<your id>/stock.yaml` (for example `testbeds/najam-1/stock.yaml`). `reset_to_stock` reads that file for the testbed it runs on, and refuses to start if it is missing; it never uses another testbed's stock. Do not edit `testbeds/madhav-1/stock.yaml`.
 
 Set the load rate. `common.sh` still defaults to 5,000 requests per second, and the rate applies from the next reset, so do this before the first one:
 
@@ -239,6 +241,19 @@ scripts/testbed/validate_cgroups.sh
 
 `validate_cgroups.sh` prints PASS or FAIL for each case and ends with a reset, so the load generator and collector are running afterward. `check-backend` prints a summary and one line per knob and probe. Madhav's reference: 19 of 20 probe runs worked in session 3.
 
+### Testbeds built before the id existed (madhav-1, najam-1)
+
+Both live testbeds were built before `testbed_id` existed. On each one, as root, once, with its own id (`madhav-1` on Madhav's, `najam-1` on Najam's):
+
+```bash
+ID=najam-1   # or madhav-1
+echo "$ID" > /etc/hyperion/testbed_id
+sed -i "1i testbed_id: $ID" /etc/hyperion/testbed.yaml
+head -1 /etc/hyperion/testbed.yaml /etc/hyperion/testbed_id
+```
+
+Until the file is there, `KvmBackend` warns once and goes on; a `testbed.yaml` with no `testbed_id:` line is refused with a message that says this. `najam-1` also needs `testbeds/najam-1/stock.yaml` before `reset_to_stock` will run on it.
+
 ## 9. Noise and D2 (Instance)
 
 These run many resets. After a stop and start, run `scripts/testbed/reset.sh` first (inferred from `reset.sh`, which reverts the snapshots and starts the load generator and collector). The first reset after a boot also re-reads the VM disks once (`prewarm.sh`), which takes several minutes.
@@ -252,19 +267,31 @@ Both commands below average 24 windows per run by default, as Madhav's session 3
 Then qualify D2 with 6 runs:
 
 ```bash
-.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 | tee /var/lib/hyperion/qualify-d2-a1.json
+.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 | tee /var/lib/hyperion/qualify-najam-1-d2-attempt1.json
 ```
 
 Under the new qualification rule, which needs PR #9, `--runs` counts blocks. Each block runs one clean, one faulted and one fixed run in a random order, so `--runs 6` is 18 runs, the same as before. Fewer than 6 is refused.
 
-Name each output file `qualify-<scenario>-a<attempt>.json` with the same number as `--attempt`, so a second attempt never overwrites the first. `collect_results.sh` picks up every `qualify-*.json`.
+Name each output file `qualify-<testbed_id>-<scenario>-attempt<n>.json` with the same number as `--attempt`, so a second attempt never overwrites the first and results from the two testbeds never share a name. `qualify_queue.sh` names its files this way. `collect_results.sh` picks up every `qualify-*.json`. The output also carries `testbed_id` at the top level.
+
+Measured noise floors go in `testbeds/<testbed_id>/noise-floors.yaml`, written by hand from `hyperion noise` output, one entry per scenario id:
+
+```yaml
+D2:
+  noise_floor_pct: 3.4
+  runs: 10
+  windows: 24
+  date: 2026-12-02
+```
+
+A scenario with no entry uses 3.0 and prints a warning once per run. A `noise_floor_pct` set in the scenario file itself wins over the testbed's entry.
 
 Compare the printed `loss_pct`, `recovery` and `noise_log_sd_pct` with Madhav's reference: loss 106%, recovery 0.915 (same meaning as before), and noise about 6.8% under the new estimator (the sample SD of log values, recomputed from session 3's 4 clean runs, which were run in the old sequential order, so treat it as a rough guide). If yours are far off, find out why before Session 5. Check the CPU map (`/var/lib/hyperion/cpu_topology.txt` should show CPUs 0 and 2 on one core), the kernel, that the decoys applied, and the load rate. The file names above are the ones `collect_results.sh` picks up.
 
 For a long run you will not watch, use `unattended.sh`. It runs the command in the background and shuts the instance down when it ends, or after the hours you give, so a forgotten run cannot cost much. Output goes to its own log, so redirect inside a shell:
 
 ```bash
-scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 > /var/lib/hyperion/qualify-d2-a1.json'
+scripts/testbed/unattended.sh 6 bash -c '.venv/bin/hyperion qualify --backend kvm --testbed /etc/hyperion/testbed.yaml --scenario scenarios/d2.yaml --clean scenarios/n1.yaml --runs 6 --attempt 1 > /var/lib/hyperion/qualify-najam-1-d2-attempt1.json'
 ```
 
 Run time for the 18-run qualify at 24 windows: each run now measures from the first window after its warmup (about window 7) to window 45 (windows up to 20 are the post-reset spike and are dropped, window 21 is the first-window drop, windows 22 to 45 are measured), which is about 39 windows, so 18 x 39 x 5 s = 58.5 minutes. Each run also sleeps the testbed's `warmup_s` twice (30 s each, once after the reset and once in `settle`), which is 18 minutes. Add 18 resets. At the 2 to 3 minute reset target, the total is about 1.9 to 2.2 hours. If a reset still takes 13 minutes, as the first one did, it is about 5.2 hours. Six hours covers both. Change it once Session 4 has measured the reset time. After it shuts down, start the instance again (section 11) to collect results.

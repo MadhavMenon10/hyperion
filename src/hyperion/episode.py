@@ -129,6 +129,7 @@ class Episode(Harness):
         self.audit.write(
             "episode_start",
             scenario=self.task.scenario_id,
+            testbed_id=self.testbed_id,
             tuner=self.tuner_name,
             model=self.engineer.model,
             engineer_endpoint=self.engineer.endpoint,

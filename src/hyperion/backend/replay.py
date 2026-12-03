@@ -5,6 +5,7 @@ from typing import Any, TypeGuard
 from hyperion.backend import Backend
 from hyperion.backend.system import BackendError
 from hyperion.models import KnobSpec, KnobValue, WindowMetrics
+from hyperion.testbeds import REPLAY, testbed_id_of
 
 
 class RecordingBackend:
@@ -13,12 +14,18 @@ class RecordingBackend:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
 
+    @property
+    def testbed_id(self) -> str:
+        return testbed_id_of(self.inner)
+
     def _log(self, record: dict[str, Any]) -> None:
         with self.path.open("a", encoding="utf-8") as fh:
+            if record.get("op") != "meta" and fh.tell() == 0:
+                fh.write(json.dumps({"op": "meta", "testbed_id": self.testbed_id}) + "\n")
             fh.write(json.dumps(record, default=str) + "\n")
 
     def write_meta(self, **fields: Any) -> None:
-        self._log({"op": "meta", **fields})
+        self._log({"op": "meta", "testbed_id": self.testbed_id, **fields})
 
     def measure_window(self) -> WindowMetrics:
         w = self.inner.measure_window()
@@ -98,7 +105,21 @@ def recorded_scenario(path: Path) -> str | None:
     return None
 
 
+def recorded_testbed_id(path: Path) -> str | None:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("op") == "window":
+            break
+        if rec.get("op") == "meta" and isinstance(rec.get("testbed_id"), str):
+            return rec["testbed_id"]
+    return None
+
+
 class ReplayBackend:
+    testbed_id = REPLAY
+
     def __init__(self, path: Path, cycle: bool = True, skip_windows: int | None = None, scenario_id: str | None = None):
         self.windows: list[WindowMetrics] = []
         self.probes: dict[tuple[str, str], dict[str, Any]] = {}
@@ -120,6 +141,7 @@ class ReplayBackend:
         if not self.windows:
             raise BackendError(f"{path} has no recorded metrics windows")
         self.cycle = cycle
+        self.recorded_testbed_id = recorded_testbed_id(path)
         recorded = recorded_scenario(path)
         if recorded is not None and scenario_id is not None and recorded != scenario_id:
             raise BackendError(f"{path} is a recording of scenario {recorded}, but it was declared as scenario {scenario_id}")

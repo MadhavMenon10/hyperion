@@ -70,6 +70,7 @@ class FakeAgent:
 
 def _collector(tmp_path: Path, tails: dict) -> Collector:
     cfg = BedConfig(
+        testbed_id="madhav-1",
         domains={"t1": "t1", "t2": "t2", "t3": "t3"},
         vcpus={"t1": 2, "t2": 1, "t3": 1},
         metrics_file=tmp_path / "m.jsonl",

@@ -46,7 +46,7 @@ class StaticProfile(Harness):
         applied: list[str] = []
         try:
             self.setup()
-            values = resolve_profile(load_profile(self.profile)["values"], self.catalog, self.task)
+            values = resolve_profile(load_profile(self.profile, self.testbed_id)["values"], self.catalog, self.task)
             for knob, target in values:
                 if knob == "vhost_pin":
                     try:
