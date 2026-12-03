@@ -28,6 +28,6 @@ reference_fix:
   target: t2
   value: '2'
 injector: scripts/injectors/d3.sh
-split: unassigned
+split: heldout
 notes: 'Busy t2 on the hyperthread sibling of t1''s CPU 1 (CPU map from session 2: CPUs 0,2 and 1,3 share cores). Reference
   fix puts t1 on the whole core 1,3 and t2 on CPU 2.'

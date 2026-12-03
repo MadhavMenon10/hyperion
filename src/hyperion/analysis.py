@@ -148,6 +148,8 @@ def analyze(
             "kept_no_change_rate": round(1 - fmean(1.0 if r["false_action"] else 0.0 for r in neg), 3) if neg else None,
             "guard_reverts": sum(r.get("guard_reverts", 0) for r in mine),
             "unfair_runs": sum(1 for r in mine if not r.get("fair", True)),
+            "unscored_runs": sorted(r["scenario_id"] for r in mine if kind[r["scenario_id"]] in ("diagnose", "improve", "tradeoff") and r.get("goal_effect_pct") is None and not r.get("infra_failure")),
+            "rerun_runs": sorted(r["scenario_id"] for r in mine if r.get("infra_failure")),
             "usd": round(sum(r.get("usd") or 0.0 for r in mine), 4),
         }
 
@@ -286,5 +288,13 @@ def to_markdown(report: dict[str, Any]) -> str:
     not_covered = report["criteria"]["2_fixes_more"].get("goal_types_not_covered")
     if not_covered:
         lines.append(f"- 2_fixes_more: no scored scenario for {', '.join(not_covered)}, so the criterion is capped at partial.")
+    unscored = {t: r["unscored_runs"] for t, r in report["tuners"].items() if r.get("unscored_runs")}
+    rerun = {t: r["rerun_runs"] for t, r in report["tuners"].items() if r.get("rerun_runs")}
+    if unscored or rerun:
+        lines += ["", "## Runs to re-run", ""]
+        for t, sids in unscored.items():
+            lines.append(f"- {t}: {len(sids)} run(s) with no goal effect ({', '.join(sids)}). Setup or scoring failed, so they are left out of criteria 2 and 4; re-run them.")
+        for t, sids in rerun.items():
+            lines.append(f"- {t}: {len(sids)} run(s) ended by an infrastructure failure ({', '.join(sids)}). Their diagnosis is not graded; re-run them.")
     lines += ["", f"Scenarios: {', '.join(report['scenarios'])}"]
     return "\n".join(lines) + "\n"

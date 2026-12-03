@@ -25,5 +25,5 @@ reference_fix:
   target: host
   value: 'off'
 injector: scripts/injectors/d5.sh
-split: unassigned
+split: heldout
 notes: 'Injected: KSM on with aggressive scanning.'

@@ -9,6 +9,7 @@ from hyperion.backend import Backend
 from hyperion.budget import Governor, Limits
 from hyperion.catalog import Catalog
 from hyperion.guard import baseline_means, harm_pct, watches_for
+from hyperion.llm import LlmError
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
@@ -93,6 +94,7 @@ class Harness:
         self.runner: ExperimentRunner | None = None
         self.status = "running"
         self.error: str | None = None
+        self.llm_failure: dict[str, bool] = {}
 
     def baseline_summary(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -308,12 +310,18 @@ class Harness:
             "restored_on_exit": restored,
             "budget": self.governor.summary(),
         }
+        result.update(self.llm_failure)
         if extra:
             result.update(extra)
         self.audit.write("episode_end", status=self.status, budget=result["budget"])
         if self.out_dir:
             (self.out_dir / "result.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")
         return result
+
+    def _llm_failed(self, exc: LlmError) -> None:
+        self.status = "llm_error"
+        self._add_error(str(exc))
+        self.llm_failure = {"llm_error_retryable": exc.retryable, "llm_error_auth": exc.auth}
 
     def _add_error(self, message: str) -> None:
         self.error = f"{self.error}; {message}" if self.error else message
