@@ -300,4 +300,13 @@ def test_unscored_runs_are_listed_per_tuner_and_in_the_markdown():
     assert rep["tuners"]["hyperion"]["unscored_runs"] == ["D1"]
     assert rep["tuners"]["bayes_opt"]["unscored_runs"] == []
     md = to_markdown(rep)
-    assert "## Unscored runs" in md and "hyperion: 1 run(s) with no goal effect (D1)" in md
+    assert "## Runs to re-run" in md and "hyperion: 1 run(s) with no goal effect (D1)" in md
+
+
+def test_infrastructure_failures_are_listed_for_rerun():
+    sc = catalog_scenarios()
+    rows = strong_agent_grades() + [{**g("hyperion", "D1", 0, "diagnose", None), "infra_failure": True}]
+    rep = analyze(rows, sc)
+    assert rep["tuners"]["hyperion"]["rerun_runs"] == ["D1"] and rep["tuners"]["bayes_opt"]["rerun_runs"] == []
+    assert rep["tuners"]["hyperion"]["diagnosis_accuracy"] == 1.0
+    assert "hyperion: 1 run(s) ended by an infrastructure failure (D1)" in to_markdown(rep)
