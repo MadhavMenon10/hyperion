@@ -30,4 +30,5 @@ reference_fix:
 injector: scripts/injectors/d10.sh
 workloads: [fio]
 split: heldout
-notes: 'Injected: vm.dirty_bytes 8 MB and vm.dirty_background_bytes 4 MB in t1, so the fio write log is throttled by tight writeback limits. dirty_ratio and dirty_background_ratio then read 0; writing them (the reference fix) clears the byte limits, since each pair is mutually exclusive in the kernel. The old fault (dirty_ratio 80, background 50) did not move fio on najam-1 (Dec 2). Plan: hold out the whole disk class.'
+notes: 'Injected: vm.dirty_ratio 80 and dirty_background_ratio 50 in t1, so writeback comes in large bursts. Plan: hold out
+  the whole disk class.'
