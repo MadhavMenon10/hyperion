@@ -8,6 +8,7 @@ from hyperion.backend.system import BackendError, LocalRunner, Runner
 from hyperion.scenario import Scenario
 
 INJECTOR = re.compile(r"^scripts/injectors/[a-z0-9]+\.sh$")
+UNDO = re.compile(r"^scripts/injectors/undo/[a-z0-9]+\.sh$")
 RESET = re.compile(r"^scripts/testbed/[a-z0-9_]+\.sh$")
 
 
@@ -90,3 +91,18 @@ def inject_in_reset(
     steps = run_injector(config, scenario, runner_for)
     sleep(config.warmup_s)
     return steps
+
+
+def undo_script(scenario: Scenario) -> str | None:
+    if not scenario.injector or not INJECTOR.match(scenario.injector):
+        return None
+    return "scripts/injectors/undo/" + scenario.injector.rsplit("/", 1)[1]
+
+
+def run_undo(config: TestbedConfig, scenario: Scenario, runner_for: Callable[[tuple[str, ...]], Runner] = LocalRunner) -> list[str]:
+    rel = undo_script(scenario)
+    if rel is None or not (config.repo_dir / rel).is_file():
+        return []
+    undo = script_path(config.repo_dir, rel, UNDO)
+    runner_for((undo,)).run([undo], timeout=180)
+    return [undo]
