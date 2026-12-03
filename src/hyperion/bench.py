@@ -6,6 +6,7 @@ from typing import Any
 
 from hyperion.backend import Backend
 from hyperion.backend.replay import RecordingBackend
+from hyperion.backend.system import BackendError
 from hyperion.catalog import Catalog
 from hyperion.episode import Episode
 from hyperion.grader import grade, summarize
@@ -63,6 +64,21 @@ def build_tuner(name: str, scenario: Scenario, backend: Backend, catalog: Catalo
     return tuner
 
 
+def setup_failure(tuner: str, scenario: Scenario, error: str) -> dict[str, Any]:
+    return {
+        "scenario_id": scenario.task.scenario_id,
+        "tuner": tuner,
+        "workloads": list(scenario.workloads),
+        "status": "error",
+        "error": f"setup: {error}",
+        "report": None,
+        "experiments": [],
+        "committed_changes": [],
+        "score": None,
+        "budget": {},
+    }
+
+
 def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = print) -> dict[str, Any]:
     unknown = [t for t in plan.tuners if t not in TUNERS and t != "hyperion"]
     if unknown:
@@ -84,11 +100,16 @@ def run_bench(plan: BenchPlan, catalog: Catalog, log: Callable[[str], None] = pr
                     continue
                 run_dir = plan.out_dir / run_id
                 run_dir.mkdir(parents=True, exist_ok=True)
-                backend = plan.backend_factory(scenario)
-                if plan.record_backend:
-                    backend = RecordingBackend(backend, run_dir / "backend.jsonl")
-                tuner = build_tuner(name, scenario, backend, catalog, plan, run_dir, run_id, repeat)
-                result = tuner.run()
+                try:
+                    backend = plan.backend_factory(scenario)
+                except BackendError as exc:
+                    result = setup_failure(name, scenario, str(exc))
+                    log(f"{run_id}: setup failed, listed for re-run: {exc}")
+                else:
+                    if plan.record_backend:
+                        backend = RecordingBackend(backend, run_dir / "backend.jsonl")
+                    tuner = build_tuner(name, scenario, backend, catalog, plan, run_dir, run_id, repeat)
+                    result = tuner.run()
                 g = grade(result, scenario)
                 g["repeat"] = repeat
                 grades.append(g)

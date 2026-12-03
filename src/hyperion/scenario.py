@@ -5,7 +5,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hyperion.backend.scripted import ScriptedBackend, ScriptedSystem
-from hyperion.models import CauseClass, Task
+from hyperion.models import CauseClass, Task, Workload
 
 ScenarioKind = Literal["improve", "diagnose", "shift", "tradeoff", "do_nothing"]
 Decision = Literal["fixed", "improved", "no_action", "cannot_fix"]
@@ -31,11 +31,14 @@ class Scenario(BaseModel):
     notes: str = ""
     grade_diagnosis: bool = True
     planted_action: dict[str, Any] | None = None
+    workloads: list[Workload] = Field(default_factory=list)
     system: ScriptedSystem | None = None
 
     @model_validator(mode="after")
-    def _task_carries_the_split(self) -> "Scenario":
-        self.task = self.task.model_copy(update={"split": self.split})
+    def _task_carries_the_split_and_workloads(self) -> "Scenario":
+        if len(set(self.workloads)) != len(self.workloads):
+            raise ValueError(f"workloads lists a workload twice: {self.workloads}")
+        self.task = self.task.model_copy(update={"split": self.split, "workloads": list(self.workloads)})
         return self
 
     def decisions(self) -> list[str]:
