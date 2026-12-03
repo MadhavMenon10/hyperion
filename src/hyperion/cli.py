@@ -14,7 +14,7 @@ from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
-from hyperion.collector import Collector, GuestTail, LoadgenTail
+from hyperion.collector import HOST_TAIL_MAX_AGE_S, Collector, GuestTail, LoadgenTail
 from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig, HeldOutRefused
@@ -106,7 +106,7 @@ def _parser() -> argparse.ArgumentParser:
     col = sub.add_parser("collect", help="write one metrics window every 5 s for the KVM backend")
     col.add_argument("--testbed", type=Path, required=True)
     col.add_argument("--loadgen-file", type=Path)
-    col.add_argument("--tail", action="append", default=[], metavar="tenant=path", help="tail a host JSONL metrics file for a tenant (repeatable)")
+    col.add_argument("--tail", action="append", default=[], metavar="tenant=path", help="tail a host JSONL metrics file for a tenant (repeatable); lines need a unix `ts` and count only while it is under 12 s old")
     col.add_argument("--guest-tail", action="append", default=[], metavar="tenant=path", help="tail a guest JSONL metrics file inside the tenant VM (repeatable)")
     col.add_argument("--latency-tenant", default="t1")
     col.add_argument("--windows", type=int)
@@ -317,7 +317,7 @@ def cmd_collect(args) -> int:
         tenant, sep, path = spec.partition("=")
         if not sep:
             raise SystemExit(f"--tail expects tenant=path, got {spec!r}")
-        add(tenant, LoadgenTail(Path(path)))
+        add(tenant, LoadgenTail(Path(path), max_age_s=HOST_TAIL_MAX_AGE_S))
     for spec in args.guest_tail:
         tenant, sep, path = spec.partition("=")
         if not sep or tenant not in testbed.domains:

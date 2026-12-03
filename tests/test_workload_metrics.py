@@ -356,3 +356,74 @@ def test_collector_merges_loadgen_and_guest_tail_on_one_tenant(tmp_path):
     assert t1.p99_us == 900 and t1.wr_p99_us == 1200.0 and t1.wr_p999_us == 4200.0
     assert w.latency_hist is not None and w.latency_hist.counts == {5: 100}
     assert w.tenants["t2"].batch_ops_s == 400.0
+
+
+def test_host_tail_with_max_age_drops_a_writer_that_stopped(tmp_path, monkeypatch):
+    # t3's iperf3 appends a line every ~5.2 s; once it stops (an injector or a
+    # restore killed it) the tail must read as no record, not repeat net_gbps.
+    path = tmp_path / "iperf3.jsonl"
+    path.write_text("", encoding="utf-8")
+    clock = [1_000_000.0]
+    monkeypatch.setattr("hyperion.collector.time.time", lambda: clock[0])
+    tail = LoadgenTail(path, max_age_s=12.0)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"net_gbps": 0.49, "ts": clock[0]}) + "\n")
+    assert tail.latest() == {"net_gbps": 0.49, "ts": clock[0]}
+    clock[0] += 10
+    assert tail.latest() == {"net_gbps": 0.49, "ts": clock[0] - 10}
+    clock[0] += 5
+    assert tail.latest() is None
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"net_gbps": 0.48, "ts": clock[0]}) + "\n")
+    assert tail.latest() == {"net_gbps": 0.48, "ts": clock[0]}
+
+
+def test_host_tail_with_max_age_needs_a_ts_and_rejects_future_ones(tmp_path):
+    path = tmp_path / "iperf3.jsonl"
+    path.write_text("", encoding="utf-8")
+    tail = LoadgenTail(path, max_age_s=12.0)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write('{"net_gbps": 0.49}\n')
+    assert tail.latest() is None
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"net_gbps": 0.49, "ts": time.time() + 60}) + "\n")
+    assert tail.latest() is None
+
+
+def test_loadgen_tail_without_max_age_keeps_its_last_record(tmp_path):
+    path = tmp_path / "loadgen.jsonl"
+    path.write_text("", encoding="utf-8")
+    tail = LoadgenTail(path)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write('{"p99_us": 900.0, "ts": 1.0}\n')
+    assert tail.latest() == {"p99_us": 900.0, "ts": 1.0}
+    assert tail.latest() == {"p99_us": 900.0, "ts": 1.0}
+
+
+def test_collect_gives_tail_files_a_max_age_and_the_loadgen_file_none(tmp_path, monkeypatch):
+    from hyperion import cli
+    from hyperion.collector import HOST_TAIL_MAX_AGE_S
+
+    seen = {}
+
+    class FakeCollector:
+        def __init__(self, backend, tails, latency_tenant):
+            seen.update(tails)
+
+        def run(self, path, windows):
+            pass
+
+    class FakeBed:
+        def __init__(self):
+            self.domains = {"t1": "t1", "t2": "t2", "t3": "t3"}
+            self.metrics_file = tmp_path / "metrics.jsonl"
+
+    monkeypatch.setattr(cli, "Collector", FakeCollector)
+    monkeypatch.setattr(cli, "load_testbed", lambda path: FakeBed())
+    monkeypatch.setattr(cli, "KvmBackend", lambda bed, metrics: None)
+    args = cli._parser().parse_args(
+        ["collect", "--testbed", "x.yaml", "--loadgen-file", str(tmp_path / "lg.jsonl"), "--tail", f"t3={tmp_path / 'ip.jsonl'}"]
+    )
+    assert cli.cmd_collect(args) == 0
+    assert seen["t1"][0].max_age_s is None
+    assert seen["t3"][0].max_age_s == HOST_TAIL_MAX_AGE_S
