@@ -1,11 +1,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 FIO_FSYNC="${FIO_FSYNC:-0}" # default 0: Dec 2 data shows the D10 fault at 40-50% impact without fsync vs 13-43% with fsync every 32 writes (Madhav/Najam, #34)
+FIO_RATE="${FIO_RATE:-16m}" # fio --rate cap, a background log writer rather than a disk benchmark; 0 = unthrottled (TODO: default from the najam-1 sweep)
 
 FIO_LOOP='#!/usr/bin/env bash
 mkdir -p /run/hyperion
 while :; do
-    out="$(fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync="${FIO_FSYNC:-0}" --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: (.jobs[0].write.clat_ns.percentile[\"50.000000\"] / 1000), wr_p99_us: (.jobs[0].write.clat_ns.percentile[\"99.000000\"] / 1000), wr_p999_us: (.jobs[0].write.clat_ns.percentile[\"99.900000\"] / 1000), ts: (now | floor)}")"
+    out="$(fio --name=hyplog --rw=write --bs=4k --ioengine=psync --iodepth=1 --fsync="${FIO_FSYNC:-0}" --rate="${FIO_RATE:-0}" --size=1G --filesize=1G --runtime=5 --time_based --filename=/var/tmp/hyplog.bin --output-format=json 2>/dev/null | jq -c "{wr_mbps: (.jobs[0].write.bw_bytes / 1048576), wr_p50_us: (.jobs[0].write.clat_ns.percentile[\"50.000000\"] / 1000), wr_p99_us: (.jobs[0].write.clat_ns.percentile[\"99.000000\"] / 1000), wr_p999_us: (.jobs[0].write.clat_ns.percentile[\"99.900000\"] / 1000), ts: (now | floor)}")"
     if [[ -n "$out" ]]; then
         printf "%s\n" "$out" > /run/hyperion/.workload.tmp
         mv /run/hyperion/.workload.tmp /run/hyperion/workload.jsonl
@@ -34,11 +35,12 @@ install_loop() {
 # systemd unit instead: snapshot-revert wipes the unit, and stop is clean.
 run_loop() {
     local vm="$1" name="$2"
-    gssh "$vm" "sudo systemctl stop hyperion-$name 2>/dev/null || true; sudo systemctl reset-failed hyperion-$name 2>/dev/null || true; sudo systemd-run --unit=hyperion-$name --quiet --setenv=FIO_FSYNC=$FIO_FSYNC /usr/local/bin/hyperion-$name.sh"
+    gssh "$vm" "sudo systemctl stop hyperion-$name 2>/dev/null || true; sudo systemctl reset-failed hyperion-$name 2>/dev/null || true; sudo systemd-run --unit=hyperion-$name --quiet --setenv=FIO_FSYNC=$FIO_FSYNC --setenv=FIO_RATE=$FIO_RATE /usr/local/bin/hyperion-$name.sh"
 }
 
 start_fio() {
     local vm="${1:-t1}"
+    [[ "$FIO_RATE" =~ ^[0-9]+[kKmMgG]?$ && "$FIO_FSYNC" =~ ^[0-9]+$ ]] || { echo "bad FIO_RATE ($FIO_RATE) or FIO_FSYNC ($FIO_FSYNC)" >&2; return 2; }
     install_loop "$vm" fio "$FIO_LOOP"
     run_loop "$vm" fio
 }
