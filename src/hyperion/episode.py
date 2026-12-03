@@ -144,8 +144,7 @@ class Episode(Harness):
             self.status = "budget_exhausted"
             self.error = str(exc)
         except LlmError as exc:
-            self.status = "llm_error"
-            self.error = str(exc)
+            self._llm_failed(exc)
         except Exception as exc:
             self.status = "error"
             self.error = f"{type(exc).__name__}: {exc}"

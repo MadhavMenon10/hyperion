@@ -564,3 +564,18 @@ def test_collect_results_puts_the_id_in_code_version_json():
 def test_the_qualify_queue_names_files_by_testbed_scenario_and_attempt():
     text = (SCRIPTS / "qualify_queue.sh").read_text()
     assert 'qualify-$testbed-$id-attempt$attempt.json' in text
+
+
+def test_rerun_and_unscored_lists_name_the_testbed_per_record(tmp_path):
+    rows = [
+        grade_row("D2", "hyperion", "madhav-1", goal_effect_pct=None),
+        grade_row("N1", "hyperion", "najam-1", kind="do_nothing", infra_failure=True),
+    ]
+    f = write_results(tmp_path / "r.jsonl", rows)
+    report = analyze(load_grades([f]), scenarios())
+    mine = report["tuners"]["hyperion"]
+    assert mine["unscored_runs"] == ["D2"] and mine["rerun_runs"] == ["N1"]
+    assert mine["unscored_run_records"] == [{"scenario_id": "D2", "testbed_id": "madhav-1"}]
+    assert mine["rerun_run_records"] == [{"scenario_id": "N1", "testbed_id": "najam-1"}]
+    text = to_markdown(report)
+    assert "D2 on madhav-1" in text and "N1 on najam-1" in text
