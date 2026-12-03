@@ -396,7 +396,30 @@ def test_the_shipped_madhav_stock_is_the_old_package_stock_and_the_package_keeps
     package = yaml.safe_load((ROOT / "src" / "hyperion" / "data" / "profiles.yaml").read_text())
     assert set(package) == {"expert"}
     assert load_profile("expert")["values"]
-    assert not (ROOT / "testbeds" / "najam-1").exists()
+    najam = yaml.safe_load((ROOT / "testbeds" / "najam-1" / "stock.yaml").read_text())["stock"]["values"]
+    assert {k: v for k, v in najam.items() if k != "vhost_pin"} == shipped["stock"]["values"]
+
+
+DECOYS = {
+    "ksm_pages_to_scan": 150,
+    "ksm_sleep_millisecs": 30,
+    "host_swappiness": 50,
+    "guest_swappiness": 50,
+    "vm_dirty_expire_centisecs": 2500,
+    "net_netdev_max_backlog": 2000,
+    "sched_migration_cost_ns": 400000,
+}
+
+
+def test_no_shipped_stock_holds_the_decoys():
+    # A stock captured after any reset holds what decoys.sh sets, and reset_to_stock would then restore the decoys.
+    text = (ROOT / "scripts" / "testbed" / "decoys.sh").read_text()
+    for value in DECOYS.values():
+        assert str(value) in text
+    for path in sorted((ROOT / "testbeds").glob("*/stock.yaml")):
+        values = yaml.safe_load(path.read_text())["stock"]["values"]
+        held = {k: v for k, v in DECOYS.items() if values.get(k) == v}
+        assert not held, f"{path} holds decoy values {held}: capture stock before the first reset"
 
 
 def test_stock_comes_from_the_testbeds_own_file(tmp_path):
