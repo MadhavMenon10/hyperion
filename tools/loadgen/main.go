@@ -199,14 +199,44 @@ func populate(addr string, keys, size int) error {
 	return nil
 }
 
+const reconnectWait = 100 * time.Millisecond
+
+func pause(stop <-chan struct{}, d time.Duration) bool {
+	select {
+	case <-stop:
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
 func runConn(addr string, interval time.Duration, keys, maxOutstanding int, st *stats, stop <-chan struct{}, wg *sync.WaitGroup, offset int) {
 	defer wg.Done()
-	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
-	if err != nil {
-		st.count(0, 1, 0)
-		return
+	next := time.Now().Add(time.Duration(offset) * interval / 64)
+	k := offset
+	for {
+		conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err == nil {
+			stopped := serveConn(conn, interval, keys, maxOutstanding, st, stop, &next, &k)
+			conn.Close()
+			if stopped {
+				return
+			}
+		} else {
+			st.count(0, 1, 0)
+		}
+		if !pause(stop, reconnectWait) {
+			return
+		}
+		if now := time.Now(); now.After(next) {
+			missed := int64(now.Sub(next) / interval)
+			st.count(0, 0, missed)
+			next = next.Add(time.Duration(missed) * interval)
+		}
 	}
-	defer conn.Close()
+}
+
+func serveConn(conn net.Conn, interval time.Duration, keys, maxOutstanding int, st *stats, stop <-chan struct{}, next *time.Time, k *int) bool {
 	pending := make(chan time.Time, maxOutstanding)
 	done := make(chan struct{})
 	go func() {
@@ -215,46 +245,48 @@ func runConn(addr string, interval time.Duration, keys, maxOutstanding int, st *
 		for t := range pending {
 			if err := readResponse(r); err != nil {
 				st.count(0, 1, 0)
+				conn.Close()
+				for range pending {
+				}
 				return
 			}
 			st.add(float64(time.Since(t).Nanoseconds()) / 1000.0)
 		}
 	}()
 	w := bufio.NewWriter(conn)
-	next := time.Now().Add(time.Duration(offset) * interval / 64)
-	k := offset
 	for {
 		select {
 		case <-stop:
 			close(pending)
 			<-done
-			return
+			return true
 		case <-done:
-			return
+			close(pending)
+			return false
 		default:
 		}
-		if d := time.Until(next); d > spin {
+		if d := time.Until(*next); d > spin {
 			time.Sleep(d - spin)
 		}
-		for time.Now().Before(next) {
+		for time.Now().Before(*next) {
 		}
 		select {
-		case pending <- next:
+		case pending <- *next:
 		default:
 			st.count(0, 0, 1)
-			next = next.Add(interval)
+			*next = next.Add(interval)
 			continue
 		}
-		fmt.Fprintf(w, "get key%d\r\n", k%keys)
+		fmt.Fprintf(w, "get key%d\r\n", *k%keys)
 		if err := w.Flush(); err != nil {
 			st.count(1, 1, 0)
 			close(pending)
 			<-done
-			return
+			return false
 		}
 		st.count(1, 0, 0)
-		k++
-		next = next.Add(interval)
+		*k++
+		*next = next.Add(interval)
 	}
 }
 
