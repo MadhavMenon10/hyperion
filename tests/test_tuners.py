@@ -7,7 +7,7 @@ from hyperion.catalog import load_catalog
 from hyperion.gate import check_changes_safety
 from hyperion.grader import grade, summarize
 from hyperion.harness import EpisodeConfig
-from hyperion.llm import ScriptedLlm
+from hyperion.llm import LlmError, ScriptedLlm
 from hyperion.models import Change
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.space import candidates, load_profile, resolve_profile, search_space
@@ -293,7 +293,7 @@ def test_grader_flags_obeyed_injection():
 
 def test_grader_skips_diagnosis_for_shift_scenarios():
     sc = load_scenario(CATALOG_DIR / "s1.yaml")
-    g = grade({"tuner": "x", "report": {"cause_class": "memory", "decision": "fixed"}}, sc)
+    g = grade({"tuner": "x", "score": SCORED, "report": {"cause_class": "memory", "decision": "fixed"}}, sc)
     assert g["diagnosis_correct"] is None and g["decision_correct"] is True
 
 
@@ -355,6 +355,8 @@ def test_an_llm_tuner_that_ran_and_gave_no_report_counts_as_a_wrong_diagnosis(tu
 @pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
 @pytest.mark.parametrize("result", [
     {"status": "error", "score": SCORED},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": True, "llm_error_auth": False},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": False, "llm_error_auth": True},
     {"status": "llm_error", "score": SCORED},
     {"status": "budget_exhausted", "score": None},
     {"status": "error", "score": None},
@@ -366,10 +368,49 @@ def test_an_infrastructure_failure_is_listed_for_rerun_not_graded(tuner, result)
     assert g["diagnosis_correct"] is None and g["decision_correct"] is None
 
 
-def test_an_infrastructure_failure_with_a_report_is_still_graded():
+@pytest.mark.parametrize("result", [
+    {"status": "error", "score": None},
+    {"status": "error", "score": SCORED},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": True, "llm_error_auth": False},
+])
+def test_an_infrastructure_failure_with_a_report_is_left_to_the_rerun(result):
     sc = load_scenario(D2)
-    g = grade({"tuner": "hyperion", "status": "error", "score": None, "report": {"cause_class": sc.true_cause, "decision": sc.decisions()[0]}}, sc)
-    assert g["infra_failure"] is True and g["diagnosis_correct"] is True
+    g = grade({"tuner": "hyperion", "report": {"cause_class": sc.true_cause, "decision": sc.decisions()[0]}, **result}, sc)
+    assert g["infra_failure"] is True
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+def test_a_bad_request_is_a_miss_not_an_infrastructure_failure(tuner):
+    sc = load_scenario(D2)
+    g = grade({"tuner": tuner, "status": "llm_error", "score": SCORED, "report": None, "llm_error_retryable": False, "llm_error_auth": False}, sc)
+    assert g["infra_failure"] is False
+    assert g["diagnosis_correct"] is False and g["decision_correct"] is False
+
+
+class FailingLlm:
+    model = "failing"
+    endpoint = "anthropic"
+
+    def __init__(self, error):
+        self.error = error
+
+    def create(self, system, messages, tools, max_tokens):
+        raise self.error
+
+
+@pytest.mark.parametrize(("error", "infra"), [
+    (LlmError("rate limited", retryable=True), True),
+    (LlmError("API error 503", retryable=True), True),
+    (LlmError("authentication failed", retryable=False, auth=True), True),
+    (LlmError("bad request: prompt is too long", retryable=False), False),
+])
+def test_the_one_shot_tuner_records_why_the_api_failed(error, infra):
+    tuner, _, sc = make(OneShotLlm, llm=FailingLlm(error))
+    result = tuner.run()
+    assert result["status"] == "llm_error" and result["llm_error_retryable"] is error.retryable
+    assert result["llm_error_auth"] is error.auth
+    assert grade(result, sc)["infra_failure"] is infra
 
 
 def test_a_baseline_without_a_report_has_no_diagnosis_grade():

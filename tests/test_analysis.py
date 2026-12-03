@@ -310,3 +310,11 @@ def test_infrastructure_failures_are_listed_for_rerun():
     assert rep["tuners"]["hyperion"]["rerun_runs"] == ["D1"] and rep["tuners"]["bayes_opt"]["rerun_runs"] == []
     assert rep["tuners"]["hyperion"]["diagnosis_accuracy"] == 1.0
     assert "hyperion: 1 run(s) ended by an infrastructure failure (D1)" in to_markdown(rep)
+
+
+def test_a_run_with_no_score_is_listed_for_rerun_once():
+    sc = catalog_scenarios()
+    rows = strong_agent_grades() + [{**g("hyperion", "D1", None, "diagnose", None), "infra_failure": True}]
+    rep = analyze(rows, sc)
+    assert rep["tuners"]["hyperion"]["unscored_runs"] == [] and rep["tuners"]["hyperion"]["rerun_runs"] == ["D1"]
+    assert to_markdown(rep).count("D1)") == 1

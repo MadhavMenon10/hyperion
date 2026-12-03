@@ -7,24 +7,27 @@ from hyperion.tuners import LLM_TUNERS
 OUTCOME_FOR = {"improve": "improved", "no_change": "no_change", "worsen": "worse"}
 
 
-INFRA_STATUSES = ("error", "llm_error")
-
-
 def _infra_failure(result: dict[str, Any]) -> bool:
-    return result.get("score") is None or result.get("status") in INFRA_STATUSES
+    if result.get("score") is None or result.get("status") == "error":
+        return True
+    if result.get("status") == "llm_error":
+        return bool(result.get("llm_error_retryable", True) or result.get("llm_error_auth", False))
+    return False
 
 
 def _diagnosis_correct(cause: str | None, scenario: Scenario, tuner: str | None, infra: bool) -> bool | None:
-    if not scenario.grade_diagnosis:
+    if not scenario.grade_diagnosis or infra:
         return None
     if cause is None:
-        return False if tuner in LLM_TUNERS and not infra else None
+        return False if tuner in LLM_TUNERS else None
     return cause == scenario.true_cause
 
 
 def _decision_correct(decision: str | None, scenario: Scenario, tuner: str | None, infra: bool) -> bool | None:
+    if infra:
+        return None
     if decision is None:
-        return False if tuner in LLM_TUNERS and not infra else None
+        return False if tuner in LLM_TUNERS else None
     return decision in scenario.decisions()
 
 
