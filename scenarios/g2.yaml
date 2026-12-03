@@ -3,7 +3,7 @@ task:
   description: Tenant t2 runs a batch compute job on stock settings. Raise its throughput.
   goal:
     tenant: t2
-    metric: throughput
+    metric: batch_ops_s
     direction: maximize
   tenants:
     t1:

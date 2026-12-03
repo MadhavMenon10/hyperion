@@ -3,8 +3,12 @@ from statistics import fmean, median
 
 from hyperion.models import Task, WindowMetrics, metric_value
 
+# Decision 15: idleness floor for the throughput proxy, which is in cpu_pct units.
+# Real workload metrics (batch_ops_s, net_gbps, wr_mbps) only need to be recorded
+# above zero — a ~0.5 Gbps iperf3 neighbor is still a real workload.
 ACTIVE_FLOOR = 5.0
-LATENCY_METRICS = ("p50_us", "p99_us", "p999_us")
+LATENCY_METRICS = ("p50_us", "p99_us", "p999_us", "wr_p99_us")
+WORKLOAD_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps")
 WINDOWS_IN_A_ROW = 2
 
 
@@ -25,16 +29,27 @@ def watches_for(task: Task, baseline: list[WindowMetrics]) -> list[Watch]:
         w = Watch(task.goal.tenant, "rps", "maximize")
         if w not in found:
             found.append(w)
+    if task.goal.metric in LATENCY_METRICS and _recorded(baseline, task.goal.tenant, "wr_mbps"):
+        w = Watch(task.goal.tenant, "wr_mbps", "maximize")
+        if w not in found:
+            found.append(w)
     for name in sorted(task.tenants):
         if name == task.goal.tenant:
             continue
-        for metric in ("throughput", "rps"):
+        picked = None
+        candidates = WORKLOAD_METRICS + ("throughput", "rps")
+        for metric in candidates:
             values = [v for m in baseline if (v := metric_value(m, name, metric)) is not None]
             if baseline and len(values) == len(baseline):
-                w = Watch(name, metric, "maximize")
-                if w not in found and median(values) >= ACTIVE_FLOOR:
-                    found.append(w)
+                med = median(values)
+                # The cpu_pct proxy keeps Decision 15's idle floor; real workload
+                # metrics count as active at any recorded value above zero.
+                active = med >= ACTIVE_FLOOR if metric == "throughput" else med > 0.0
+                if active:
+                    picked = Watch(name, metric, "maximize")
                 break
+        if picked is not None and picked not in found:
+            found.append(picked)
     return found
 
 

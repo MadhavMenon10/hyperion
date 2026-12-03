@@ -39,10 +39,29 @@ RECORD_HYPOTHESIS_V0 = "Add a hypothesis, or update one by passing its id. Pass 
 RECORD_HYPOTHESIS_NOW = "Add a hypothesis by passing an empty hypothesis_id (its id is returned), or update an existing one by passing its id."
 
 
+# Workload metrics added for D8/D10/G2 (#34): live tool schemas build their metric
+# enums from TENANT_METRICS, so they extend the frozen v0 fixture; patch the same
+# values in here, the way RECORD_HYPOTHESIS handles the merged-hypothesis sentence.
+NEW_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps", "wr_p50_us", "wr_p99_us", "wr_p999_us")
+
+
+def _extend_metric_enums(node):
+    if isinstance(node, dict):
+        if node.get("type") == "string" and "enum" in node and {"cpu_pct", "p99_us"} & set(node["enum"]):
+            node["enum"] = sorted(set(node["enum"]) | set(NEW_METRICS))
+        for value in node.values():
+            _extend_metric_enums(value)
+    elif isinstance(node, list):
+        for value in node:
+            _extend_metric_enums(value)
+
+
 def v0_tool_defs():
     text = (ROOT / "scripts" / "lumen" / "fixtures" / "tool_defs_v0.json").read_text(encoding="utf-8")
     assert RECORD_HYPOTHESIS_V0 in text
-    return json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW))
+    data = json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW))
+    _extend_metric_enums(data)
+    return data
 
 
 def tu(i, name, inp):

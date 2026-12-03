@@ -14,7 +14,7 @@ from hyperion.budget import Limits
 from hyperion.capture import capture_profile
 from hyperion.catalog import load_catalog
 from hyperion.checks import check_backend, restart_test
-from hyperion.collector import Collector, LoadgenTail
+from hyperion.collector import Collector, GuestTail, LoadgenTail
 from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig, HeldOutRefused
@@ -114,7 +114,9 @@ def _parser() -> argparse.ArgumentParser:
 
     col = sub.add_parser("collect", help="write one metrics window every 5 s for the KVM backend")
     col.add_argument("--testbed", type=Path, required=True)
-    col.add_argument("--loadgen-file", type=Path, required=True)
+    col.add_argument("--loadgen-file", type=Path)
+    col.add_argument("--tail", action="append", default=[], metavar="tenant=path", help="tail a host JSONL metrics file for a tenant (repeatable)")
+    col.add_argument("--guest-tail", action="append", default=[], metavar="tenant=path", help="tail a guest JSONL metrics file inside the tenant VM (repeatable)")
     col.add_argument("--latency-tenant", default="t1")
     col.add_argument("--windows", type=int)
 
@@ -349,7 +351,24 @@ def cmd_noise(args) -> int:
 def cmd_collect(args) -> int:
     testbed = load_testbed(args.testbed)
     backend = KvmBackend(testbed, metrics=NullMetrics())
-    Collector(backend, LoadgenTail(args.loadgen_file), args.latency_tenant).run(testbed.metrics_file, args.windows)
+    tails: dict[str, list] = {}
+
+    def add(tenant: str, reader) -> None:
+        tails.setdefault(tenant, []).append(reader)
+
+    if args.loadgen_file is not None:
+        add(args.latency_tenant, LoadgenTail(args.loadgen_file))
+    for spec in args.tail:
+        tenant, sep, path = spec.partition("=")
+        if not sep:
+            raise SystemExit(f"--tail expects tenant=path, got {spec!r}")
+        add(tenant, LoadgenTail(Path(path)))
+    for spec in args.guest_tail:
+        tenant, sep, path = spec.partition("=")
+        if not sep or tenant not in testbed.domains:
+            raise SystemExit(f"--guest-tail expects tenant=path for a known tenant, got {spec!r}")
+        add(tenant, GuestTail(backend.agent, testbed.domains[tenant], path))
+    Collector(backend, tails, args.latency_tenant).run(testbed.metrics_file, args.windows)
     return 0
 
 

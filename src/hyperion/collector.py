@@ -1,15 +1,26 @@
 import json
+import logging
+import math
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
 
 from hyperion.backend.system import BackendError
-from hyperion.models import HostMetrics, TenantMetrics, WindowMetrics
+from hyperion.guard import WORKLOAD_METRICS
+from hyperion.models import TENANT_METRICS, HostMetrics, TenantMetrics, WindowMetrics
 
 STAT_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
 VCPU_THREAD = re.compile(r"^CPU \d+/KVM$")
+
+# The /run/hyperion tails are untrusted input: a workload record line is capped,
+# metric values must be finite and non-negative, and a guest timestamp may sit
+# at most a few seconds ahead of the host clock (clock skew, not time travel).
+MAX_LINE_CHARS = 1_048_576
+MAX_FUTURE_TS_S = 5.0
 
 
 def cpu_times(stat_text: str) -> dict[str, int]:
@@ -36,28 +47,150 @@ def host_busy_pct(before: dict[str, int], after: dict[str, int]) -> float:
     return round((total - delta["idle"] - delta["iowait"] - delta["steal"]) / total * 100, 2)
 
 
+class TailReader(Protocol):
+    def latest(self) -> dict[str, Any] | None: ...
+
+
+def _valid_record(rec: Any) -> bool:
+    if not isinstance(rec, dict):
+        return False
+    for key, value in rec.items():
+        if key not in TENANT_METRICS:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value < 0:
+            return False
+    return True
+
+
+def _consume(text: str, offset: int, last: dict[str, Any] | None) -> tuple[int, dict[str, Any] | None]:
+    if len(text.encode("utf-8")) < offset:
+        offset = 0
+    chunk = text[offset:]
+    cut = chunk.rfind("\n")
+    if cut < 0:
+        # No complete line yet. Skip a pathological never-terminated line so it
+        # can't pin the tail forever.
+        if len(chunk) > MAX_LINE_CHARS:
+            return offset + len(chunk.encode("utf-8")), last
+        return offset, last
+    if cut > MAX_LINE_CHARS:
+        # The newest complete line alone blows past the cap; drop it.
+        return offset + len(chunk[: cut + 1].encode("utf-8")), last
+    offset += len(chunk[: cut + 1].encode("utf-8"))
+    lines = [line for line in chunk[: cut + 1].splitlines() if line.strip()]
+    if not lines:
+        return offset, last
+    try:
+        rec = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return offset, last
+    return offset, rec if _valid_record(rec) else None
+
+
 class LoadgenTail:
-    def __init__(self, path: Path):
+    """Follows the host-side loadgen JSONL tail with a bounded read window.
+
+    `offset` is an absolute byte position into the file and every read is in
+    bytes. Each poll reads at most `read_bytes` ending at EOF, so the tail
+    keeps updating once the file outgrows the window: newer lines displace
+    older ones and are picked up on the next poll. When the read window
+    skips ahead of `offset`, the first line of the chunk is cut mid-line by
+    the window and is dropped.
+    """
+
+    def __init__(self, path: Path, read_bytes: int = 65536):
         self.path = path
-        self.offset = path.stat().st_size if path.exists() else 0
+        self.read_bytes = read_bytes
+        # A fresh tail skips history while the file fits the read window and
+        # catches up to the newest record once it outgrows it.
+        size = path.stat().st_size if path.exists() else 0
+        self.offset = 0 if size > read_bytes else size
         self.last: dict[str, Any] | None = None
 
     def latest(self) -> dict[str, Any] | None:
         if not self.path.exists():
             return self.last
-        if self.path.stat().st_size < self.offset:
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            return self.last
+        if size < self.offset:
             self.offset = 0
-        with self.path.open("r", encoding="utf-8") as fh:
-            fh.seek(self.offset)
-            chunk = fh.read()
-        cut = chunk.rfind("\n")
+        start = max(self.offset, size - self.read_bytes)
+        try:
+            with self.path.open("rb") as fh:
+                fh.seek(start)
+                chunk = fh.read()
+        except OSError:
+            return self.last
+        if start > self.offset:
+            # The read window skipped unconsumed bytes; the first line of the
+            # chunk is cut mid-line by the window.
+            nl = chunk.find(b"\n")
+            if nl < 0:
+                self.offset = size
+                return self.last
+            chunk = chunk[nl + 1 :]
+        cut = chunk.rfind(b"\n")
         if cut < 0:
-            return None
-        self.offset += len(chunk[: cut + 1].encode("utf-8"))
+            # No complete line yet; a pathological never-terminated line must
+            # not pin the tail forever.
+            if size - start > MAX_LINE_CHARS:
+                self.offset = size
+            return self.last
+        self.offset = size - (len(chunk) - (cut + 1))
         lines = [line for line in chunk[: cut + 1].splitlines() if line.strip()]
         if not lines:
+            return self.last
+        try:
+            rec = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            return self.last
+        if _valid_record(rec):
+            self.last = rec
+        else:
+            self.last = None
+        return self.last
+
+
+class GuestTail:
+    """Follows a guest-side /run/hyperion "latest" workload file.
+
+    The guest workload loops overwrite a single line (temp file + rename), so
+    each poll re-reads the bounded file and keeps the last complete valid
+    line. There is no offset bookkeeping: a replaced file can only yield its
+    new line or nothing. Freshness comes from the `ts` staleness check in
+    `latest()`.
+    """
+
+    def __init__(self, agent, domain: str, path: str, limit: int = 65536, max_age_s: float = 12.0):
+        self.agent = agent
+        self.domain = domain
+        self.path = path
+        self.limit = limit
+        self.max_age_s = max_age_s
+        self.last: dict[str, Any] | None = None
+        self._warned_missing = False
+
+    def latest(self) -> dict[str, Any] | None:
+        try:
+            text = self.agent.read_file(self.domain, self.path, limit=self.limit)
+        except BackendError:
+            # The guest file not existing yet (workloads not started, guest
+            # agent hiccup) means "no record this window", not "die". Log the
+            # first outage only; the ts staleness check still gates freshness.
+            if not self._warned_missing:
+                logger.warning("guest tail %s:%s unreadable; no record until it appears", self.domain, self.path)
+                self._warned_missing = True
             return None
-        self.last = json.loads(lines[-1])
+        self._warned_missing = False
+        _, self.last = _consume(text, 0, self.last)
+        ts = None if self.last is None else self.last.get("ts")
+        if isinstance(ts, bool) or not isinstance(ts, int | float) or not math.isfinite(ts):
+            return None
+        skew = time.time() - ts
+        if skew > self.max_age_s or skew < -MAX_FUTURE_TS_S:
+            return None
         return self.last
 
 
@@ -65,14 +198,18 @@ class Collector:
     def __init__(
         self,
         backend,
-        loadgen: LoadgenTail,
+        tails: Mapping[str, TailReader | Sequence[TailReader]],
         latency_tenant: str = "t1",
         window_s: float = 5.0,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ):
         self.be = backend
-        self.loadgen = loadgen
+        # Several tails may feed one tenant (e.g. t1 keeps its host loadgen
+        # p50/p99/hist AND a guest fio wr_* tail); their fields merge.
+        self.tails: dict[str, list[TailReader]] = {
+            t: list(r) if isinstance(r, Sequence) else [r] for t, r in tails.items()
+        }
         self.latency_tenant = latency_tenant
         self.window_s = window_s
         self.sleep = sleep
@@ -102,7 +239,7 @@ class Collector:
         stat = self.be.files.read("/proc/stat")
         return {"at": self.clock(), "host": cpu_times(stat), "runq": procs_running(stat), "vms": vms}
 
-    def build(self, before: dict[str, Any], after: dict[str, Any], lg: dict[str, Any] | None) -> WindowMetrics:
+    def build(self, before: dict[str, Any], after: dict[str, Any]) -> WindowMetrics:
         self.window += 1
         elapsed = max(after["at"] - before["at"], 1e-6)
         tenants = {}
@@ -113,18 +250,28 @@ class Collector:
                 vcpus = self.be.config.vcpus[t]
                 row["cpu_pct"] = round((b[0] - a[0]) / (elapsed * 1e6 * vcpus) * 100, 2)
                 row["steal_pct"] = round((b[1] - a[1]) / (elapsed * 1e9 * vcpus) * 100, 2)
-                if t != self.latency_tenant:
-                    row["throughput"] = row["cpu_pct"]
             tenants[t] = row
-        if lg is not None and self.latency_tenant in tenants:
-            tenants[self.latency_tenant].update(
-                p50_us=lg.get("p50_us"), p99_us=lg.get("p99_us"), p999_us=lg.get("p999_us"), rps=lg.get("rps")
-            )
+        latency_hist = None
+        for tenant, readers in self.tails.items():
+            if tenant not in tenants:
+                continue
+            for tail in readers:
+                rec = tail.latest()
+                if rec is None:
+                    continue
+                hist = rec.get("hist")
+                clean = {k: v for k, v in rec.items() if k in TENANT_METRICS and isinstance(v, int | float)}
+                tenants[tenant].update(clean)
+                if hist is not None and tenant == self.latency_tenant:
+                    latency_hist = hist
+        for name, row in tenants.items():
+            if name != self.latency_tenant and "cpu_pct" in row and not any(m in row for m in WORKLOAD_METRICS):
+                row["throughput"] = row["cpu_pct"]
         return WindowMetrics(
             window=self.window,
             tenants={k: TenantMetrics(**v) for k, v in tenants.items()},
             host=HostMetrics(runq=float(after["runq"]), cpu_pct=host_busy_pct(before["host"], after["host"])),
-            latency_hist=lg.get("hist") if lg is not None else None,
+            latency_hist=latency_hist,
         )
 
     def step(self) -> WindowMetrics:
@@ -133,7 +280,7 @@ class Collector:
         if remaining > 0:
             self.sleep(remaining)
         after = self.snapshot()
-        return self.build(before, after, self.loadgen.latest())
+        return self.build(before, after)
 
     def run(self, out: Path, windows: int | None = None) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
