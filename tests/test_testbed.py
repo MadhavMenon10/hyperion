@@ -126,7 +126,7 @@ def test_prepare_runs_reset_then_injector(tmp_path):
     assert slept == [7]
 
 
-NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
+NOT_YET_INJECTABLE = {"D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
 
 
 def test_every_scenario_has_an_injector_or_a_reason():
@@ -773,3 +773,17 @@ def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
     assert not (state / "qualify-D2-a1.json.tmp").exists() and not (state / "qualify-D2-a1.json").exists()
     assert (state / "raw" / "qualify-D2-a1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
     assert "D2 was interrupted in an earlier run" in progress
+
+
+def test_d8_injects_exactly_the_settings_its_reference_fix_restores():
+    import re
+
+    text = (ROOT / "scripts" / "injectors" / "d8.sh").read_text()
+    injected = dict(re.findall(r"(net\.core\.[a-z_]+)=(\d+)", text))
+    sc = load_scenario(ROOT / "scenarios" / "d8.yaml")
+    sysctl = {"net_somaxconn": "net.core.somaxconn", "net_rmem_max": "net.core.rmem_max"}
+    fixed = {sysctl[f["knob"]]: int(f["value"]) for f in sc.reference_fix}
+    assert set(injected) == set(fixed)
+    assert all(int(injected[k]) < fixed[k] for k in fixed)
+    assert all(f["target"] == "t1" for f in sc.reference_fix) and "gssh t1" in text
+    assert "reset.sh" not in text and "sleep" not in text
