@@ -170,7 +170,7 @@ def test_memcached_hist_still_lands_on_latency_tenant(tmp_path):
 def test_scenario_goal_metrics_updated():
     d10 = load_scenario(ROOT / "scenarios" / "d10.yaml")
     g2 = load_scenario(ROOT / "scenarios" / "g2.yaml")
-    assert d10.task.goal.metric == "wr_p99_us"
+    assert d10.task.goal.metric == "wr_p999_us"
     assert g2.task.goal.metric == "batch_ops_s"
 
 
@@ -237,6 +237,13 @@ def test_guard_watches_wr_mbps_liveness_for_latency_goal():
     base = _windows({"t1": {"p99_us": 900.0, "wr_mbps": 210.0}, "t2": {"cpu_pct": 50.0, "throughput": 50.0}})
     watches = watches_for(_task(), base)
     assert ("t1", "wr_mbps") in {(w.tenant, w.metric) for w in watches}
+
+
+def test_guard_watches_wr_mbps_for_d10_wr_p999_goal():
+    d10 = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    base = _windows({"t1": {"p99_us": 900.0, "wr_p999_us": 60.0, "wr_mbps": 4.0}, "t2": {"cpu_pct": 50.0, "throughput": 50.0}})
+    watched = {(w.tenant, w.metric) for w in watches_for(d10.task, base)}
+    assert ("t1", "wr_p999_us") in watched and ("t1", "wr_mbps") in watched
 
 
 def test_guest_tail_rejects_future_dated_ts():

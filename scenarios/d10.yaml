@@ -1,9 +1,9 @@
 task:
   scenario_id: D10
-  description: Tenant t1 runs a write-heavy log store. Keep its p99 write latency low.
+  description: Tenant t1 runs a write-heavy log store. Keep its p99.9 write latency low.
   goal:
     tenant: t1
-    metric: wr_p99_us
+    metric: wr_p999_us
     direction: minimize
   tenants:
     t1:

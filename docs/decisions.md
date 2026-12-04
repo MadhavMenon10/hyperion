@@ -195,3 +195,13 @@ Decision: (b). Screening ships in the final runs. The Dec 2 checks (both screeni
 5. The guard change is decision 15 (Madhav's #22, merged), not part of screening.
 6. Delivery is two PRs: the engine (S1) and the agent wiring (S2).
 Decided by / date: Najam, 2026-11-30
+
+## 21. D10's goal metric
+
+Question: which of t1's fio write latencies is D10's goal, wr_p99_us (as written) or wr_p999_us?
+Why it matters: qualification needs the fault to move the goal by at least 3 x the noise; a goal the fault barely moves spends D10's one attempt per testbed on a known fail.
+Options: (a) keep wr_p99_us; (b) wr_p999_us.
+Facts: Najam's Dec 3 runs on najam-1 (FIO_RATE 4m, one 18-window block per condition, two passes in reverse order), under D10's fault against normal writeback: wr_p99 rose 6% and 8%, wr_p999 rose 47% and 71%. wr_p999 also moved 13% between the two normal blocks, so the size of the rise is rough. This metric was chosen after seeing these numbers, and the report says so. D10's cause is writeback bursts, which show in the tail. The guard and the analysis count wr_p999_us as a latency goal, so t1's wr_mbps stays watched.
+Recommendation: (b).
+Decision: (b).
+Decided by / date:
