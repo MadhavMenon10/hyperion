@@ -7,7 +7,7 @@ from hyperion.models import Task, WindowMetrics, metric_value
 # Real workload metrics (batch_ops_s, net_gbps, wr_mbps) only need to be recorded
 # above zero — a ~0.5 Gbps iperf3 neighbor is still a real workload.
 ACTIVE_FLOOR = 5.0
-LATENCY_METRICS = ("p50_us", "p99_us", "p999_us", "wr_p99_us")
+LATENCY_METRICS = ("p50_us", "p99_us", "p999_us", "wr_p99_us", "wr_p999_us")
 WORKLOAD_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps")
 WINDOWS_IN_A_ROW = 2
 
