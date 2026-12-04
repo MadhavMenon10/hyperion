@@ -43,6 +43,9 @@ def _normalize(block: Any) -> dict[str, Any] | None:
     return None
 
 
+NON_STRICT_TOOLS = frozenset({"screen_changes"})
+
+
 class AnthropicLlm:
     def __init__(
         self,
@@ -80,7 +83,7 @@ class AnthropicLlm:
             "cache_control": {"type": "ephemeral"},
         }
         if tools:
-            params["tools"] = [dict(t, strict=True) if self.strict_tools else t for t in tools]
+            params["tools"] = [dict(t, strict=True) if self.strict_tools and t["name"] not in NON_STRICT_TOOLS else t for t in tools]
         try:
             if self.fallbacks:
                 resp = self.client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **params)
