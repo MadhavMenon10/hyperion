@@ -5,8 +5,10 @@ from pathlib import Path
 from hyperion.analysis import goal_type
 from hyperion.backend.kvm import KvmBackend, NullMetrics
 from hyperion.backend.kvm import TestbedConfig as BedConfig
+from hyperion.catalog import load_catalog
 from hyperion.collector import MAX_LINE_CHARS, Collector, GuestTail, LoadgenTail
 from hyperion.guard import watches_for
+from hyperion.harness import SUMMARY_METRICS, EpisodeConfig, Harness
 from hyperion.models import (
     TENANT_METRICS,
     HostMetrics,
@@ -435,3 +437,32 @@ def test_collect_gives_tail_files_a_max_age_and_the_loadgen_file_none(tmp_path, 
     assert cli.cmd_collect(args) == 0
     assert seen["t1"][0].max_age_s is None
     assert seen["t3"][0].max_age_s == HOST_TAIL_MAX_AGE_S
+
+
+class WorkloadWindows:
+    def __init__(self):
+        self.number = 0
+
+    def measure_window(self):
+        self.number += 1
+        return WindowMetrics(
+            window=self.number,
+            tenants={
+                "t1": TenantMetrics(p99_us=1000.0, rps=2500.0, wr_mbps=4.0, wr_p99_us=26.0, wr_p999_us=60.0),
+                "t2": TenantMetrics(throughput=100.0, batch_ops_s=420.0),
+                "t3": TenantMetrics(cpu_pct=1.0),
+            },
+            host=HostMetrics(runq=1.0),
+        )
+
+
+def test_baseline_means_include_the_workload_metrics_the_goals_use():
+    task = load_scenario(ROOT / "examples" / "scenarios" / "d2_pin_collision.yaml").task
+    h = Harness(task, WorkloadWindows(), load_catalog(), EpisodeConfig(baseline_windows=4, skip_windows=0))
+    h.setup()
+    means = h.baseline_summary()
+    assert means["t1"]["wr_p999_us"] == 60.0 and means["t1"]["wr_p99_us"] == 26.0 and means["t1"]["wr_mbps"] == 4.0
+    assert means["t2"]["batch_ops_s"] == 420.0
+    assert "net_gbps" not in means["t3"]
+    goals = {load_scenario(f).task.goal.metric for f in sorted((ROOT / "scenarios").glob("*.yaml"))}
+    assert goals <= set(SUMMARY_METRICS)

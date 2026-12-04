@@ -17,7 +17,23 @@ from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
 from hyperion.testbeds import resolve_task, testbed_id_of
 
-SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
+SUMMARY_METRICS = (
+    "p50_us",
+    "p99_us",
+    "p999_us",
+    "rps",
+    "throughput",
+    "steal_pct",
+    "cpu_pct",
+    "runq",
+    "ipc",
+    "net_gbps",
+    "batch_ops_s",
+    "wr_mbps",
+    "wr_p50_us",
+    "wr_p99_us",
+    "wr_p999_us",
+)
 
 
 @dataclass
