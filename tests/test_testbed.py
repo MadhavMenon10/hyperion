@@ -282,6 +282,10 @@ def test_scenarios_carry_memory_ceilings_and_new_layout_fixes():
         sc = load_scenario(path)
         assert {t: s.max_memory_mib for t, s in sc.task.tenants.items()} == {"t1": 4096, "t2": 2048, "t3": 2048}
     assert load_scenario(ROOT / "scenarios" / "d2.yaml").reference_fix == [{"knob": "vcpu_pin", "target": "t2", "value": "2"}]
+    assert load_scenario(ROOT / "scenarios" / "tr1.yaml").reference_fix == [
+        {"knob": "vcpu_pin", "target": "t2", "value": "2"},
+        {"knob": "emulator_pin", "target": "t2", "value": "2"},
+    ]
 
 
 class RestartFake:

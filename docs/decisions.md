@@ -196,6 +196,37 @@ Decision: (b). Screening ships in the final runs. The Dec 2 checks (both screeni
 6. Delivery is two PRs: the engine (S1) and the agent wiring (S2).
 Decided by / date: Najam, 2026-11-30
 
+## 18. Post-reset skip length
+
+Question: how many windows after each reset are measured and dropped, now that the guest timers are fixed?
+Why it matters: every dropped window is qualification and episode time spent measuring nothing; too few and the post-reset spike leaks into the clean segment.
+Options: (a) keep 20; (b) cut to 8.
+Facts: Session 4c (results/session4c-20261201): after the timer fixes, all 120 job-queue lines across 20 resets are empty, and the spike is gone from window 6 to 7 in 8 of 8 runs. The first window seen after a reset is about window 7.
+Recommendation: (b), from Madhav's Session 4c email.
+Decision: (b). Skip 8. The code default (`DEFAULT_SKIP_WINDOWS`, qualify's `--skip-windows`) is still 20, so Session 5 passes 8 to `qualify_queue.sh` by hand on both testbeds; changing the default is a separate PR.
+Decided by / date: Najam, 2026-12-02 (email "Hyperion: Dec 2 decisions and your tasks")
+
+## 19. Final model, per-episode cap and final-run budget
+
+Question: which model runs the final episodes, with what per-episode cap and total budget (decision 2 left these to the pilot)?
+Why it matters: under #35 an episode that hits the cap counts as a wrong diagnosis, so the cap and the model are chosen together, and the budget decides how many episodes fit.
+Options: Opus 5.5, Sonnet 5.5 or Haiku 5.5 as the engineer; the reviewer on the same model or on Opus (the CLI default); a $1 or $2 cap.
+Facts: Hamza's pilot (Dec 3; 39 replay episodes on 13 dev recordings, one per model, $8.71, screening on, `--no-strict-tools`). Correct cause on D2: Opus 2 of 9, Sonnet 4 of 9, Haiku 5 of 9, all within noise (the D1 recordings show no fault, so D1 scores say nothing). Cost per episode, mean and max: Opus $0.51 and $0.64, Sonnet $0.15 and $0.32, Haiku $0.011 and $0.019. The governor reserves about $0.42 per Opus call, so a $1 cap stops Opus at about $0.60; 7 of 13 Opus episodes stopped without a report. No model used screening. Nemotron was not run. Replay reads every experiment as "no change", so hardware costs are unknown until Session 6. The final runs hold about 47 to 71 LLM episodes, depending on how many scenarios qualify.
+Recommendation: Sonnet 5.5 for engineer and reviewer, cap $1, Console limit $40.
+Decision: as recommended. Sonnet 5.5 for both the engineer and the reviewer; per-episode cap $1; the team's Console spend limit goes from $15 to $40, rechecked against Session 6's real costs on Dec 5. The finals stay on Claude, since Nemotron was not piloted.
+Decided by / date: Najam, 2026-12-03 (email to Hamza, Dec 4)
+
+## 20. Session 5 run rules
+
+Question: in what order do the two testbeds qualify, and how are attempts numbered?
+Why it matters: decision 7 gives one attempt per scenario per testbed, so an attempt spent on a broken setup is lost, and the experiment-length decision needs real D2 and D4 windows early.
+Facts: D2 qualifies on najam-1 and D4 on madhav-1. The held-out undo scripts (#49) merged before Nathan's check of their contents, and the within-reset detrend relies on them. D1 and D7 already have attempts on madhav-1 from Sessions 3 and 4 under the old design.
+Decision:
+1. D2 runs first on najam-1 and D4 first on madhav-1.
+2. Held-out scenarios run last on both testbeds, after Nathan's check of #49.
+3. A scenario with an earlier attempt on a testbed runs as the next attempt number. The decision 7 amendment is the documented fix that allows the re-run, and every attempt is reported.
+Decided by / date: Najam, 2026-12-04 (email "Session 5: the split, and four things before you start madhav-1's queue")
+
 ## 21. D10's goal metric
 
 Question: which of t1's fio write latencies is D10's goal, wr_p99_us (as written) or wr_p999_us?
@@ -204,4 +235,4 @@ Options: (a) keep wr_p99_us; (b) wr_p999_us.
 Facts: Najam's Dec 3 runs on najam-1 (FIO_RATE 4m, one 18-window block per condition, two passes in reverse order), under D10's fault against normal writeback: wr_p99 rose 6% and 8%, wr_p999 rose 47% and 71%. wr_p999 also moved 13% between the two normal blocks, so the size of the rise is rough. This metric was chosen after seeing these numbers, and the report says so. D10's cause is writeback bursts, which show in the tail. The guard and the analysis count wr_p999_us as a latency goal, so t1's wr_mbps stays watched.
 Recommendation: (b).
 Decision: (b).
-Decided by / date:
+Decided by / date: Najam, 2026-12-04

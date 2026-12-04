@@ -299,6 +299,16 @@ def test_anthropic_llm_request_shape():
     assert resp.usage.cache_read_input_tokens == 50
 
 
+def test_screen_changes_is_sent_without_strict_and_every_other_tool_with_it():
+    beta = FakeMessages(response=fake_response())
+    client = SimpleNamespace(beta=SimpleNamespace(messages=beta), messages=FakeMessages())
+    AnthropicLlm(client=client).create("s", [], TOOL_DEFS, 100)
+    sent = {t["name"]: t.get("strict") for t in beta.params["tools"]}
+    assert "screen_changes" in sent and sent.pop("screen_changes") is None
+    assert sent and all(v is True for v in sent.values())
+    assert all("strict" not in t for t in TOOL_DEFS)
+
+
 def test_anthropic_llm_without_fallbacks_uses_plain_endpoint():
     plain = FakeMessages(response=fake_response())
     client = SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages()), messages=plain)

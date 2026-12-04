@@ -21,7 +21,13 @@ task:
       max_memory_mib: 2048
 kind: tradeoff
 true_cause: cpu
-reference_fix: []
+reference_fix:
+- knob: vcpu_pin
+  target: t2
+  value: '2'
+- knob: emulator_pin
+  target: t2
+  value: '2'
 injector: scripts/injectors/tr1.sh
 split: dev
-notes: Conflict between tenants. The fairness rule enforces t2's limit.
+notes: 'Conflict between tenants. The fairness rule enforces t2''s limit. Injected: busy t2 pinned onto t1''s CPUs 1 and 3. Reference fix: t2 and its emulator threads back on CPU 2.'
