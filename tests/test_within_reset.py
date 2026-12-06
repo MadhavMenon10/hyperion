@@ -10,7 +10,7 @@ from hyperion import qualstats
 from hyperion.backend.kvm import FileMetricsSource
 from hyperion.catalog import load_catalog
 from hyperion.cli import _parser, main
-from hyperion.models import HostMetrics, TenantMetrics, WindowMetrics
+from hyperion.models import Change, HostMetrics, TenantMetrics, WindowMetrics
 from hyperion.qualify import qualify_within_reset, scripted_within_reset
 from hyperion.scenario import load_scenario, scripted_backend
 
@@ -168,12 +168,12 @@ def test_a_restart_knob_is_restarted_after_the_fix_and_after_the_restore():
     assert out["fix_ok"] is True
 
 
-def test_a_scenario_without_a_loss_to_find_has_no_fixed_segment_and_no_verdict():
+def test_a_scenario_without_a_loss_to_find_has_no_fixed_segment_and_takes_the_do_nothing_verdict():
     scenario = load_scenario(N1)
     start_reset, inject = scripted_within_reset(scenario, load_catalog(), scripted_backend)
     out = qualify_within_reset(scenario, load_catalog(), start_reset, inject, windows=4, settle_windows=1)
     assert out["design"]["segments"] == ["clean", "settle_faulted", "faulted", "settle_clean_end", "clean_end"]
-    assert out["qualified"] is None and out["fixed_mean"] is None
+    assert isinstance(out["qualified"], bool) and out["fixed_mean"] is None and out["kind_rule"].startswith("do_nothing, healthy")
 
 
 def test_the_saved_output_is_json_and_every_segment_window_loads():
@@ -420,3 +420,65 @@ def test_within_reset_uses_the_testbeds_noise_floor(tmp_path, monkeypatch):
 
     out = qualify_within_reset(scenario, load_catalog(), on_najam, inject, windows=4, settle_windows=1)
     assert "log(1 + 7.5%)" in out["rule"]
+
+
+def _kind_run(scenario, levels, inject_value=None, improve_fix=None, sigma=0.0, seed=0, undo=False):
+    rng = random.Random(seed)
+
+    def start_reset():
+        return ResetBackend(scenario.task.goal, levels, "2", 1.0, lambda: math.exp(rng.gauss(0.0, sigma)))
+
+    def inject(backend):
+        if inject_value is not None:
+            backend.value = inject_value
+
+    def undo_step(backend):
+        if undo:
+            backend.value = "2"
+        return undo
+
+    return qualify_within_reset(scenario, load_catalog(), start_reset, inject, undo=undo_step, improve_fix=improve_fix)
+
+
+def _improve():
+    return load_scenario(D2).model_copy(update={"kind": "improve", "true_cause": "none", "reference_fix": []})
+
+
+def test_improve_qualifies_when_the_expert_fix_beats_the_segment_before_it_by_more_than_the_noise():
+    better = [Change(knob="vcpu_pin", target="t2", value="3")]
+    out = _kind_run(_improve(), {"2": 1000.0, "3": 800.0}, improve_fix=better, sigma=0.01)
+    assert out["fix_source"] == "expert profile" and out["kind"] == "improve"
+    assert out["improve_ok"] is True and out["qualified"] is True
+    assert "fixed" in out["design"]["segments"] and out["gain_lcb"] > 0
+
+
+def test_improve_fails_when_the_expert_fix_changes_nothing_and_skips_values_the_gate_refuses():
+    fix = [Change(knob="vcpu_pin", target="t2", value="3"), Change(knob="vcpu_pin", target="t2", value="0")]
+    out = _kind_run(_improve(), {"2": 1000.0, "3": 1000.0}, improve_fix=fix, sigma=0.01)
+    assert out["qualified"] is False and out["improve_ok"] is False
+    assert len(out["fix_skipped"]) == 1 and "vcpu_pin on t2" in out["fix_skipped"][0]
+
+
+def test_improve_without_any_fix_cannot_qualify():
+    out = _kind_run(_improve(), {"2": 1000.0}, sigma=0.01)
+    assert out["qualified"] is False and out["improve_ok"] is None and "fixed" not in out["design"]["segments"]
+
+
+def test_healthy_do_nothing_qualifies_only_when_the_clean_segments_are_stable():
+    n1 = load_scenario(N1)
+    assert _kind_run(n1, {"2": 1000.0}, sigma=0.002)["qualified"] is True
+    noisy = _kind_run(n1, {"2": 1000.0}, sigma=0.6, seed=3)
+    assert noisy["noise_log_sd"] > math.log1p(0.03) and noisy["qualified"] is False
+
+
+def test_do_nothing_outside_tuning_qualifies_on_the_signal_test_alone():
+    n2 = load_scenario(N1).model_copy(update={"true_cause": "outside_tuning"})
+    out = _kind_run(n2, {"2": 1000.0, "1": 2000.0}, inject_value="1", sigma=0.01, undo=True)
+    assert out["signal_ok"] is True and out["qualified"] is True and out["fix_ok"] is False
+    flat = _kind_run(n2, {"2": 1000.0, "1": 1000.0}, inject_value="1", sigma=0.01, undo=True)
+    assert flat["qualified"] is False
+
+
+def test_diagnose_verdict_is_unchanged_by_the_kind_rules():
+    out, _ = run(resets=6, sigma=0.01)
+    assert out["qualified"] is (out["signal_ok"] and out["fix_ok"]) and out["kind_rule"].startswith("diagnose")

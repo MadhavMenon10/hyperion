@@ -236,3 +236,16 @@ Facts: Najam's Dec 3 runs on najam-1 (FIO_RATE 4m, one 18-window block per condi
 Recommendation: (b).
 Decision: (b).
 Decided by / date: Najam, 2026-12-04
+
+## 22. What counts toward Gate 2: improve and do-nothing scenarios
+
+Question: do improve (G) and do-nothing (N) scenarios count toward Gate 2's 12 qualified scenarios, and if so, by what rule?
+Why it matters: decision 7 only defines qualification for scenarios with a fault and a fix, so qualify gave G and N no verdict. With D6 failed on najam-1 (its fault does not reach memcached) and D8 cut, qualify can judge exactly 12 scenarios (D1 to D5, D7, D9 to D12, X1, TR1), so every one would have to pass. The claim covers "recovers or improves", and the do-nothing scenarios test restraint, so leaving them out also narrows what the 12 stand for.
+Options: (a) only diagnose and tradeoff scenarios count; (b) G and N count under a rule written now, before madhav-1's and the held-out results are in; (c) Gate 2 becomes a checkpoint and the report states however many qualify.
+Facts: Session 5 on najam-1 (Dec 4): G2 and N2 ran with no verdict. N2's within-reset noise read 481% because nothing undid its overload, so its final clean segment was still overloaded. The rule is chosen after D6 failed and before any G or N result was judged; the report says so.
+Decision: (b), with (c) as the fallback if fewer than 12 still qualify. Every kind uses the within-reset design and one attempt per scenario per testbed, with every attempt reported (decision 7). Runs before this rule gave G and N no verdict, so they are reported as exploratory and are not attempts.
+- Diagnose and tradeoff: unchanged (decision 7).
+- Improve (G): the fix is the scenario's `reference_fix`, or the expert static profile (src/hyperion/data/profiles.yaml) when it has none. Values the gate refuses are skipped and listed. The scenario qualifies if the one-sided 95% lower bound of the mean per-reset log gain, fixed against the faulted segment just before it (the G injectors change nothing, so that segment is clean), is at least 3 x the noise the signal test uses (the larger of the within-reset SD and log(1 + floor%)). A scenario's owner may write a `reference_fix` for a G scenario before its run, never after.
+- Do-nothing, healthy (`true_cause: none`, N1): qualifies if the within-reset noise is at most the testbed floor, so a harmful change would show.
+- Do-nothing, outside tuning (`true_cause: outside_tuning`): qualifies on the signal test alone, since by design no setting fixes it. This needs an undo step so the final clean segment is clean; N2 gets one (restore the offered load).
+Decided by / date: Najam, 2026-12-06

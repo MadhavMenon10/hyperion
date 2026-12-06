@@ -216,6 +216,7 @@ def qualify_within_reset(
     settle_windows: int = DEFAULT_SETTLE_WINDOWS,
     attempt: int = 1,
     skip_windows: int = DEFAULT_SKIP_WINDOWS,
+    improve_fix: list[Change] | None = None,
 ) -> dict[str, Any]:
     if resets < MIN_RESETS:
         raise ValueError(f"--resets must be at least {MIN_RESETS}, got {resets}: fewer resets cannot give a trustworthy noise estimate")
@@ -226,6 +227,17 @@ def qualify_within_reset(
     goal = scenario.task.goal
     state = EpisodeState(scenario.task)
     fix = [Change(**f) for f in scenario.reference_fix]
+    fix_source = "reference_fix"
+    skipped: list[str] = []
+    if scenario.kind == "improve" and not fix and improve_fix:
+        fix_source = "expert profile"
+        for c in improve_fix:
+            spec = catalog.get(c.knob)
+            reasons = [f"unknown knob {c.knob}"] if spec is None else check_value(spec, c, state)
+            if reasons:
+                skipped.extend(f"{c.knob} on {c.target}: {r}" for r in reasons)
+            else:
+                fix.append(c)
     problems: list[str] = []
     knobs: dict[str, KnobSpec] = {}
     for c in fix:
@@ -304,6 +316,8 @@ def qualify_within_reset(
     faulted = fmean(p["faulted"] for p in per_reset)
     fixed = fmean(p["fixed"] for p in per_reset) if has_fix else None
     expects_loss = scenario.kind in ("diagnose", "tradeoff")
+    gain = qualstats.gain_within_reset(per_reset, goal.direction, stats["noise_used"], MIN_SIGNAL_TO_NOISE) if has_fix else None
+    qualified, kind_rule = _kind_verdict(scenario, stats, gain, has_fix)
     perm = stats["permutation_p"]
     interval = stats["recovery_fieller_ci"]
     numbers = [w.window for x in records for w in x["windows"]]
@@ -318,7 +332,14 @@ def qualify_within_reset(
         "loss_pct": round(harm_pct(faulted, base, goal.direction), 2),
         "recovery": _round(stats["recovery"], 3),
         "reference_fix_problems": problems,
-        "qualified": bool(stats["signal_ok"] and stats["fix_ok"]) if expects_loss else None,
+        "kind": scenario.kind,
+        "fix_source": fix_source,
+        "fix_skipped": skipped,
+        "qualified": qualified,
+        "kind_rule": kind_rule,
+        "gain_log_mean": None if gain is None else round(gain["gain_log_mean"], 4),
+        "gain_lcb": None if gain is None else round(gain["gain_lcb"], 4),
+        "improve_ok": None if gain is None else gain["improve_ok"],
         "rule": (
             f"within-reset design (docs/decisions.md entry 7): every reset measures clean, faulted, fixed and a final clean segment, and only "
             f"per-reset differences are pooled over {resets} resets. screening rule: the one-sided 95% lower bound of the mean per-reset log loss "
@@ -361,6 +382,23 @@ def qualify_within_reset(
         "recovery_fieller_ci": None if interval is None else [round(x, 3) for x in interval],
         "permutation_p": {"loss": _round(perm["loss"], 4), "recovery": _round(perm["recovery"], 4)},
     }
+
+
+def _kind_verdict(scenario: Scenario, stats: dict[str, Any], gain: dict[str, Any] | None, has_fix: bool) -> tuple[bool, str]:
+    if scenario.kind in ("diagnose", "tradeoff"):
+        return bool(stats["signal_ok"] and stats["fix_ok"]), "diagnose and tradeoff (decision 7): the signal test and the recovery test must both pass"
+    if scenario.kind == "improve":
+        rule = (
+            f"improve (decision 22): the fix is the scenario's reference_fix, or the expert profile when it has none. The one-sided 95% "
+            f"lower bound of the mean per-reset log gain, fixed against the faulted segment just before it, must be at least "
+            f"{MIN_SIGNAL_TO_NOISE} x the noise used by the signal test"
+        )
+        return bool(has_fix and gain is not None and gain["improve_ok"]), rule
+    if scenario.true_cause == "none":
+        rule = "do_nothing, healthy (decision 22): the within-reset noise must be at most the testbed floor, so a harmful change would show"
+        return bool(stats["noise_log_sd"] <= stats["noise_floor_log"]), rule
+    rule = "do_nothing, outside tuning (decision 22): the signal test alone; there is no fix test, since by design no setting fixes it"
+    return bool(stats["signal_ok"]), rule
 
 
 def scripted_within_reset(scenario: Scenario, catalog: Catalog, start: Callable[[Scenario], Backend]) -> tuple[Callable[[], Backend], Callable[[Backend], None]]:

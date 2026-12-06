@@ -26,6 +26,7 @@ from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig, HeldOutRefused
 from hyperion.llm import RecordingLlm, ScriptedLlm
+from hyperion.models import Change
 from hyperion.noise import noise_study
 from hyperion.qualify import (
     DEFAULT_RESETS,
@@ -38,6 +39,7 @@ from hyperion.record_calibration import record_calibration
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.skip import DEFAULT_SKIP_WINDOWS
 from hyperion.snapshot import snapshot_evidence
+from hyperion.space import load_profile, resolve_profile
 from hyperion.testbed import begin_reset, prepare, run_injector, run_undo
 from hyperion.tuners import TUNERS
 
@@ -335,7 +337,16 @@ def _qualify_within(args, scenario, clean) -> dict:
             return bool(run_undo(testbed, scenario))
 
         drop = _drop_backlog
-    return qualify_within_reset(scenario, catalog, start_reset, inject, drop, undo, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows)
+    improve_fix = _expert_changes(scenario, catalog) if scenario.kind == "improve" and not scenario.reference_fix else None
+    return qualify_within_reset(
+        scenario, catalog, start_reset, inject, drop, undo, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows,
+        improve_fix=improve_fix,
+    )
+
+
+def _expert_changes(scenario, catalog) -> list[Change]:
+    values = resolve_profile(load_profile("expert")["values"], catalog, scenario.task)
+    return [Change(knob=knob, target=target, value=value) for (knob, target), value in sorted(values.items())]
 
 
 def cmd_qualify(args) -> int:

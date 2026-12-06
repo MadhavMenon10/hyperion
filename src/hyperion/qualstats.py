@@ -315,3 +315,13 @@ def analyze_within_reset(
     out["fix_ok"] = c_lcb > 0
     out["permutation_p"]["recovery"] = sign_flip_p(contrast)
     return out
+
+
+def gain_within_reset(resets: list[dict[str, float]], direction: Direction, noise_used: float, signal_ratio: float = 3.0) -> dict[str, Any]:
+    s = direction_sign(direction)
+    before = _logs([r["faulted"] for r in resets], "faulted")
+    after = _logs([r["fixed"] for r in resets], "fixed")
+    gain = [s * (b - a) for b, a in zip(before, after, strict=True)]
+    mean, _, lcb = mean_lcb(gain)
+    threshold = signal_ratio * noise_used
+    return {"gain_log_mean": mean, "gain_lcb": lcb, "gain_threshold": threshold, "improve_ok": lcb >= threshold}
