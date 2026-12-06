@@ -236,3 +236,12 @@ Facts: Najam's Dec 3 runs on najam-1 (FIO_RATE 4m, one 18-window block per condi
 Recommendation: (b).
 Decision: (b).
 Decided by / date: Najam, 2026-12-04
+
+## 23. Held-out causes disclosed before the first held-out run; the agent takes bug fixes only
+
+Question: what may change in the agent now that the held-out causes have been seen?
+Why it matters: decision 16 lets the agent change freely until the first held-out final run, on the assumption that whoever changes it has not seen the held-out answers. The held-out results are only believable if the agent was not shaped by them.
+Facts: On 2026-12-06, the #49 contents check (a PR comment, in this public repository, and an email to Najam, Hamza and Madhav) described what each held-out injector does for D3, D5, D7, D9, D10, D11 and D12. Najam, Hamza and Najam's Claude session have read it. Madhav wrote those injectors. Before that, Najam and his Claude session had already seen D10's values while resolving the #39 conflict (Dec 3) and its write-latency effect (Dec 3 to 4). No held-out final run has started.
+Options: (a) keep decision 16 as is; (b) from now until the first held-out final run, the agent takes bug fixes only; (c) freeze the agent now.
+Decision: (b). From 2026-12-06 the agent's prompts, tools and logic change only to fix a clear bug, with each fix and its reason logged here before it merges. Examples that qualify: a request the API rejects (#53), or a tool description that states the wrong cost (the screen_changes "Costs 2 experiments" text, against decision 17). Nothing new that could be shaped by knowing the held-out causes. Decision 16 still applies once the first held-out final run starts. The report states this disclosure and the rule.
+Decided by / date: Najam, 2026-12-06
