@@ -466,9 +466,30 @@ def test_improve_without_any_fix_cannot_qualify():
 
 def test_healthy_do_nothing_qualifies_only_when_the_clean_segments_are_stable():
     n1 = load_scenario(N1)
-    assert _kind_run(n1, {"2": 1000.0}, sigma=0.002)["qualified"] is True
+    quiet = _kind_run(n1, {"2": 1000.0}, sigma=0.002)
+    assert quiet["qualified"] is True and quiet["loss_ucb"] < quiet["signal_threshold_log"]
     noisy = _kind_run(n1, {"2": 1000.0}, sigma=0.6, seed=3)
     assert noisy["noise_log_sd"] > math.log1p(0.03) and noisy["qualified"] is False
+
+
+def test_healthy_do_nothing_fails_when_its_scenario_segment_does_harm_even_on_a_quiet_box():
+    n1 = load_scenario(N1)
+    harmful = _kind_run(n1, {"2": 1000.0, "1": 1100.0}, inject_value="1", sigma=0.002, undo=True)
+    assert harmful["noise_log_sd"] <= math.log1p(0.03)
+    assert harmful["loss_ucb"] >= harmful["signal_threshold_log"] and harmful["qualified"] is False
+
+
+def test_healthy_do_nothing_still_qualifies_when_its_scenario_segment_changes_nothing_harmful():
+    n1 = load_scenario(N1)
+    harmless = _kind_run(n1, {"2": 1000.0, "1": 1000.0}, inject_value="1", sigma=0.002, undo=True)
+    assert harmless["qualified"] is True and harmless["signal_ok"] is False
+
+
+def test_the_no_harm_bound_mirrors_the_signal_bound_around_the_mean_loss():
+    resets = [{"clean": 1000.0, "faulted": 1000.0 * f, "clean_end": 1000.0 * e} for f, e in ((1.01, 1.0), (1.03, 1.01), (0.99, 0.99), (1.02, 1.0), (1.0, 1.01), (1.04, 1.0))]
+    stats = qualstats.analyze_within_reset(resets, "minimize", 3.0, 3.0, 0.75)
+    assert stats["loss_ucb"] - stats["loss_log_mean"] == pytest.approx(stats["loss_log_mean"] - stats["loss_lcb"])
+    assert stats["no_harm_ok"] is (stats["loss_ucb"] < stats["signal_threshold"])
 
 
 def test_do_nothing_outside_tuning_qualifies_on_the_signal_test_alone():

@@ -315,7 +315,6 @@ def qualify_within_reset(
     base = fmean(reference)
     faulted = fmean(p["faulted"] for p in per_reset)
     fixed = fmean(p["fixed"] for p in per_reset) if has_fix else None
-    expects_loss = scenario.kind in ("diagnose", "tradeoff")
     gain = qualstats.gain_within_reset(per_reset, goal.direction, stats["noise_used"], MIN_SIGNAL_TO_NOISE) if has_fix else None
     qualified, kind_rule = _kind_verdict(scenario, stats, gain, has_fix)
     perm = stats["permutation_p"]
@@ -373,6 +372,7 @@ def qualify_within_reset(
         "noise_sd_ci": [round(x, 4) for x in stats["noise_sd_ci"]],
         "loss_log_mean": round(stats["loss_log_mean"], 4),
         "loss_lcb": round(stats["loss_lcb"], 4),
+        "loss_ucb": round(stats["loss_ucb"], 4),
         "detrended": stats["detrended"],
         "detrend_note": detrend_note,
         "drift_log_mean": round(stats["drift_log_mean"], 4),
@@ -395,8 +395,12 @@ def _kind_verdict(scenario: Scenario, stats: dict[str, Any], gain: dict[str, Any
         )
         return bool(has_fix and gain is not None and gain["improve_ok"]), rule
     if scenario.true_cause == "none":
-        rule = "do_nothing, healthy (decision 22): the within-reset noise must be at most the testbed floor, so a harmful change would show"
-        return bool(stats["noise_log_sd"] <= stats["noise_floor_log"]), rule
+        rule = (
+            f"do_nothing, healthy (decision 22): the within-reset noise must be at most the testbed floor, so a harmful change would show, "
+            f"and the one-sided 95% upper bound of the mean per-reset log loss (scenario segment against clean) must be below "
+            f"{MIN_SIGNAL_TO_NOISE} x the noise used by the signal test, so the scenario itself does no detectable harm"
+        )
+        return bool(stats["noise_log_sd"] <= stats["noise_floor_log"] and stats["no_harm_ok"]), rule
     rule = "do_nothing, outside tuning (decision 22): the signal test alone; there is no fix test, since by design no setting fixes it"
     return bool(stats["signal_ok"]), rule
 

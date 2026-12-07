@@ -225,6 +225,9 @@ def analyze_within_reset(
     signal_ok: the one-sided 95% lower bound (t, R - 1 df) of the mean per-reset log loss, log faulted minus log clean in
     the bad direction, is at least signal_ratio times max(noise, log(1 + floor%)). The same screening rule as
     the across-reset design (docs/decisions.md entry 7), with the noise now measured where the comparison is made.
+    no_harm_ok: the mirror of signal_ok for healthy do-nothing scenarios (decision 22): the one-sided 95% upper bound of
+    the same mean per-reset log loss is below signal_ratio times the noise, so harm as large as the signal threshold is
+    ruled out.
     fix_ok: a one-sided 95% t-test (R - 1 df) that the mean per-reset contrast (faulted - fixed) - min_recovery x
     (faulted - clean), direction-signed, is above zero. Without "fixed" values the recovery fields are None and
     fix_ok is False.
@@ -275,6 +278,7 @@ def analyze_within_reset(
     noise_used = max(sd, floor)
     loss = [s * (f - c) for f, c in zip(faulted_logs, start, strict=True)]
     loss_mean, _, loss_lcb = mean_lcb(loss)
+    loss_ucb = 2 * loss_mean - loss_lcb
     threshold = signal_ratio * noise_used
     drift = [s * d for d in diffs]
     drift_mean = fmean(drift)
@@ -287,8 +291,10 @@ def analyze_within_reset(
         "noise_used": noise_used,
         "loss_log_mean": loss_mean,
         "loss_lcb": loss_lcb,
+        "loss_ucb": loss_ucb,
         "signal_threshold": threshold,
         "signal_ok": loss_lcb >= threshold,
+        "no_harm_ok": loss_ucb < threshold,
         "detrended": detrended,
         "drift_log_mean": drift_mean,
         "drift_log_ci": (drift_mean - drift_half, drift_mean + drift_half),
