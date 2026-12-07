@@ -89,7 +89,7 @@ def test_the_reset_steps_never_restart_the_collector():
 
 
 def test_no_injector_starts_a_workload_its_scenario_lists():
-    tools = {"fio": "fio ", "stressng": "stress-ng", "iperf3": "iperf3"}
+    tools = {"fio": "fio ", "stressng": "stress-ng", "iperf3": "iperf3", "kvlarge": "start_loadgen"}
     for path in sorted((ROOT / "scenarios").glob("*.yaml")):
         sc = load_scenario(path)
         if not sc.workloads or not (ROOT / sc.injector).exists():
@@ -139,3 +139,26 @@ def test_an_episode_result_records_the_scenario_workloads():
     assert tuner.run()["workloads"] == []
     g2 = load_scenario(CATALOG_DIR / "g2.yaml")
     assert g2.task.workloads == ["stressng"]
+
+
+def test_every_workload_type_has_a_start_case_in_start_workloads():
+    from typing import get_args
+
+    from hyperion.models import Workload
+
+    text = (ROOT / "scripts" / "testbed" / "start_workloads.sh").read_text()
+    for w in get_args(Workload):
+        assert f"        {w}) " in text, f"start_workloads.sh has no case for {w}"
+
+
+def test_d6_reaches_memcached_with_a_latency_goal_and_a_large_working_set():
+    d6 = load_scenario(ROOT / "scenarios" / "d6.yaml")
+    assert d6.workloads == ["kvlarge"] and d6.task.goal.metric == "p99_us" and d6.task.goal.direction == "minimize"
+    injector = (ROOT / d6.injector).read_text()
+    assert "stress-ng" not in injector and "setmem t1" in injector
+    workloads = (ROOT / "scripts" / "testbed" / "workloads.sh").read_text()
+    keys = int(workloads.split('KV_LARGE_KEYS:-')[1].split('}')[0])
+    size = int(workloads.split('KV_LARGE_VALUE_BYTES:-')[1].split('}')[0])
+    balloon = int(injector.split('D6_BALLOON_MIB:-')[1].split('}')[0])
+    working_set_mib = keys * size / 2**20
+    assert 512 <= working_set_mib <= 800 and balloon < working_set_mib

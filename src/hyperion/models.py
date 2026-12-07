@@ -82,7 +82,7 @@ class Goal(Strict):
     target: float | None = None
 
 
-Workload = Literal["fio", "stressng", "iperf3"]
+Workload = Literal["fio", "stressng", "iperf3", "kvlarge"]
 
 
 class Task(Strict):
