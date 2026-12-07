@@ -249,3 +249,12 @@ Decision: (b), with (c) as the fallback if fewer than 12 still qualify. Every ki
 - Do-nothing, healthy (`true_cause: none`, N1): qualifies if the within-reset noise is at most the testbed floor, so a harmful change would show, and the one-sided 95% upper bound of the mean per-reset log loss (scenario segment against clean) is below 3 x the noise the signal test uses, so the scenario itself does no detectable harm. The second part is the mirror of the signal test; Madhav proposed it in review (#56), since the noise check alone never looks at the scenario segment.
 - Do-nothing, outside tuning (`true_cause: outside_tuning`): qualifies on the signal test alone, since by design no setting fixes it. This needs an undo step so the final clean segment is clean; N2 gets one (restore the offered load).
 Decided by / date: Najam, 2026-12-06
+
+## 23. Held-out causes disclosed before the first held-out run; the agent takes bug fixes only
+
+Question: what may change in the agent now that the held-out causes have been seen?
+Why it matters: decision 16 lets the agent change freely until the first held-out final run, on the assumption that whoever changes it has not seen the held-out answers. The held-out results are only believable if the agent was not shaped by them.
+Facts: On 2026-12-06, the #49 contents check (a PR comment, in this public repository, and an email to Najam, Hamza and Madhav) described what each held-out injector does for D3, D5, D7, D9, D10, D11 and D12. Najam, Hamza and Najam's Claude session have read it. Madhav wrote those injectors. Before that, Najam and his Claude session had already seen D10's values while resolving the #39 conflict (Dec 3) and its write-latency effect (Dec 3 to 4). No held-out final run has started.
+Options: (a) keep decision 16 as is; (b) from now until the first held-out final run, the agent takes bug fixes only; (c) freeze the agent now.
+Decision: (b). From 2026-12-06 the agent's prompts, tools and logic change only to fix a clear bug, with each fix and its reason logged here before it merges. Examples that qualify: a request the API rejects (#53), or a tool description that states the wrong cost (the screen_changes "Costs 2 experiments" text, against decision 17). Nothing new that could be shaped by knowing the held-out causes. Decision 16 still applies once the first held-out final run starts. The report states this disclosure and the rule.
+Decided by / date: Najam, 2026-12-06
