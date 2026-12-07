@@ -1,0 +1,30 @@
+2026-12-04T23:08:18Z queue start: d4 skip=8 attempt=1 commit=8068c6f
+2026-12-04T23:08:18Z D4 started
+2026-12-05T00:21:03Z D4 rc=1 72min {"qualified":false,"loss_pct":0.17,"noise_log_sd_pct":0.29,"drift_log_mean":-0.0017,"recovery":-0.227,"signal_ok":false,"fix_ok":false}
+2026-12-05T00:21:03Z queue done
+2026-12-05T00:21:03Z queue start: d1 skip=8 attempt=2 commit=8068c6f
+2026-12-05T00:21:03Z D1 started
+2026-12-05T01:33:46Z D1 rc=1 72min {"qualified":false,"loss_pct":-0.33,"noise_log_sd_pct":0,"drift_log_mean":0,"recovery":1.507,"signal_ok":false,"fix_ok":false}
+2026-12-05T01:33:46Z queue done
+2026-12-05T01:33:46Z queue start: x1 g1 n1 d3 d11 skip=8 attempt=1 commit=8068c6f
+2026-12-05T01:33:46Z X1 started
+2026-12-05T02:46:25Z X1 rc=0 72min {"qualified":true,"loss_pct":55.88,"noise_log_sd_pct":0.29,"drift_log_mean":-0.0017,"recovery":1.051,"signal_ok":true,"fix_ok":true}
+2026-12-05T02:46:25Z G1 started
+2026-12-05T03:40:55Z G1 rc=0 54min {"qualified":null,"loss_pct":0,"noise_log_sd_pct":0.29,"drift_log_mean":0.0017,"recovery":null,"signal_ok":false,"fix_ok":false}
+2026-12-05T03:40:55Z N1 started
+2026-12-05T04:35:29Z N1 rc=0 54min {"qualified":null,"loss_pct":0,"noise_log_sd_pct":0.29,"drift_log_mean":0.0017,"recovery":null,"signal_ok":false,"fix_ok":false}
+2026-12-05T04:35:29Z D3 started
+2026-12-05T05:48:10Z D3 rc=1 72min {"qualified":false,"loss_pct":-7.93,"noise_log_sd_pct":3.77,"drift_log_mean":-0.0199,"recovery":1.385,"signal_ok":false,"fix_ok":false}
+2026-12-05T05:48:10Z D11 started
+2026-12-05T07:00:52Z D11 rc=1 72min {"qualified":false,"loss_pct":-6.3,"noise_log_sd_pct":9.49,"drift_log_mean":-0.0597,"recovery":0.491,"signal_ok":false,"fix_ok":false}
+2026-12-05T07:00:52Z queue done
+2026-12-05T07:00:52Z queue start: d7 skip=8 attempt=2 commit=8068c6f
+2026-12-05T07:00:52Z D7 started
+2026-12-05T08:13:36Z D7 rc=1 72min {"qualified":false,"loss_pct":-2.46,"noise_log_sd_pct":0.41,"drift_log_mean":0.0033,"recovery":0.85,"signal_ok":false,"fix_ok":false}
+2026-12-05T08:13:36Z queue done
+2026-12-05T08:13:36Z queue start: g3 n3 skip=8 attempt=1 commit=8068c6f
+2026-12-05T08:13:36Z G3 started
+2026-12-05T09:08:12Z G3 rc=0 54min {"qualified":null,"loss_pct":0.59,"noise_log_sd_pct":0.4,"drift_log_mean":0.0015,"recovery":null,"signal_ok":false,"fix_ok":false}
+2026-12-05T09:08:12Z N3 started
+2026-12-05T10:02:45Z N3 rc=0 54min {"qualified":null,"loss_pct":177.89,"noise_log_sd_pct":70.18,"drift_log_mean":0.9917,"recovery":null,"signal_ok":false,"fix_ok":false}
+2026-12-05T10:02:45Z queue done
