@@ -258,3 +258,17 @@ Facts: On 2026-12-06, the #49 contents check (a PR comment, in this public repos
 Options: (a) keep decision 16 as is; (b) from now until the first held-out final run, the agent takes bug fixes only; (c) freeze the agent now.
 Decision: (b). From 2026-12-06 the agent's prompts, tools and logic change only to fix a clear bug, with each fix and its reason logged here before it merges. Examples that qualify: a request the API rejects (#53), or a tool description that states the wrong cost (the screen_changes "Costs 2 experiments" text, against decision 17). Nothing new that could be shaped by knowing the held-out causes. Decision 16 still applies once the first held-out final run starts. The report states this disclosure and the rule.
 Decided by / date: Najam, 2026-12-06
+
+## 24. Redesigning scenarios that fail qualification, held-out included
+
+Question: may a scenario that failed qualification get a new design, and may held-out scenarios too?
+Why it matters: decision 7 gives one attempt per scenario per testbed, and decision 20 allows a re-run only with a documented fix. Most failures so far are scenarios whose fault does not reach t1, not testbed problems, so without new designs the held-out test rests on D9 and D10 alone.
+Facts: As of 2026-12-07, D2, TR1, D9, D10, X1 and N2 qualified. D1 (attempt 2), D4, D5, D6, D12, G2 and held-out D3, D7 and D11 failed; most show no effect on t1 at 2,500 rps, and in D3 and D7 t1 ran faster when faulted. madhav-1's clean level held at 1,075 to 1,108 us across all 60 resets, so the testbed is not the cause. The professor moved the deadline to about 2026-12-20. No tuner has run on any held-out scenario. Qualification only tests whether a fault and its fix move the goal; no tuner is involved.
+Options: (a) no redesigns; failed scenarios are cut and reported. (b) one documented redesign per scenario. (c) as many documented redesigns as needed, under the rules below.
+Decision: (c).
+1. Only the scenario's author changes it.
+2. A held-out redesign is proposed and reviewed by what changes in the scenario files only, never by what the fault does, and Najam reviews it blind (decision 23 records what has already been seen).
+3. Each redesign runs as the next attempt number on its testbed (decision 20, item 3). Every attempt, failed ones included, is logged and reported.
+4. Scenarios freeze when the first held-out final run starts. No change to a scenario is ever based on how a tuner did on it.
+Gate 2 has fewer than 12 qualified scenarios, so decision 22's fallback applies: it is a checkpoint, and the report states the count.
+Decided by / date: Najam, 2026-12-07 (team email "Hyperion: new deadline (Dec 20), revised plan, and held-out redesigns")
