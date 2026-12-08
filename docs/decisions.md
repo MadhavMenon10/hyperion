@@ -281,6 +281,7 @@ Facts: the Session 4b recordings (madhav-1, 2026-11-29) were made before guest c
 Decision:
 1. The rule runs on new recordings made on each testbed from main as of 2026-12-07 or later: one N1 recording (healthy) and one D2 recording, each made with `hyperion record-calibration --idle-windows 680 --skip-windows 8`. At block length 12 and stride T/3, 680 windows give the 39 pieces the rule asks for.
 2. Where stride T gives fewer than 39 pieces, the rule uses stride T/3 (`--stride-divisor 3`), as section 14.6 already allows.
-3. The candidate order, conditions 1 to 3 and their thresholds, and the state rule in section 7.2 (thresholds frozen, assigned from dev scenarios' qualification windows) are unchanged.
-4. The Session 4b recordings stay on their results branch and are reported as the earlier testbed regime. They are not used for the length decision.
+3. Condition 2 assumes a real fix that cuts p99 by at least 40% (D2's Session 3 size), but the dev fixes now measure about 34 to 38% (from Session 5 loss and recovery: D2 on najam-1, TR1 on najam-1, X1 on madhav-1). Condition 2 therefore uses each state's dev scenarios' real faulted and fixed windows at the fix size they measured, and the report gives that size next to the power. Smaller fixes are harder to detect, so this can only make condition 2 stricter.
+4. The candidate order, conditions 1 and 3 and the 80% power threshold of condition 2, and the state rule in section 7.2 (thresholds frozen, assigned from dev scenarios' qualification windows) are unchanged.
+5. The Session 4b recordings stay on their results branch and are reported as the earlier testbed regime. They are not used for the length decision.
 Decided by / date: Najam, 2026-12-07
