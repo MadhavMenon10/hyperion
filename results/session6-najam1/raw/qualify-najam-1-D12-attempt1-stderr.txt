@@ -1,0 +1,1 @@
+warning: no noise floor for scenario D12 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
