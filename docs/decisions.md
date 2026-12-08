@@ -272,3 +272,15 @@ Decision: (c).
 4. Scenarios freeze when the first held-out final run starts. No change to a scenario is ever based on how a tuner did on it.
 Gate 2 has fewer than 12 qualified scenarios, so decision 22's fallback applies: it is a checkpoint, and the report states the count.
 Decided by / date: Najam, 2026-12-07 (team email "Hyperion: new deadline (Dec 20), revised plan, and held-out redesigns")
+
+## 25. Which recordings the experiment-length rule uses
+
+Question: the experiment-length rule (PR #10, section 14.6) names Session 4b's recordings. Are they still the right data?
+Why it matters: the rule decides how long the agent's experiments are in the finals, and it may change only by an entry here, made before the data is scored.
+Facts: the Session 4b recordings (madhav-1, 2026-11-29) were made before guest clocks were synced on every reset and guest timers were stopped (#12, #17, #23), before the post-reset skip moved to 8 windows (decision 49) and before within-reset qualification. Each holds 500 idle windows, enough for 39 pieces at block length 3 only. najam-1 has no recordings, and calibration is per testbed (section 10 of the design note). The testbeds are quieter now: across 2,592 windows of N1, G1, D4 and D1 qualification on madhav-1 (Dec 4-5) no window was above 1.5 times its run's median, against A/A swings of about 10% in the 4b D2 recording. Scored against that recording, X1's real fix is detected 1.4% of the time at block length 3, which reflects the old noise, not the current testbed. The validation tools only cut pieces at stride T; stride T/3 was added to #10 (c3dd0bf).
+Decision:
+1. The rule runs on new recordings made on each testbed from main as of 2026-12-07 or later: one N1 recording (healthy) and one D2 recording, each made with `hyperion record-calibration --idle-windows 680 --skip-windows 8`. At block length 12 and stride T/3, 680 windows give the 39 pieces the rule asks for.
+2. Where stride T gives fewer than 39 pieces, the rule uses stride T/3 (`--stride-divisor 3`), as section 14.6 already allows.
+3. The candidate order, conditions 1 to 3 and their thresholds, and the state rule in section 7.2 (thresholds frozen, assigned from dev scenarios' qualification windows) are unchanged.
+4. The Session 4b recordings stay on their results branch and are reported as the earlier testbed regime. They are not used for the length decision.
+Decided by / date: Najam, 2026-12-07
