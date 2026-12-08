@@ -107,6 +107,7 @@ def _parser() -> argparse.ArgumentParser:
     cal.add_argument("--block-windows", type=int, default=3, help="the design's block length, which fixes the default shapes interleaved_b<N> and before_after_w<2N>")
     cal.add_argument("--shape", action="append", default=[], help="design shape, for example interleaved_b3 or before_after_w6 (default: the interleaved and the restart-only shape for --block-windows)")
     cal.add_argument("--skip-windows", type=int, default=SKIP_WINDOWS, help="drop windows numbered this or below in each --state recording, the spike after a reset (default 20)")
+    cal.add_argument("--stride-divisor", type=int, default=1, help="pieces advance by T divided by this (1: stride T; 3: stride T/3, which section 14.6 allows when a recording is too short)")
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
@@ -300,7 +301,7 @@ def cmd_calibrate(args) -> int:
     testbed_id = args.testbed_id or (_testbed_id(args) if args.testbed else DEFAULT_TESTBED_ID)
     shapes = args.shape or experiment_shapes(args.block_windows)
     try:
-        calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), skip_windows=args.skip_windows)
+        calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), skip_windows=args.skip_windows, stride_divisor=args.stride_divisor)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     calibration.data["stall_indices"] = indices

@@ -188,3 +188,14 @@ def test_rotated_folds_leave_out_the_neighbours_of_each_fold():
     assert tests == 20 and rate == 0.05
     assert cal < 16
     assert vv.rotated_fp([0.1] * 3, 5)[0] is None
+
+
+def test_rotated_folds_leave_out_every_overlapping_neighbour():
+    ratios = [0.0] * 30
+    ratios[9] = 9.0
+    ratios[14] = 5.0
+    fp_t, tests_t, _ = vv.rotated_fp(ratios, 5, gap=1)
+    fp_t3, tests_t3, _ = vv.rotated_fp(ratios, 5, gap=5)
+    assert tests_t == tests_t3 == 30
+    assert round(fp_t * 30) == 1
+    assert round(fp_t3 * 30) == 2

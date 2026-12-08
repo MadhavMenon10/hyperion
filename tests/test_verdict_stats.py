@@ -278,6 +278,18 @@ def test_pieces_are_built_like_live_experiments():
     assert len(vs.piece_ratios(ws[:24], GOAL, LAYOUT, "window_mean")) == 1
 
 
+def test_stride_thirds_cuts_three_times_the_pieces_and_is_recorded_in_the_calibration():
+    ws = [window(i, 100.0 + (i % 7)) for i in range(12 + 5 * 12)]
+    assert len(vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean", stride_divisor=3)) == 13
+    assert vs.overlap_gap(LAYOUT, 1) == 1 and vs.overlap_gap(LAYOUT, 3) == 5
+    with pytest.raises(ValueError):
+        vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean", stride_divisor=5)
+    cal = vs.build_calibration("t", GOAL, {"healthy": ws}, ["interleaved_b3"], {"S": "healthy"}, stride_divisor=3)
+    shape = cal.data["shapes"]["interleaved_b3"]
+    assert shape["stride_divisor"] == 3 and shape["states"]["healthy"]["pieces"] == 13
+    assert vs.build_calibration("t", GOAL, {"healthy": ws}, ["interleaved_b3"], {"S": "healthy"}).data["shapes"]["interleaved_b3"]["states"]["healthy"]["pieces"] == 5
+
+
 def test_final_runs_are_refused_without_a_complete_calibration():
     scenarios = [("S-healthy", GOAL)]
     assert vs.final_problems(None, scenarios, ["interleaved_b3"], "t")

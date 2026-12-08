@@ -113,16 +113,16 @@ def rank_stats(test, cal):
     return float(np.mean([t > thr for t in test])), len(test), len(cal)
 
 
-def rotated_fp(ratios, folds):
-    """Each fold of contiguous pieces against the maximum of the others, leaving out the pieces next to the fold because
-    they share windows with it."""
+def rotated_fp(ratios, folds, gap=1):
+    """Each fold of contiguous pieces against the maximum of the others, leaving out the gap pieces on each side of the
+    fold because they share windows with it (1 at stride T; more at a shorter stride)."""
     n = len(ratios)
     edges = np.linspace(0, n, folds + 1).astype(int)
     hits = tests = 0
     cal_sizes = []
     for f in range(folds):
         lo, hi = edges[f], edges[f + 1]
-        cal = [r for j, r in enumerate(ratios) if j < lo - 1 or j > hi]
+        cal = [r for j, r in enumerate(ratios) if j < lo - gap or j > hi - 1 + gap]
         if len(cal) < 5 or hi == lo:
             continue
         hits += sum(ratios[j] > max(cal) for j in range(lo, hi))
@@ -131,9 +131,9 @@ def rotated_fp(ratios, folds):
     return (float(hits / tests) if tests else None), int(tests), (float(np.mean(cal_sizes)) if cal_sizes else 0.0)
 
 
-def half_split(ratios):
+def half_split(ratios, gap=0):
     h = len(ratios) // 2
-    first, second = ratios[:h], ratios[h:]
+    first, second = ratios[:h], ratios[h + gap:]
     out = {}
     if len(first) >= 5 and len(second) >= 5:
         out["first half calibrates, second half tests"] = rank_stats(second, first)
@@ -231,19 +231,22 @@ def validate(args):
     idle = vs.load_recording(Path(args.recording), skip)
     statistic = vs.stretch_statistic(idle, goal) if idle else "window_mean"
     report["statistic"] = statistic
-    ratios = vs.piece_ratios(idle, goal, layout, statistic)
+    ratios = vs.piece_ratios(idle, goal, layout, statistic, stride_divisor=args.stride_divisor)
+    gap = vs.overlap_gap(layout, args.stride_divisor)
     report["pieces"] = len(ratios)
-    print(f"\nidle stretch: {len(idle)} windows after the skip, statistic {statistic}, {len(ratios)} calibration pieces")
+    report["stride_divisor"] = args.stride_divisor
+    stride_note = "" if args.stride_divisor == 1 else f", stride T/{args.stride_divisor} ({gap} neighbouring pieces left out on each side of a test fold)"
+    print(f"\nidle stretch: {len(idle)} windows after the skip, statistic {statistic}, {len(ratios)} calibration pieces{stride_note}")
     if len(ratios) < 6:
         need = vs.BASELINE_WINDOWS + sum(n for _, n in layout)
         msg = f"too few windows for calibration pieces: a piece needs {need} contiguous windows after the skip, and a useful calibration needs at least 19 pieces"
         print(msg)
         report["notes"].append(msg)
         return report
-    fp, tests, cal = rotated_fp(ratios, args.folds)
+    fp, tests, cal = rotated_fp(ratios, args.folds, gap)
     report["rotated_fp"] = {"rate": fp, "tests": tests, "mean_calibration_pieces": cal, "target": 1 / (cal + 1) if cal else None}
     print(f"rotated folds: false positive rate {100 * fp:.1f}% over {tests} test pieces with about {cal:.0f} calibration pieces each (target {100 / (cal + 1):.1f}%, SE {100 * se(fp, tests):.1f})")
-    for name, (rate, n_test, n_cal) in half_split(ratios).items():
+    for name, (rate, n_test, n_cal) in half_split(ratios, gap - 1).items():
         report.setdefault("half_splits", {})[name] = {"rate": rate, "tests": n_test, "calibration_pieces": n_cal}
         print(f"{name}: {100 * rate:.1f}% of {n_test} tests against {n_cal} calibration pieces (target {100 / (n_cal + 1):.1f}%)")
 
@@ -308,6 +311,7 @@ def main(argv=None):
     ap.add_argument("--block-windows", type=int, default=3)
     ap.add_argument("--skip-windows", type=int, default=None, help=f"default {vs.SKIP_WINDOWS}; applies to the recording and raw runs, not to saved qualify windows")
     ap.add_argument("--folds", type=int, default=5)
+    ap.add_argument("--stride-divisor", type=int, default=1, help="pieces advance by T divided by this (1: stride T; 3: stride T/3, allowed by section 14.6 when the recording is too short)")
     ap.add_argument("--pseudo", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=20261129)
     ap.add_argument("--out", type=Path)

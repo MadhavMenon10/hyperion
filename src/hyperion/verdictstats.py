@@ -279,12 +279,17 @@ def piece_ratios(
     layout: Sequence[tuple[Literal["old", "new"], int]],
     statistic: Statistic,
     baseline_windows: int = BASELINE_WINDOWS,
+    stride_divisor: int = 1,
 ) -> list[float]:
     """Pseudo A/A pieces cut from one no-change stretch. A piece is built like a live experiment: its own
     baseline_windows preceding windows are the baseline, and the next T windows are labelled by the design's layout
-    (the labels are arbitrary because nothing changed). Pieces advance by T, so a piece's baseline overlaps the
-    previous piece's design windows."""
+    (the labels are arbitrary because nothing changed). Pieces advance by T / stride_divisor (T by default, so a piece's
+    baseline overlaps the previous piece's design windows; 3 gives the stride T/3 that section 14.6 allows when a
+    stretch is too short, and neighbouring pieces then share more windows)."""
     length = sum(n for _, n in layout)
+    if stride_divisor < 1 or length % stride_divisor:
+        raise ValueError(f"stride_divisor {stride_divisor} must divide the design length {length}")
+    stride = length // stride_divisor
     ratios: list[float] = []
     for run in contiguous_runs(windows):
         start = 0
@@ -297,8 +302,15 @@ def piece_ratios(
             spread = baseline_spread_pct(base, goal)
             if old is not None and new is not None and spread:
                 ratios.append(relative_effect(old, new, goal.direction) / spread)
-            start += length
+            start += stride
     return ratios
+
+
+def overlap_gap(layout: Sequence[tuple[Literal["old", "new"], int]], stride_divisor: int = 1, baseline_windows: int = BASELINE_WINDOWS) -> int:
+    """How many neighbouring pieces on each side share windows with a piece cut by piece_ratios."""
+    length = sum(n for _, n in layout)
+    stride = length // stride_divisor
+    return -(-(baseline_windows + length) // stride) - 1
 
 
 def split_layout(windows: Sequence[WindowMetrics], layout: Sequence[tuple[Literal["old", "new"], int]]) -> list[Segment]:
@@ -368,6 +380,7 @@ def build_calibration(
     scenario_states: dict[str, str] | None = None,
     created: str = "",
     skip_windows: int = SKIP_WINDOWS,
+    stride_divisor: int = 1,
 ) -> Calibration:
     """Build the calibration from no-change stretches, one per state. Every state in one shape must use the same statistic."""
     out: dict[str, Any] = {}
@@ -377,11 +390,17 @@ def build_calibration(
         for state, windows in stretches.items():
             statistic = stretch_statistic(windows, goal)
             statistics.add(statistic)
-            ratios = piece_ratios(windows, goal, layout_for(shape), statistic)
+            ratios = piece_ratios(windows, goal, layout_for(shape), statistic, stride_divisor=stride_divisor)
             states[state] = {"ratios": [round(r, 4) for r in ratios], "pieces": len(ratios), "windows": len(windows)}
         if len(statistics) != 1:
             raise ValueError("the stretches do not all have histograms; every state must use the same statistic")
-        out[shape] = {"washout": WASHOUT, "statistic": statistics.pop(), "baseline_windows": BASELINE_WINDOWS, "states": states}
+        out[shape] = {
+            "washout": WASHOUT,
+            "statistic": statistics.pop(),
+            "baseline_windows": BASELINE_WINDOWS,
+            "stride_divisor": stride_divisor,
+            "states": states,
+        }
     data = {
         "version": CALIBRATION_VERSION,
         "testbed_id": testbed_id,
