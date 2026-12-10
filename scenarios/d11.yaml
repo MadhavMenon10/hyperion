@@ -1,9 +1,9 @@
 task:
   scenario_id: D11
-  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its p99 latency low.
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its median latency low.
   goal:
     tenant: t1
-    metric: p99_us
+    metric: p50_us
     direction: minimize
   tenants:
     t1:

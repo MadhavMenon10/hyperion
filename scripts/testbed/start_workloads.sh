@@ -6,7 +6,8 @@
 #   scripts/testbed/start_workloads.sh fio stressng iperf3
 #
 # Metrics: fio -> t1.wr_p99_us, stressng -> t2.batch_ops_s, iperf3 -> t3.net_gbps,
-# kvlarge -> t1.p99_us (the load generator restarted over a large key set)
+# kvlarge -> t1.p99_us (the load generator restarted over a large key set),
+# kvhigh -> t1.rps (the load generator restarted at KV_HIGH_RATE)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/workloads.sh"
@@ -23,7 +24,7 @@ metric_ready() { # tenant metric
 }
 
 if [[ $# -eq 0 ]]; then
-    echo "usage: start_workloads.sh <fio|stressng|iperf3|kvlarge> [...]" >&2
+    echo "usage: start_workloads.sh <fio|stressng|iperf3|kvlarge|kvhigh> [...]" >&2
     exit 2
 fi
 
@@ -34,7 +35,8 @@ for name in "$@"; do
         stressng) start_stressng; WANT[stressng]="t2 batch_ops_s" ;;
         iperf3) start_iperf3_server; start_iperf3_client; WANT[iperf3]="t3 net_gbps" ;;
         kvlarge) start_kvlarge; WANT[kvlarge]="t1 p99_us" ;;
-        *) echo "unknown workload: $name (want fio, stressng, iperf3, kvlarge)" >&2; exit 2 ;;
+        kvhigh) start_kvhigh; WANT[kvhigh]="t1 rps" ;;
+        *) echo "unknown workload: $name (want fio, stressng, iperf3, kvlarge, kvhigh)" >&2; exit 2 ;;
     esac
 done
 

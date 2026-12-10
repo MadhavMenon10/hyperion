@@ -89,7 +89,7 @@ def test_the_reset_steps_never_restart_the_collector():
 
 
 def test_no_injector_starts_a_workload_its_scenario_lists():
-    tools = {"fio": "fio ", "stressng": "stress-ng", "iperf3": "iperf3", "kvlarge": "start_loadgen"}
+    tools = {"fio": "fio ", "stressng": "stress-ng", "iperf3": "iperf3", "kvlarge": "start_loadgen", "kvhigh": "start_loadgen"}
     for path in sorted((ROOT / "scenarios").glob("*.yaml")):
         sc = load_scenario(path)
         if not sc.workloads or not (ROOT / sc.injector).exists():
