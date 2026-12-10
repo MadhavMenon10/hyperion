@@ -258,3 +258,52 @@ Facts: On 2026-12-06, the #49 contents check (a PR comment, in this public repos
 Options: (a) keep decision 16 as is; (b) from now until the first held-out final run, the agent takes bug fixes only; (c) freeze the agent now.
 Decision: (b). From 2026-12-06 the agent's prompts, tools and logic change only to fix a clear bug, with each fix and its reason logged here before it merges. Examples that qualify: a request the API rejects (#53), or a tool description that states the wrong cost (the screen_changes "Costs 2 experiments" text, against decision 17). Nothing new that could be shaped by knowing the held-out causes. Decision 16 still applies once the first held-out final run starts. The report states this disclosure and the rule.
 Decided by / date: Najam, 2026-12-06
+
+## 24. Redesigning scenarios that fail qualification, held-out included
+
+Question: may a scenario that failed qualification get a new design, and may held-out scenarios too?
+Why it matters: decision 7 gives one attempt per scenario per testbed, and decision 20 allows a re-run only with a documented fix. Most failures so far are scenarios whose fault does not reach t1, not testbed problems, so without new designs the held-out test rests on D9 and D10 alone.
+Facts: As of 2026-12-07, D2, TR1, D9, D10, X1 and N2 qualified. D1 (attempt 2), D4, D6, G2 and held-out D3, D5, D7, D11 and D12 failed; most show no effect on t1 at 2,500 rps, and in D3 and D7 t1 ran faster when faulted. madhav-1's clean level held at 1,075 to 1,108 us across all 60 resets, so the testbed is not the cause. The professor moved the deadline to about 2026-12-20. No tuner has run on any held-out scenario. Qualification only tests whether a fault and its fix move the goal; no tuner is involved.
+Options: (a) no redesigns; failed scenarios are cut and reported. (b) one documented redesign per scenario. (c) as many documented redesigns as needed, under the rules below.
+Decision: (c).
+1. Only the scenario's author changes it.
+2. A held-out redesign is proposed and reviewed by what changes in the scenario files only, never by what the fault does, and Najam reviews it blind (decision 23 records what has already been seen).
+3. Each redesign runs as the next attempt number on its testbed (decision 20, item 3). Every attempt, failed ones included, is logged and reported.
+4. Scenarios freeze when the first held-out final run starts. No change to a scenario is ever based on how a tuner did on it. A redesign that has not qualified by then is cut and reported.
+Outcome so far (2026-12-09): the author (Madhav, who wrote D1, D3 to D7, D11 and D12) found no version of D3 or D4 that keeps its cause and its reference fix on this testbed, so both are cut and reported. Redesigns of D1, D5, D6, D7, D11 and D12 are on branches.
+Gate 2 has fewer than 12 qualified scenarios, so decision 22's fallback applies: it is a checkpoint, and the report states the count.
+Decided by / date: Najam, 2026-12-07 (team email "Hyperion: new deadline (Dec 20), revised plan, and held-out redesigns")
+
+## 25. Which recordings the experiment-length rule uses
+
+Question: the experiment-length rule (PR #10, section 14.6) names Session 4b's recordings. Are they still the right data?
+Why it matters: the rule decides how long the agent's experiments are in the finals, and it may change only by an entry here, made before the data is scored.
+Facts: the Session 4b recordings (madhav-1, 2026-11-29) were made before guest clocks were synced on every reset and guest timers were stopped (#12, #17, #23), before the post-reset skip moved to 8 windows (decision 18) and before within-reset qualification. Each holds 500 idle windows, enough for 39 pieces at block length 3 only. najam-1 has no recordings, and calibration is per testbed (section 10 of the design note). The testbeds are quieter now: across 2,592 windows of N1, G1, D4 and D1 qualification on madhav-1 (Dec 4-5) no window was above 1.5 times its run's median, against A/A swings of about 10% in the 4b D2 recording. Scored against that recording, X1's real fix is detected 1.4% of the time at block length 3, which reflects the old noise, not the current testbed. The validation tools only cut pieces at stride T; stride T/3 was added to #10 (c3dd0bf).
+Decision:
+1. The rule runs on new recordings made on each testbed from main as of 2026-12-07 or later: one N1 recording (healthy) and one D2 recording, each made with `hyperion record-calibration --idle-windows 680 --skip-windows 8`. 680 windows is sized for the longest candidate: at block length 12 and stride T/3 it gives the 39 pieces the rule asks for, so every candidate length can be tested.
+2. Where stride T gives fewer than 39 pieces, the rule uses stride T/3 (`--stride-divisor 3`), as section 14.6 already allows.
+3. Condition 2 assumes a real fix that cuts p99 by at least 40% (D2's Session 3 size), but the dev fixes now measure about 34 to 38% (from Session 5 loss and recovery: D2 on najam-1, TR1 on najam-1, X1 on madhav-1). Condition 2 therefore uses each state's dev scenarios' real faulted and fixed windows at the fix size they measured, and the report gives that size next to the power. Smaller fixes are harder to detect, so this can only make condition 2 stricter.
+4. The candidate order, conditions 1 and 3 and the 80% power threshold of condition 2, and the state rule in section 7.2 (thresholds frozen, assigned from dev scenarios' qualification windows) are unchanged.
+5. The Session 4b recordings stay on their results branch and are reported as the earlier testbed regime. They are not used for the length decision.
+Decided by / date: Najam, 2026-12-07
+
+## 26. Wait after injection in the finals, and experiment length for the healthy state
+
+Question: how long should a final episode wait after the fault is injected before it measures its baseline, and how long are the agent's experiments in the healthy state?
+Why it matters: an experiment that runs while a fault is still settling can read the settling as an improvement, and the experiment length sets both false positives and power for every tuner.
+Facts (najam-1, Session 6, decision 25 recordings; dev scenarios only):
+1. Episodes inject the fault right after the reset (testbed.prepare), then skip `--skip-windows` windows (code default 20) and measure 12 baseline windows; the 30-minute clock starts before the skip.
+2. Faults are not steady at first. In the 680-window D2 recording, t1 p99 ran at 2 to 3 times its settled level in windows 18-25 and 36-41, then stayed within a few percent apart from one stretch near window 140 at about +19%. In TR1's qualification the faulted level was raised for about the first 12 windows of the faulted segment (12 to 30 windows after injection) in 4 of 6 resets. X1's repeating spike lands about 25 windows after injection. Clean and fixed segments stayed within about 2%.
+3. A no-op A/A change in the D2 recording (windows 26-37) was judged improved by the current verdict, because one of its old blocks hit a burst.
+4. D2 and TR1 are healthy by the stall index (section 7.2), as are both najam-1 recordings. At block length 3 with the baseline-scaled ratio, calibrated on the N1 recording: rotated-fold false positives 1.8%, A/A 0 of 6, faulted against faulted 10.0% (D2) and 3.4% (TR1) on qualification segments that include the onset, but 2.8% on D2's settled windows (after window 61). At block length 6 the settled figure is 6.1%. Power on D2's and TR1's real fixes (about 35%) is about 85% and 67%.
+5. No LLM episode has run on a testbed yet, so the time from injection to the agent's first experiment has not been measured.
+6. Qualification settles only 12 windows after injection, so its faulted segment covers roughly windows 12 to 36 after injection, which overlaps the onset bursts. A scenario could qualify on its onset alone and be weaker by window 48, when the finals start measuring (Madhav, review of #59). For D2 it holds: its settled level in the recording is about 52% above its clean level, the same loss qualification measured.
+Decision:
+1. Every final episode, for every tuner, waits 48 windows after injection before its baseline (`--skip-windows 48`). That covers the latest onset burst seen (window 41) with margin. Calibration settings and the qualifications already run are unchanged; redesign attempts follow item 4.
+2. The healthy state uses block length 3 (12-window experiments) with the baseline-scaled ratio, calibrated on each testbed's N1 recording. With the onset excluded it meets condition 1, narrowly (2.8% against 3%). This settles the open question of which recording calibrates a state that has two: the N1 recording, which is not in-sample for any fault.
+3. madhav-1 records N1, D2 and X1 (X1 is in the rare-spike state, which has no recording) under decision 25's settings, and its states are judged by the same rule. The outcome is added to this entry before the first final run.
+4. Redesign attempts settle 48 windows before the faulted segment (`hyperion qualify --settle-windows 48`), matching the finals.
+5. Scenarios already qualified are not re-run. The report gives each one's loss after window 48, from the do-nothing baseline's final episodes (on the faulted box from window 48 on) against the scenario's clean level from qualification.
+6. The report states the onset finding, the false A/A verdict, the thin condition-1 margin and the power on the real fixes.
+7. Not verified: that 48 windows covers the held-out faults' onsets (not examined, by design), and how soon the agent's first experiment starts.
+Decided by / date: Najam, 2026-12-09
