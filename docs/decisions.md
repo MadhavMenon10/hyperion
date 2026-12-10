@@ -285,3 +285,21 @@ Decision:
 4. The candidate order, conditions 1 and 3 and the 80% power threshold of condition 2, and the state rule in section 7.2 (thresholds frozen, assigned from dev scenarios' qualification windows) are unchanged.
 5. The Session 4b recordings stay on their results branch and are reported as the earlier testbed regime. They are not used for the length decision.
 Decided by / date: Najam, 2026-12-07
+
+## 26. Wait after injection in the finals, and experiment length for the healthy state
+
+Question: how long should a final episode wait after the fault is injected before it measures its baseline, and how long are the agent's experiments in the healthy state?
+Why it matters: an experiment that runs while a fault is still settling can read the settling as an improvement, and the experiment length sets both false positives and power for every tuner.
+Facts (najam-1, Session 6, decision 25 recordings; dev scenarios only):
+1. Episodes inject the fault right after the reset (testbed.prepare), then skip `--skip-windows` windows (code default 20) and measure 12 baseline windows; the 30-minute clock starts before the skip.
+2. Faults are not steady at first. In the 680-window D2 recording, t1 p99 ran at 2 to 3 times its settled level in windows 18-25 and 36-41, then stayed within a few percent apart from one stretch near window 140 at about +19%. In TR1's qualification the faulted level was raised for about the first 12 windows of the faulted segment (12 to 30 windows after injection) in 4 of 6 resets. X1's repeating spike lands about 25 windows after injection. Clean and fixed segments stayed within about 2%.
+3. A no-op A/A change in the D2 recording (windows 26-37) was judged improved by the current verdict, because one of its old blocks hit a burst.
+4. D2 and TR1 are healthy by the stall index (section 7.2), as are both najam-1 recordings. At block length 3 with the baseline-scaled ratio, calibrated on the N1 recording: rotated-fold false positives 1.8%, A/A 0 of 6, faulted against faulted 10.0% (D2) and 3.4% (TR1) on qualification segments that include the onset, but 2.8% on D2's settled windows (after window 61). At block length 6 the settled figure is 6.1%. Power on D2's and TR1's real fixes (about 35%) is about 85% and 67%.
+5. No LLM episode has run on a testbed yet, so the time from injection to the agent's first experiment has not been measured.
+Decision:
+1. Every final episode, for every tuner, waits 48 windows after injection before its baseline (`--skip-windows 48`). That covers the latest onset burst seen (window 41) with margin. Qualification and calibration settings are unchanged.
+2. The healthy state uses block length 3 (12-window experiments) with the baseline-scaled ratio, calibrated on each testbed's N1 recording. With the onset excluded it meets condition 1, narrowly (2.8% against 3%). This settles the open question of which recording calibrates a state that has two: the N1 recording, which is not in-sample for any fault.
+3. madhav-1 records N1, D2 and X1 (X1 is in the rare-spike state, which has no recording) under decision 25's settings, and its states are judged by the same rule. The outcome is added to this entry before the first final run.
+4. The report states the onset finding, the false A/A verdict, the thin condition-1 margin and the power on the real fixes.
+5. Not verified: that 48 windows covers the held-out faults' onsets (not examined, by design), and how soon the agent's first experiment starts.
+Decided by / date: Najam, 2026-12-09
