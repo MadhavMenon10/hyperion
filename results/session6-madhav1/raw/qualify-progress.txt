@@ -1,0 +1,16 @@
+2026-12-10T05:49:22Z calibration n1 started
+2026-12-10T06:54:49Z calibration n1 rc=0
+2026-12-10T06:54:49Z calibration d2 started
+2026-12-10T08:00:15Z calibration d2 rc=0
+2026-12-10T08:00:15Z calibration x1 started
+2026-12-10T09:05:46Z calibration x1 rc=0
+2026-12-10T09:05:46Z queue start: g1 n1 g3 n3 skip=8 attempt=1 commit=1c9cbbb
+2026-12-10T09:05:46Z G1 started
+2026-12-10T10:18:31Z G1 rc=1 72min {"qualified":false,"loss_pct":0.17,"noise_log_sd_pct":0.29,"drift_log_mean":-0.0017,"recovery":5.911,"signal_ok":false,"fix_ok":false}
+2026-12-10T10:18:31Z N1 started
+2026-12-10T11:13:06Z N1 rc=0 54min {"qualified":true,"loss_pct":0.17,"noise_log_sd_pct":0.5,"drift_log_mean":0.0017,"recovery":null,"signal_ok":false,"fix_ok":false}
+2026-12-10T11:13:06Z G3 started
+2026-12-10T12:25:48Z G3 rc=1 72min {"qualified":false,"loss_pct":0.96,"noise_log_sd_pct":1.11,"drift_log_mean":0.0044,"recovery":5.541,"signal_ok":false,"fix_ok":true}
+2026-12-10T12:25:48Z N3 started
+2026-12-10T13:20:23Z N3 rc=0 54min {"qualified":true,"loss_pct":167.89,"noise_log_sd_pct":4.62,"drift_log_mean":-0.0647,"recovery":null,"signal_ok":true,"fix_ok":false}
+2026-12-10T13:20:23Z queue done

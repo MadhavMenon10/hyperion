@@ -1,0 +1,24 @@
+warning: no noise floor for scenario X1 on testbed madhav-1 (testbeds/madhav-1/noise-floors.yaml); using 3.0
+{
+ "scenario_id": "X1",
+ "testbed_id": "madhav-1",
+ "goal": "t1.p99_us (minimize)",
+ "out": "/var/lib/hyperion/calibration/madhav-1-x1-s6.jsonl",
+ "skipped_windows": {
+  "count": 8,
+  "first": 7,
+  "last": 14
+ },
+ "baseline_windows": {
+  "count": 12,
+  "first": 15,
+  "last": 26
+ },
+ "idle_windows": {
+  "count": 680,
+  "first": 63,
+  "last": 742
+ },
+ "aa_improved": 0,
+ "aa_worse": 0
+}

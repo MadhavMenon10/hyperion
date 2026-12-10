@@ -1,0 +1,534 @@
+2026-12-04T23:06:30Z t1 guest_clock_behind_s 608418
+2026-12-04T23:06:31Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:06:33Z t2 guest_clock_behind_s 608414
+2026-12-04T23:06:34Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:06:35Z t3 guest_clock_behind_s 608413
+2026-12-04T23:06:37Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:08:29Z t1 guest_clock_behind_s 608565
+2026-12-04T23:08:30Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:08:32Z t2 guest_clock_behind_s 608548
+2026-12-04T23:08:34Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:08:35Z t3 guest_clock_behind_s 608535
+2026-12-04T23:08:36Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:20:37Z t1 guest_clock_behind_s 609292
+2026-12-04T23:20:38Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:20:39Z t2 guest_clock_behind_s 609275
+2026-12-04T23:20:41Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:20:42Z t3 guest_clock_behind_s 609263
+2026-12-04T23:20:44Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:32:44Z t1 guest_clock_behind_s 610020
+2026-12-04T23:32:45Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:32:46Z t2 guest_clock_behind_s 610002
+2026-12-04T23:32:48Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:32:49Z t3 guest_clock_behind_s 609990
+2026-12-04T23:32:51Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:44:50Z t1 guest_clock_behind_s 610746
+2026-12-04T23:44:51Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:44:53Z t2 guest_clock_behind_s 610729
+2026-12-04T23:44:55Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:44:56Z t3 guest_clock_behind_s 610717
+2026-12-04T23:44:58Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:56:58Z t1 guest_clock_behind_s 611473
+2026-12-04T23:56:59Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:57:01Z t2 guest_clock_behind_s 611457
+2026-12-04T23:57:03Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-04T23:57:04Z t3 guest_clock_behind_s 611444
+2026-12-04T23:57:05Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:09:05Z t1 guest_clock_behind_s 612200
+2026-12-05T00:09:06Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:09:08Z t2 guest_clock_behind_s 612184
+2026-12-05T00:09:10Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:09:11Z t3 guest_clock_behind_s 612171
+2026-12-05T00:09:13Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:21:14Z t1 guest_clock_behind_s 612929
+2026-12-05T00:21:15Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:21:16Z t2 guest_clock_behind_s 612912
+2026-12-05T00:21:18Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:21:19Z t3 guest_clock_behind_s 612900
+2026-12-05T00:21:21Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:33:21Z t1 guest_clock_behind_s 613656
+2026-12-05T00:33:22Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:33:23Z t2 guest_clock_behind_s 613639
+2026-12-05T00:33:25Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:33:26Z t3 guest_clock_behind_s 613627
+2026-12-05T00:33:28Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:45:29Z t1 guest_clock_behind_s 614384
+2026-12-05T00:45:30Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:45:31Z t2 guest_clock_behind_s 614367
+2026-12-05T00:45:33Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:45:34Z t3 guest_clock_behind_s 614355
+2026-12-05T00:45:35Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:57:34Z t1 guest_clock_behind_s 615110
+2026-12-05T00:57:35Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:57:37Z t2 guest_clock_behind_s 615094
+2026-12-05T00:57:39Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T00:57:40Z t3 guest_clock_behind_s 615081
+2026-12-05T00:57:41Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:09:41Z t1 guest_clock_behind_s 615836
+2026-12-05T01:09:42Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:09:44Z t2 guest_clock_behind_s 615820
+2026-12-05T01:09:45Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:09:46Z t3 guest_clock_behind_s 615807
+2026-12-05T01:09:47Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:21:47Z t1 guest_clock_behind_s 616562
+2026-12-05T01:21:48Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:21:50Z t2 guest_clock_behind_s 616546
+2026-12-05T01:21:52Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:21:53Z t3 guest_clock_behind_s 616533
+2026-12-05T01:21:55Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:33:55Z t1 guest_clock_behind_s 617291
+2026-12-05T01:33:56Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:33:58Z t2 guest_clock_behind_s 617274
+2026-12-05T01:33:59Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:34:00Z t3 guest_clock_behind_s 617261
+2026-12-05T01:34:02Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:46:02Z t1 guest_clock_behind_s 618018
+2026-12-05T01:46:03Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:46:04Z t2 guest_clock_behind_s 618001
+2026-12-05T01:46:06Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:46:07Z t3 guest_clock_behind_s 617988
+2026-12-05T01:46:08Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:58:08Z t1 guest_clock_behind_s 618744
+2026-12-05T01:58:09Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:58:11Z t2 guest_clock_behind_s 618727
+2026-12-05T01:58:12Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T01:58:13Z t3 guest_clock_behind_s 618714
+2026-12-05T01:58:15Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:10:15Z t1 guest_clock_behind_s 619471
+2026-12-05T02:10:16Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:10:17Z t2 guest_clock_behind_s 619454
+2026-12-05T02:10:19Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:10:20Z t3 guest_clock_behind_s 619441
+2026-12-05T02:10:21Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:22:21Z t1 guest_clock_behind_s 620196
+2026-12-05T02:22:22Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:22:24Z t2 guest_clock_behind_s 620180
+2026-12-05T02:22:25Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:22:26Z t3 guest_clock_behind_s 620168
+2026-12-05T02:22:27Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:34:27Z t1 guest_clock_behind_s 620923
+2026-12-05T02:34:28Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:34:30Z t2 guest_clock_behind_s 620907
+2026-12-05T02:34:31Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:34:32Z t3 guest_clock_behind_s 620893
+2026-12-05T02:34:34Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:46:34Z t1 guest_clock_behind_s 621650
+2026-12-05T02:46:35Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:46:37Z t2 guest_clock_behind_s 621633
+2026-12-05T02:46:38Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:46:39Z t3 guest_clock_behind_s 621620
+2026-12-05T02:46:40Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:55:39Z t1 guest_clock_behind_s 622195
+2026-12-05T02:55:40Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:55:41Z t2 guest_clock_behind_s 622178
+2026-12-05T02:55:43Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T02:55:44Z t3 guest_clock_behind_s 622165
+2026-12-05T02:55:46Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:04:45Z t1 guest_clock_behind_s 622740
+2026-12-05T03:04:45Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:04:47Z t2 guest_clock_behind_s 622724
+2026-12-05T03:04:48Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:04:49Z t3 guest_clock_behind_s 622711
+2026-12-05T03:04:51Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:13:50Z t1 guest_clock_behind_s 623286
+2026-12-05T03:13:51Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:13:52Z t2 guest_clock_behind_s 623268
+2026-12-05T03:13:54Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:13:55Z t3 guest_clock_behind_s 623256
+2026-12-05T03:13:57Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:22:55Z t1 guest_clock_behind_s 623831
+2026-12-05T03:22:56Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:22:58Z t2 guest_clock_behind_s 623815
+2026-12-05T03:22:59Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:23:00Z t3 guest_clock_behind_s 623802
+2026-12-05T03:23:01Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:31:59Z t1 guest_clock_behind_s 624376
+2026-12-05T03:32:00Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:32:01Z t2 guest_clock_behind_s 624358
+2026-12-05T03:32:03Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:32:04Z t3 guest_clock_behind_s 624345
+2026-12-05T03:32:05Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:41:05Z t1 guest_clock_behind_s 624920
+2026-12-05T03:41:06Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:41:07Z t2 guest_clock_behind_s 624903
+2026-12-05T03:41:09Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:41:10Z t3 guest_clock_behind_s 624891
+2026-12-05T03:41:11Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:50:10Z t1 guest_clock_behind_s 625465
+2026-12-05T03:50:11Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:50:13Z t2 guest_clock_behind_s 625449
+2026-12-05T03:50:15Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:50:16Z t3 guest_clock_behind_s 625436
+2026-12-05T03:50:18Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:59:17Z t1 guest_clock_behind_s 626012
+2026-12-05T03:59:18Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:59:20Z t2 guest_clock_behind_s 625996
+2026-12-05T03:59:22Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T03:59:23Z t3 guest_clock_behind_s 625984
+2026-12-05T03:59:24Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:08:23Z t1 guest_clock_behind_s 626559
+2026-12-05T04:08:24Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:08:25Z t2 guest_clock_behind_s 626542
+2026-12-05T04:08:27Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:08:28Z t3 guest_clock_behind_s 626529
+2026-12-05T04:08:29Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:17:27Z t1 guest_clock_behind_s 627103
+2026-12-05T04:17:28Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:17:30Z t2 guest_clock_behind_s 627087
+2026-12-05T04:17:31Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:17:32Z t3 guest_clock_behind_s 627073
+2026-12-05T04:17:34Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:26:33Z t1 guest_clock_behind_s 627648
+2026-12-05T04:26:34Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:26:36Z t2 guest_clock_behind_s 627632
+2026-12-05T04:26:37Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:26:38Z t3 guest_clock_behind_s 627619
+2026-12-05T04:26:40Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:35:40Z t1 guest_clock_behind_s 628195
+2026-12-05T04:35:40Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:35:42Z t2 guest_clock_behind_s 628178
+2026-12-05T04:35:44Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:35:45Z t3 guest_clock_behind_s 628166
+2026-12-05T04:35:46Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:47:46Z t1 guest_clock_behind_s 628922
+2026-12-05T04:47:47Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:47:48Z t2 guest_clock_behind_s 628905
+2026-12-05T04:47:50Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:47:51Z t3 guest_clock_behind_s 628892
+2026-12-05T04:47:53Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:59:53Z t1 guest_clock_behind_s 629648
+2026-12-05T04:59:54Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:59:56Z t2 guest_clock_behind_s 629632
+2026-12-05T04:59:57Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T04:59:58Z t3 guest_clock_behind_s 629619
+2026-12-05T05:00:00Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:11:59Z t1 guest_clock_behind_s 630375
+2026-12-05T05:12:00Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:12:02Z t2 guest_clock_behind_s 630359
+2026-12-05T05:12:04Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:12:05Z t3 guest_clock_behind_s 630345
+2026-12-05T05:12:06Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:24:07Z t1 guest_clock_behind_s 631102
+2026-12-05T05:24:07Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:24:09Z t2 guest_clock_behind_s 631085
+2026-12-05T05:24:11Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:24:12Z t3 guest_clock_behind_s 631073
+2026-12-05T05:24:13Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:36:13Z t1 guest_clock_behind_s 631829
+2026-12-05T05:36:14Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:36:15Z t2 guest_clock_behind_s 631812
+2026-12-05T05:36:17Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:36:18Z t3 guest_clock_behind_s 631799
+2026-12-05T05:36:19Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:48:19Z t1 guest_clock_behind_s 632555
+2026-12-05T05:48:19Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:48:21Z t2 guest_clock_behind_s 632538
+2026-12-05T05:48:23Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T05:48:24Z t3 guest_clock_behind_s 632525
+2026-12-05T05:48:26Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:00:26Z t1 guest_clock_behind_s 633281
+2026-12-05T06:00:27Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:00:29Z t2 guest_clock_behind_s 633264
+2026-12-05T06:00:31Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:00:32Z t3 guest_clock_behind_s 633252
+2026-12-05T06:00:34Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:12:35Z t1 guest_clock_behind_s 634010
+2026-12-05T06:12:36Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:12:37Z t2 guest_clock_behind_s 633993
+2026-12-05T06:12:39Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:12:40Z t3 guest_clock_behind_s 633981
+2026-12-05T06:12:41Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:24:41Z t1 guest_clock_behind_s 634736
+2026-12-05T06:24:42Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:24:44Z t2 guest_clock_behind_s 634720
+2026-12-05T06:24:45Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:24:46Z t3 guest_clock_behind_s 634708
+2026-12-05T06:24:47Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:36:47Z t1 guest_clock_behind_s 635463
+2026-12-05T06:36:48Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:36:49Z t2 guest_clock_behind_s 635446
+2026-12-05T06:36:51Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:36:52Z t3 guest_clock_behind_s 635433
+2026-12-05T06:36:53Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:48:53Z t1 guest_clock_behind_s 636188
+2026-12-05T06:48:54Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:48:56Z t2 guest_clock_behind_s 636172
+2026-12-05T06:48:58Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T06:48:59Z t3 guest_clock_behind_s 636159
+2026-12-05T06:49:01Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:01:01Z t1 guest_clock_behind_s 636917
+2026-12-05T07:01:02Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:01:04Z t2 guest_clock_behind_s 636901
+2026-12-05T07:01:06Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:01:07Z t3 guest_clock_behind_s 636887
+2026-12-05T07:01:09Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:13:10Z t1 guest_clock_behind_s 637646
+2026-12-05T07:13:11Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:13:12Z t2 guest_clock_behind_s 637628
+2026-12-05T07:13:14Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:13:15Z t3 guest_clock_behind_s 637616
+2026-12-05T07:13:16Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:25:17Z t1 guest_clock_behind_s 638372
+2026-12-05T07:25:17Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:25:19Z t2 guest_clock_behind_s 638355
+2026-12-05T07:25:20Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:25:21Z t3 guest_clock_behind_s 638342
+2026-12-05T07:25:23Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:37:24Z t1 guest_clock_behind_s 639099
+2026-12-05T07:37:25Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:37:26Z t2 guest_clock_behind_s 639082
+2026-12-05T07:37:28Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:37:29Z t3 guest_clock_behind_s 639070
+2026-12-05T07:37:30Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:49:31Z t1 guest_clock_behind_s 639826
+2026-12-05T07:49:32Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:49:34Z t2 guest_clock_behind_s 639810
+2026-12-05T07:49:36Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T07:49:37Z t3 guest_clock_behind_s 639797
+2026-12-05T07:49:38Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:01:38Z t1 guest_clock_behind_s 640554
+2026-12-05T08:01:39Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:01:41Z t2 guest_clock_behind_s 640537
+2026-12-05T08:01:43Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:01:44Z t3 guest_clock_behind_s 640524
+2026-12-05T08:01:45Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:13:46Z t1 guest_clock_behind_s 641282
+2026-12-05T08:13:47Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:13:48Z t2 guest_clock_behind_s 641264
+2026-12-05T08:13:50Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:13:51Z t3 guest_clock_behind_s 641252
+2026-12-05T08:13:53Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:22:52Z t1 guest_clock_behind_s 641827
+2026-12-05T08:22:53Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:22:55Z t2 guest_clock_behind_s 641811
+2026-12-05T08:22:56Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:22:57Z t3 guest_clock_behind_s 641798
+2026-12-05T08:22:59Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:31:58Z t1 guest_clock_behind_s 642373
+2026-12-05T08:31:59Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:32:01Z t2 guest_clock_behind_s 642357
+2026-12-05T08:32:02Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:32:03Z t3 guest_clock_behind_s 642344
+2026-12-05T08:32:05Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:41:05Z t1 guest_clock_behind_s 642920
+2026-12-05T08:41:06Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:41:07Z t2 guest_clock_behind_s 642903
+2026-12-05T08:41:09Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:41:10Z t3 guest_clock_behind_s 642891
+2026-12-05T08:41:12Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:50:10Z t1 guest_clock_behind_s 643466
+2026-12-05T08:50:11Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:50:13Z t2 guest_clock_behind_s 643450
+2026-12-05T08:50:15Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:50:16Z t3 guest_clock_behind_s 643436
+2026-12-05T08:50:18Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:59:16Z t1 guest_clock_behind_s 644012
+2026-12-05T08:59:17Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:59:19Z t2 guest_clock_behind_s 643996
+2026-12-05T08:59:20Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T08:59:21Z t3 guest_clock_behind_s 643982
+2026-12-05T08:59:23Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:08:22Z t1 guest_clock_behind_s 644557
+2026-12-05T09:08:23Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:08:25Z t2 guest_clock_behind_s 644541
+2026-12-05T09:08:26Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:08:27Z t3 guest_clock_behind_s 644529
+2026-12-05T09:08:28Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:17:27Z t1 guest_clock_behind_s 645103
+2026-12-05T09:17:28Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:17:29Z t2 guest_clock_behind_s 645085
+2026-12-05T09:17:31Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:17:32Z t3 guest_clock_behind_s 645073
+2026-12-05T09:17:33Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:26:31Z t1 guest_clock_behind_s 645647
+2026-12-05T09:26:32Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:26:34Z t2 guest_clock_behind_s 645631
+2026-12-05T09:26:35Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:26:36Z t3 guest_clock_behind_s 645617
+2026-12-05T09:26:38Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:35:37Z t1 guest_clock_behind_s 646192
+2026-12-05T09:35:38Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:35:40Z t2 guest_clock_behind_s 646176
+2026-12-05T09:35:42Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:35:43Z t3 guest_clock_behind_s 646163
+2026-12-05T09:35:44Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:44:42Z t1 guest_clock_behind_s 646738
+2026-12-05T09:44:43Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:44:45Z t2 guest_clock_behind_s 646722
+2026-12-05T09:44:47Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:44:48Z t3 guest_clock_behind_s 646709
+2026-12-05T09:44:50Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:53:49Z t1 guest_clock_behind_s 647285
+2026-12-05T09:53:50Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:53:51Z t2 guest_clock_behind_s 647268
+2026-12-05T09:53:53Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-05T09:53:54Z t3 guest_clock_behind_s 647255
+2026-12-05T09:53:55Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:47:28Z t1 guest_clock_behind_s 1064476
+2026-12-10T05:47:30Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:47:32Z t2 guest_clock_behind_s 1064472
+2026-12-10T05:47:33Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:47:35Z t3 guest_clock_behind_s 1064472
+2026-12-10T05:47:36Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:49:34Z t1 guest_clock_behind_s 1064629
+2026-12-10T05:49:35Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:49:37Z t2 guest_clock_behind_s 1064613
+2026-12-10T05:49:38Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T05:49:39Z t3 guest_clock_behind_s 1064600
+2026-12-10T05:49:41Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T06:54:59Z t1 guest_clock_behind_s 1068554
+2026-12-10T06:55:00Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T06:55:02Z t2 guest_clock_behind_s 1068537
+2026-12-10T06:55:04Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T06:55:05Z t3 guest_clock_behind_s 1068525
+2026-12-10T06:55:07Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T08:00:25Z t1 guest_clock_behind_s 1072481
+2026-12-10T08:00:26Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T08:00:28Z t2 guest_clock_behind_s 1072464
+2026-12-10T08:00:30Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T08:00:31Z t3 guest_clock_behind_s 1072452
+2026-12-10T08:00:33Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:05:57Z t1 guest_clock_behind_s 1076413
+2026-12-10T09:05:57Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:05:59Z t2 guest_clock_behind_s 1076396
+2026-12-10T09:06:00Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:06:01Z t3 guest_clock_behind_s 1076382
+2026-12-10T09:06:03Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:18:04Z t1 guest_clock_behind_s 1077139
+2026-12-10T09:18:05Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:18:06Z t2 guest_clock_behind_s 1077122
+2026-12-10T09:18:08Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:18:09Z t3 guest_clock_behind_s 1077110
+2026-12-10T09:18:10Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:30:10Z t1 guest_clock_behind_s 1077865
+2026-12-10T09:30:11Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:30:13Z t2 guest_clock_behind_s 1077849
+2026-12-10T09:30:15Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:30:16Z t3 guest_clock_behind_s 1077836
+2026-12-10T09:30:18Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:42:18Z t1 guest_clock_behind_s 1078594
+2026-12-10T09:42:19Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:42:20Z t2 guest_clock_behind_s 1078576
+2026-12-10T09:42:22Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:42:23Z t3 guest_clock_behind_s 1078564
+2026-12-10T09:42:25Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:54:26Z t1 guest_clock_behind_s 1079321
+2026-12-10T09:54:27Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:54:29Z t2 guest_clock_behind_s 1079304
+2026-12-10T09:54:30Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T09:54:31Z t3 guest_clock_behind_s 1079292
+2026-12-10T09:54:33Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:06:33Z t1 guest_clock_behind_s 1080049
+2026-12-10T10:06:34Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:06:36Z t2 guest_clock_behind_s 1080032
+2026-12-10T10:06:38Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:06:39Z t3 guest_clock_behind_s 1080019
+2026-12-10T10:06:40Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:18:40Z t1 guest_clock_behind_s 1080776
+2026-12-10T10:18:40Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:18:42Z t2 guest_clock_behind_s 1080759
+2026-12-10T10:18:44Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:18:45Z t3 guest_clock_behind_s 1080746
+2026-12-10T10:18:47Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:27:45Z t1 guest_clock_behind_s 1081322
+2026-12-10T10:27:46Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:27:47Z t2 guest_clock_behind_s 1081304
+2026-12-10T10:27:49Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:27:50Z t3 guest_clock_behind_s 1081291
+2026-12-10T10:27:52Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:36:51Z t1 guest_clock_behind_s 1081867
+2026-12-10T10:36:52Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:36:53Z t2 guest_clock_behind_s 1081849
+2026-12-10T10:36:55Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:36:56Z t3 guest_clock_behind_s 1081837
+2026-12-10T10:36:58Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:45:57Z t1 guest_clock_behind_s 1082413
+2026-12-10T10:45:57Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:45:59Z t2 guest_clock_behind_s 1082396
+2026-12-10T10:46:00Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:46:01Z t3 guest_clock_behind_s 1082383
+2026-12-10T10:46:03Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:55:02Z t1 guest_clock_behind_s 1082958
+2026-12-10T10:55:03Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:55:04Z t2 guest_clock_behind_s 1082941
+2026-12-10T10:55:06Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T10:55:07Z t3 guest_clock_behind_s 1082928
+2026-12-10T10:55:09Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:04:08Z t1 guest_clock_behind_s 1083503
+2026-12-10T11:04:09Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:04:11Z t2 guest_clock_behind_s 1083487
+2026-12-10T11:04:13Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:04:14Z t3 guest_clock_behind_s 1083474
+2026-12-10T11:04:16Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:13:15Z t1 guest_clock_behind_s 1084051
+2026-12-10T11:13:16Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:13:18Z t2 guest_clock_behind_s 1084035
+2026-12-10T11:13:19Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:13:20Z t3 guest_clock_behind_s 1084021
+2026-12-10T11:13:22Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:25:22Z t1 guest_clock_behind_s 1084777
+2026-12-10T11:25:23Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:25:25Z t2 guest_clock_behind_s 1084761
+2026-12-10T11:25:27Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:25:28Z t3 guest_clock_behind_s 1084749
+2026-12-10T11:25:30Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:37:30Z t1 guest_clock_behind_s 1085505
+2026-12-10T11:37:31Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:37:33Z t2 guest_clock_behind_s 1085489
+2026-12-10T11:37:35Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:37:36Z t3 guest_clock_behind_s 1085477
+2026-12-10T11:37:37Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:49:36Z t1 guest_clock_behind_s 1086232
+2026-12-10T11:49:37Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:49:39Z t2 guest_clock_behind_s 1086216
+2026-12-10T11:49:41Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T11:49:42Z t3 guest_clock_behind_s 1086203
+2026-12-10T11:49:44Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:01:44Z t1 guest_clock_behind_s 1086960
+2026-12-10T12:01:45Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:01:46Z t2 guest_clock_behind_s 1086943
+2026-12-10T12:01:48Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:01:49Z t3 guest_clock_behind_s 1086930
+2026-12-10T12:01:51Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:13:50Z t1 guest_clock_behind_s 1087687
+2026-12-10T12:13:51Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:13:52Z t2 guest_clock_behind_s 1087669
+2026-12-10T12:13:54Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:13:55Z t3 guest_clock_behind_s 1087656
+2026-12-10T12:13:57Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:25:57Z t1 guest_clock_behind_s 1088413
+2026-12-10T12:25:58Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:25:59Z t2 guest_clock_behind_s 1088396
+2026-12-10T12:26:01Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:26:02Z t3 guest_clock_behind_s 1088383
+2026-12-10T12:26:04Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:35:02Z t1 guest_clock_behind_s 1088959
+2026-12-10T12:35:03Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:35:04Z t2 guest_clock_behind_s 1088941
+2026-12-10T12:35:06Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:35:07Z t3 guest_clock_behind_s 1088928
+2026-12-10T12:35:09Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:44:08Z t1 guest_clock_behind_s 1089504
+2026-12-10T12:44:08Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:44:10Z t2 guest_clock_behind_s 1089487
+2026-12-10T12:44:12Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:44:13Z t3 guest_clock_behind_s 1089474
+2026-12-10T12:44:15Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:53:13Z t1 guest_clock_behind_s 1090049
+2026-12-10T12:53:14Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:53:16Z t2 guest_clock_behind_s 1090033
+2026-12-10T12:53:18Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T12:53:19Z t3 guest_clock_behind_s 1090020
+2026-12-10T12:53:21Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:02:20Z t1 guest_clock_behind_s 1090595
+2026-12-10T13:02:21Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:02:23Z t2 guest_clock_behind_s 1090579
+2026-12-10T13:02:25Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:02:26Z t3 guest_clock_behind_s 1090567
+2026-12-10T13:02:28Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:11:26Z t1 guest_clock_behind_s 1091143
+2026-12-10T13:11:27Z t1 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:11:28Z t2 guest_clock_behind_s 1091125
+2026-12-10T13:11:30Z t2 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
+2026-12-10T13:11:31Z t3 guest_clock_behind_s 1091112
+2026-12-10T13:11:33Z t3 guest_time_sync ntp_synchronized_then_ntp_enabled: yes yes 
