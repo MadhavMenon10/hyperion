@@ -23,6 +23,7 @@ from hyperion.models import (
     metric_value,
 )
 from hyperion.screening import analyse
+from hyperion.skip import start_fresh
 from hyperion.state import EpisodeState, Experiment, Screen
 from hyperion.stats import judge
 
@@ -78,6 +79,9 @@ class ExperimentRunner:
         self.watches = watches
         self.block_windows = block_windows
         self.settle_windows = settle_windows
+        self.restart_measuring = False
+        self.dropped = 0
+        self.discarded = 0
 
     def current_value(self, knob: str, target: str) -> KnobValue:
         key = (knob, target)
@@ -89,8 +93,22 @@ class ExperimentRunner:
     def _apply(self, values: dict[tuple[str, str], KnobValue]) -> None:
         for (knob, target), value in values.items():
             self.backend.write_knob(self.catalog.get(knob), target, value)
+        if values:
+            self.restart_measuring = True
+
+    def _begin(self) -> None:
+        self.restart_measuring = True
+        self.dropped = 0
+        self.discarded = 0
+
+    def _fresh_windows(self, owner: str) -> None:
+        self.audit.write("fresh_windows", owner=owner, dropped=self.dropped, discarded=self.discarded)
 
     def _measure(self) -> WindowMetrics:
+        if self.restart_measuring:
+            self.restart_measuring = False
+            self.dropped += start_fresh(self.backend)
+            self.discarded += 1
         w = self.backend.measure_window()
         self.history.append(w)
         return w
@@ -133,6 +151,7 @@ class ExperimentRunner:
         return self._write_back(values)
 
     def _run(self, exp: Experiment, restart: bool) -> Verdict:
+        self._begin()
         old = {(c.knob, c.target): self.current_value(c.knob, c.target) for c in exp.change_set.changes}
         new = {(c.knob, c.target): c.value for c in exp.change_set.changes}
         for (knob, target), value in new.items():
@@ -164,6 +183,7 @@ class ExperimentRunner:
                     self.audit.write("guard_revert", experiment=exp.id, harmed=harmed, window=w.window)
                     verdict = self._guard_verdict(samples, goal, harmed)
                     self._settle(exp, verdict, samples["old"], [])
+                    self._fresh_windows(exp.id)
                     return verdict
             if arm == "old" and means is None:
                 means = baseline_means(samples["old"], self.watches)
@@ -174,6 +194,7 @@ class ExperimentRunner:
                 self.restart_targets(exp)
         verdict = self._verdict(samples, goal, restart)
         self._settle(exp, verdict, samples["old"][:windows], tail)
+        self._fresh_windows(exp.id)
         return verdict
 
     def _settle(self, exp: Experiment, verdict: Verdict, reference: list[WindowMetrics], recent: list[WindowMetrics]) -> None:
@@ -210,6 +231,7 @@ class ExperimentRunner:
         return self._guarded("screen_error", {"screen": screen.id}, screen.id, lambda: self._write_back(old), lambda: self._run_screen(screen, design, old))
 
     def _run_screen(self, screen: Screen, design: ScreenDesign, old: dict[tuple[str, str], KnobValue]) -> ScreenOutcome:
+        self._begin()
         keys = list(old)
         new = {(c.knob, c.target): c.value for c in screen.candidates}
         limit = self.state.task.guard_max_harm_pct
@@ -250,6 +272,7 @@ class ExperimentRunner:
         goal = self.state.task.goal
         result = analyse(baseline, runs, goal, self.watches, self.state.task.fairness_max_loss_pct)
         settled = self._settle_to(screen.id, baseline, [])
+        self._fresh_windows(screen.id)
         return ScreenOutcome(
             status=status,
             result=result,

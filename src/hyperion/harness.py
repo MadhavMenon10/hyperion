@@ -12,7 +12,7 @@ from hyperion.guard import baseline_means, harm_pct, watches_for
 from hyperion.llm import LlmError
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
-from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
+from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset, start_fresh
 from hyperion.state import EpisodeState, Experiment
 from hyperion.stats import judge
 from hyperion.testbeds import resolve_task, testbed_id_of
@@ -198,6 +198,8 @@ class Harness:
 
     def score(self) -> dict[str, Any]:
         goal = self.task.goal
+        dropped = start_fresh(self.backend)
+        self.audit.write("fresh_windows", owner="score", dropped=dropped, discarded=1)
         end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
         self.history.extend(end)
         end_verdict, end_watched = self._compare(self.baseline, end, "before_after")
@@ -236,6 +238,7 @@ class Harness:
                 if arm != applied:
                     self._write_all(old if arm == "old" else new, restarts)
                     applied = arm
+                    start_fresh(self.backend)
                 for _ in range(per_block):
                     w = self.backend.measure_window()
                     self.history.append(w)

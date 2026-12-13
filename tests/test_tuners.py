@@ -233,14 +233,14 @@ def _run_with_spikes(spikes):
     return verdict, reverts, backend.new_windows
 
 
-@pytest.mark.parametrize("spikes", [(), (2,), (2, 4), (6,)])
+@pytest.mark.parametrize("spikes", [(), (3,), (3, 5), (7,), (1, 2)])
 def test_the_runner_does_not_revert_on_bad_windows_that_are_not_in_a_row(spikes):
     verdict, reverts, measured = _run_with_spikes(spikes)
     assert verdict.design == "interleaved" and reverts == []
-    assert measured == 6
+    assert measured == 7
 
 
-@pytest.mark.parametrize("spikes, stopped_at", [((2, 3), 3), ((5, 6), 6), ((1, 2, 3), 2)])
+@pytest.mark.parametrize("spikes, stopped_at", [((3, 4), 4), ((6, 7), 7), ((2, 3, 4), 3)])
 def test_the_runner_reverts_on_two_bad_windows_in_a_row(spikes, stopped_at):
     verdict, reverts, measured = _run_with_spikes(spikes)
     assert verdict.design == "guard_stopped"
