@@ -70,6 +70,7 @@ type window struct {
 	Done    int64     `json:"done"`
 	Errors  int64     `json:"errors"`
 	Dropped int64     `json:"dropped"`
+	Misses  int64     `json:"misses"`
 	Hist    *histJSON `json:"hist"`
 }
 
@@ -79,6 +80,7 @@ type stats struct {
 	sent    int64
 	errs    int64
 	dropped int64
+	misses  int64
 }
 
 func (s *stats) add(us float64) {
@@ -99,12 +101,18 @@ func (s *stats) count(sent, errs, dropped int64) {
 	s.mu.Unlock()
 }
 
-func (s *stats) take() ([]float64, int64, int64, int64) {
+func (s *stats) miss() {
+	s.mu.Lock()
+	s.misses++
+	s.mu.Unlock()
+}
+
+func (s *stats) take() ([]float64, int64, int64, int64, int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	lat, sent, errs, dropped := s.lat, s.sent, s.errs, s.dropped
-	s.lat, s.sent, s.errs, s.dropped = nil, 0, 0, 0
-	return lat, sent, errs, dropped
+	lat, sent, errs, dropped, misses := s.lat, s.sent, s.errs, s.dropped, s.misses
+	s.lat, s.sent, s.errs, s.dropped, s.misses = nil, 0, 0, 0, 0
+	return lat, sent, errs, dropped, misses
 }
 
 func percentile(sorted []float64, q float64) float64 {
@@ -121,7 +129,7 @@ func percentile(sorted []float64, q float64) float64 {
 	return sorted[i]
 }
 
-func summarize(lat []float64, sent, errs, dropped int64, span time.Duration, end time.Time) window {
+func summarize(lat []float64, sent, errs, dropped, misses int64, span time.Duration, end time.Time) window {
 	sort.Float64s(lat)
 	return window{
 		End:     end.Unix(),
@@ -133,40 +141,41 @@ func summarize(lat []float64, sent, errs, dropped int64, span time.Duration, end
 		Done:    int64(len(lat)),
 		Errors:  errs,
 		Dropped: dropped,
+		Misses:  misses,
 		Hist:    buildHist(lat),
 	}
 }
 
-func readResponse(r *bufio.Reader) error {
+func readResponse(r *bufio.Reader) (bool, error) {
 	line, err := r.ReadString('\n')
 	if err != nil {
-		return err
+		return false, err
 	}
 	if strings.HasPrefix(line, "END") {
-		return nil
+		return false, nil
 	}
 	if !strings.HasPrefix(line, "VALUE ") {
-		return fmt.Errorf("unexpected reply %q", strings.TrimSpace(line))
+		return false, fmt.Errorf("unexpected reply %q", strings.TrimSpace(line))
 	}
 	fields := strings.Fields(line)
 	if len(fields) < 4 {
-		return fmt.Errorf("bad VALUE line %q", strings.TrimSpace(line))
+		return false, fmt.Errorf("bad VALUE line %q", strings.TrimSpace(line))
 	}
 	n, err := strconv.Atoi(fields[3])
 	if err != nil || n < 0 || n > 1<<20 {
-		return errors.New("bad value length")
+		return false, errors.New("bad value length")
 	}
 	if _, err := io.CopyN(io.Discard, r, int64(n)+2); err != nil {
-		return err
+		return false, err
 	}
 	end, err := r.ReadString('\n')
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !strings.HasPrefix(end, "END") {
-		return fmt.Errorf("missing END, got %q", strings.TrimSpace(end))
+		return false, fmt.Errorf("missing END, got %q", strings.TrimSpace(end))
 	}
-	return nil
+	return true, nil
 }
 
 func populate(addr string, keys, size int) error {
@@ -243,7 +252,8 @@ func serveConn(conn net.Conn, interval time.Duration, keys, maxOutstanding int, 
 		defer close(done)
 		r := bufio.NewReaderSize(conn, 64*1024)
 		for t := range pending {
-			if err := readResponse(r); err != nil {
+			hit, err := readResponse(r)
+			if err != nil {
 				st.count(0, 1, 0)
 				conn.Close()
 				for range pending {
@@ -251,6 +261,9 @@ func serveConn(conn net.Conn, interval time.Duration, keys, maxOutstanding int, 
 				return
 			}
 			st.add(float64(time.Since(t).Nanoseconds()) / 1000.0)
+			if !hit {
+				st.miss()
+			}
 		}
 	}()
 	w := bufio.NewWriter(conn)
@@ -335,8 +348,8 @@ func main() {
 	defer ticker.Stop()
 	last := start
 	for now := range ticker.C {
-		lat, sent, errs, dropped := st.take()
-		if err := enc.Encode(summarize(lat, sent, errs, dropped, now.Sub(last), now)); err != nil {
+		lat, sent, errs, dropped, misses := st.take()
+		if err := enc.Encode(summarize(lat, sent, errs, dropped, misses, now.Sub(last), now)); err != nil {
 			fmt.Fprintln(os.Stderr, "write:", err)
 		}
 		last = now

@@ -57,7 +57,8 @@ MEMCACHED_FLAGS = {"memcached_threads": "-t", "memcached_max_conns": "-c"}
 UNSUPPORTED = {"hugepage_backing", "guest_cpu_isolation"}
 KSM_UNMERGE = "2"
 SWAPOFF_POLLS = 600
-HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg")
+HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg", "/usr/bin/systemctl")
+LOADGEN_TAIL_BYTES = 65536
 MEMCACHED_DEFAULTS = {"-t": 4, "-c": 1024}
 CGROUP_PERIOD_US = 100000
 
@@ -75,6 +76,10 @@ class TestbedConfig(BaseModel):
     repo_dir: Path = Path("/opt/hyperion")
     reset_script: str = "scripts/testbed/reset.sh"
     warmup_s: float = 30.0
+    loadgen_tenant: str = "t1"
+    loadgen_unit: str = "hyperion-loadgen"
+    loadgen_file: Path = Path("/var/lib/hyperion-loadgen/loadgen.jsonl")
+    loadgen_ready_timeout_s: float = 180.0
     notes: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
 
@@ -155,6 +160,24 @@ class FileMetricsSource:
         return sum(1 for line in lines[:-1] if line.strip())
 
 
+def last_window_end(path: Path) -> int | None:
+    try:
+        with path.open("rb") as fh:
+            size = fh.seek(0, 2)
+            fh.seek(max(0, size - LOADGEN_TAIL_BYTES))
+            chunk = fh.read()
+    except OSError:
+        return None
+    for line in reversed(chunk.split(b"\n")[1:-1] if size > LOADGEN_TAIL_BYTES else chunk.split(b"\n")[:-1]):
+        try:
+            end = json.loads(line).get("window_end")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(end, int) and not isinstance(end, bool):
+            return end
+    return None
+
+
 class NullMetrics:
     def next_window(self) -> WindowMetrics:
         raise BackendError("this backend instance does not read metrics")
@@ -196,6 +219,7 @@ class KvmBackend:
         self.files = files or LocalFiles()
         self.metrics = metrics or FileMetricsSource(config.metrics_file, config.window_timeout_s)
         self.sleep = sleep
+        self.wall: Callable[[], float] = time.time
         self.agent = GuestAgent(self.runner, config.virsh, sleep=sleep)
 
     @property
@@ -403,8 +427,24 @@ class KvmBackend:
     def restart(self, target: str, kind: str) -> None:
         if kind == "service":
             self.agent.exec(self._domain(target), ["/usr/bin/systemctl", "restart", "memcached"])
+            if target == self.config.loadgen_tenant:
+                self._restart_loadgen()
             return
         raise BackendError(f"{kind} restarts are not supported by the KVM backend yet")
+
+    def _restart_loadgen(self) -> None:
+        self.runner.run(["/usr/bin/systemctl", "restart", self.config.loadgen_unit], timeout=60.0)
+        started = int(self.wall())
+        deadline = self.wall() + self.config.loadgen_ready_timeout_s
+        while True:
+            end = last_window_end(self.config.loadgen_file)
+            if end is not None and end > started:
+                return
+            if self.wall() > deadline:
+                raise BackendError(
+                    f"{self.config.loadgen_unit} wrote no window within {self.config.loadgen_ready_timeout_s}s of its restart; its keys may not be loaded"
+                )
+            self.sleep(1.0)
 
     def topology(self) -> dict[str, Any]:
         rows = re.findall(r"^(\d+),(\d+)\s*$", self.runner.run(["/usr/bin/lscpu", "-p=CPU,CORE"]), re.M)

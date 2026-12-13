@@ -670,3 +670,19 @@ def test_screen_changes_without_a_runner_is_a_tool_error_not_an_assertion(tmp_pa
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
     assert is_error and "runner" in out["error"]
     assert ep.governor.experiments_left() == 6 and "S1" not in ep.state.screens
+
+
+def test_snapshot_metrics_does_not_show_the_engineer_the_miss_count(tmp_path):
+    ep, backend, _ = make([], [verdict("approve")], tmp_path=tmp_path)
+    real = backend.measure_window
+
+    def measure():
+        w = real()
+        w.tenants["t1"].misses = 7
+        return w
+
+    backend.measure_window = measure
+    out, is_error = ep.toolbox.dispatch("snapshot_metrics", {})
+    assert not is_error
+    window = out["result"]["window"]
+    assert "misses" not in json.dumps(window) and "p99_us" in window["tenants"]["t1"]

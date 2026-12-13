@@ -56,6 +56,9 @@ class TailReader(Protocol):
 def _valid_record(rec: Any) -> bool:
     if not isinstance(rec, dict):
         return False
+    misses = rec.get("misses")
+    if misses is not None and (isinstance(misses, bool) or not isinstance(misses, int) or misses < 0):
+        return False
     for key, value in rec.items():
         if key not in TENANT_METRICS:
             continue
@@ -279,6 +282,8 @@ class Collector:
                     continue
                 hist = rec.get("hist")
                 clean = {k: v for k, v in rec.items() if k in TENANT_METRICS and isinstance(v, int | float)}
+                if isinstance(rec.get("misses"), int) and not isinstance(rec.get("misses"), bool):
+                    clean["misses"] = rec["misses"]
                 tenants[tenant].update(clean)
                 if hist is not None and tenant == self.latency_tenant:
                     latency_hist = hist

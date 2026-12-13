@@ -126,6 +126,7 @@ def qualify(
     fixed = fmean(b["fixed"] for b in blocks) if has_fix else None
     loss = harm_pct(faulted, base, goal.direction)
     expects_loss = scenario.kind in ("diagnose", "tradeoff")
+    miss_windows = sum(1 for r in records for w in r["windows"] if any(t.misses for t in w.tenants.values()))
     perm = stats["permutation_p"]
     interval = stats["recovery_fieller_ci"]
     return {
@@ -139,7 +140,8 @@ def qualify(
         "loss_pct": round(loss, 2),
         "recovery": _round(stats["recovery"], 3),
         "reference_fix_problems": problems,
-        "qualified": bool(stats["signal_ok"] and stats["fix_ok"]) if expects_loss else None,
+        "qualified": bool(stats["signal_ok"] and stats["fix_ok"] and not miss_windows) if expects_loss else None,
+        "miss_windows": miss_windows,
         "rule": (
             f"screening rule: the one-sided 95% lower bound of the mean log loss is at least {MIN_SIGNAL_TO_NOISE} x the estimated noise "
             f"(the larger of the sample SD of the clean runs' log values and log(1 + {floor_pct}%)); "
@@ -317,6 +319,10 @@ def qualify_within_reset(
     fixed = fmean(p["fixed"] for p in per_reset) if has_fix else None
     gain = qualstats.gain_within_reset(per_reset, goal.direction, stats["noise_used"], MIN_SIGNAL_TO_NOISE) if has_fix else None
     qualified, kind_rule = _kind_verdict(scenario, stats, gain, has_fix)
+    miss_windows = sum(1 for x in scored for w in x["windows"] if any(t.misses for t in w.tenants.values()))
+    if miss_windows:
+        qualified = False
+        kind_rule = f"{kind_rule}; not qualified: {miss_windows} measured window(s) had cache misses, so the latency is not a real measurement"
     perm = stats["permutation_p"]
     interval = stats["recovery_fieller_ci"]
     numbers = [w.window for x in records for w in x["windows"]]
@@ -336,6 +342,7 @@ def qualify_within_reset(
         "fix_skipped": skipped,
         "qualified": qualified,
         "kind_rule": kind_rule,
+        "miss_windows": miss_windows,
         "gain_log_mean": None if gain is None else round(gain["gain_log_mean"], 4),
         "gain_lcb": None if gain is None else round(gain["gain_lcb"], 4),
         "improve_ok": None if gain is None else gain["improve_ok"],

@@ -391,7 +391,8 @@ class Toolbox:
         except BackendError as exc:
             raise ToolError(f"snapshot_metrics failed: {first_line(exc)}. Try again, or use a probe.") from exc
         self.ep.history.append(w)
-        return {"window": w.model_dump(exclude_none=True, exclude={"latency_hist"}), "baseline_means": self.ep.baseline_summary()}
+        window = w.model_dump(exclude_none=True, exclude={"latency_hist": True, "tenants": {"__all__": {"misses"}}})
+        return {"window": window, "baseline_means": self.ep.baseline_summary()}
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
         self._target(args.tenant)

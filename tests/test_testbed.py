@@ -806,3 +806,28 @@ def test_d10_fix_passes_the_gate_from_the_zero_ratios_the_fault_leaves():
     sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
     for f in sc.reference_fix:
         assert check_step(catalog.get(f["knob"]), 0, f["value"]) == []
+
+
+def _collect_one(tmp_path, line):
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    files = HostFiles()
+    be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
+    lg = tmp_path / "lg.jsonl"
+    lg.write_text("")
+    tail = LoadgenTail(lg)
+    with lg.open("a") as fh:
+        fh.write(json.dumps(line) + "\n")
+    clock = iter([0.0, 0.0, 5.0])
+    col = Collector(be, {"t1": tail}, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col.run(cfg.metrics_file, windows=1)
+    return WindowMetrics.model_validate(json.loads(cfg.metrics_file.read_text().strip()))
+
+
+def test_collector_carries_the_loadgen_miss_count(tmp_path):
+    w = _collect_one(tmp_path, {"p50_us": 300, "p99_us": 800, "rps": 2500, "misses": 12500})
+    assert w.tenants["t1"].misses == 12500 and w.tenants["t1"].p99_us == 800
+
+
+def test_collector_rejects_a_bad_miss_count(tmp_path):
+    w = _collect_one(tmp_path, {"p50_us": 300, "p99_us": 800, "rps": 2500, "misses": -1})
+    assert w.tenants["t1"].misses is None and w.tenants["t1"].p99_us is None

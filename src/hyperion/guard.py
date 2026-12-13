@@ -82,7 +82,7 @@ def check_window(
     in_a_row: int = 1,
 ) -> list[str]:
     runs = {} if streak is None else streak
-    harmed = []
+    harmed = [f"{name}.misses" for name, t in sorted(window.tenants.items()) if t.misses]
     for w, base in means.items():
         value = metric_value(window, w.tenant, w.metric)
         if value is None or harm_pct(value, base, w.direction) <= max_harm_pct:

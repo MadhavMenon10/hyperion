@@ -163,6 +163,7 @@ class TenantMetrics(Strict):
     wr_p50_us: float | None = None
     wr_p99_us: float | None = None
     wr_p999_us: float | None = None
+    misses: float | None = None
 
 
 class HostMetrics(Strict):
