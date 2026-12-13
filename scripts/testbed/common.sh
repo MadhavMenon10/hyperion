@@ -146,7 +146,7 @@ start_loadgen() {
     systemd-run --unit=hyperion-loadgen --quiet --property=CPUAffinity=0 \
         --property=DynamicUser=yes --property=StateDirectory=hyperion-loadgen --property=NoNewPrivileges=yes \
         --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes \
-        /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
+        /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT" "${@:2}"
 }
 
 quiet_guest_timers() {

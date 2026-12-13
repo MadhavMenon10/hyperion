@@ -202,3 +202,15 @@ def test_projected_spend_blocks_a_call_that_could_pass_the_cap():
     gov.before_llm_call("claude-opus-5-5", 16000, 1000)
     with pytest.raises(BudgetExceeded):
         gov.before_llm_call("claude-opus-5-5", 16000, 200_000)
+
+
+def test_guard_trips_at_once_on_a_window_with_cache_misses(task):
+    base = [window(i, 1000, 500) for i in range(4)]
+    means = baseline_means(base, watches_for(task, base))
+    missed = window(5, 600, 500)
+    missed.tenants["t1"].misses = 40
+    streak = {}
+    assert check_window(missed, means, 20.0, streak, 2) == ["t1.misses"]
+    clean = window(6, 600, 500)
+    clean.tenants["t1"].misses = 0
+    assert check_window(clean, means, 20.0, streak, 2) == []

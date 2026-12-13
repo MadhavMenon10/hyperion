@@ -21,19 +21,19 @@ func TestPercentile(t *testing.T) {
 
 func TestReadResponse(t *testing.T) {
 	r := bufio.NewReader(strings.NewReader("VALUE key1 0 3\r\nabc\r\nEND\r\nEND\r\nSERVER_ERROR x\r\n"))
-	if err := readResponse(r); err != nil {
-		t.Fatal(err)
+	if hit, err := readResponse(r); err != nil || !hit {
+		t.Fatalf("a VALUE reply is a hit: hit %v err %v", hit, err)
 	}
-	if err := readResponse(r); err != nil {
-		t.Fatal(err)
+	if hit, err := readResponse(r); err != nil || hit {
+		t.Fatalf("a bare END is a miss, not an error: hit %v err %v", hit, err)
 	}
-	if err := readResponse(r); err == nil {
+	if _, err := readResponse(r); err == nil {
 		t.Fatal("expected error")
 	}
 }
 
 func TestSummarize(t *testing.T) {
-	w := summarize([]float64{300, 100, 200, 400}, 4, 0, 0, 2*time.Second, time.Unix(10, 0))
+	w := summarize([]float64{300, 100, 200, 400}, 4, 0, 0, 0, 2*time.Second, time.Unix(10, 0))
 	if w.P50 != 200 || w.Rps != 2 || w.Done != 4 || w.End != 10 {
 		t.Fatalf("%+v", w)
 	}
@@ -66,7 +66,7 @@ func TestHistCountsSumToRequests(t *testing.T) {
 	for i := range lat {
 		lat[i] = math.Exp(math.Log(600) + 0.4*r.NormFloat64())
 	}
-	w := summarize(lat, 12500, 0, 0, 5*time.Second, time.Unix(10, 0))
+	w := summarize(lat, 12500, 0, 0, 0, 5*time.Second, time.Unix(10, 0))
 	var total int64
 	for _, c := range w.Hist.Counts {
 		total += c
@@ -80,14 +80,14 @@ func TestHistCountsSumToRequests(t *testing.T) {
 }
 
 func TestHistEmptyWindow(t *testing.T) {
-	w := summarize(nil, 0, 0, 0, 5*time.Second, time.Unix(10, 0))
+	w := summarize(nil, 0, 0, 0, 0, 5*time.Second, time.Unix(10, 0))
 	if w.Hist == nil || len(w.Hist.Counts) != 0 || w.Done != 0 {
 		t.Fatalf("%+v", w)
 	}
 }
 
 func TestWindowJSONKeepsExistingFieldsAndAddsHist(t *testing.T) {
-	w := summarize([]float64{300, 100, 200, 400}, 4, 0, 0, 2*time.Second, time.Unix(10, 0))
+	w := summarize([]float64{300, 100, 200, 400}, 4, 0, 0, 0, 2*time.Second, time.Unix(10, 0))
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestWindowJSONKeepsExistingFieldsAndAddsHist(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"window_end", "p50_us", "p99_us", "p999_us", "rps", "sent", "done", "errors", "dropped", "hist"} {
+	for _, k := range []string{"window_end", "p50_us", "p99_us", "p999_us", "rps", "sent", "done", "errors", "dropped", "misses", "hist"} {
 		if _, ok := out[k]; !ok {
 			t.Fatalf("missing %s in %s", k, raw)
 		}
@@ -133,7 +133,7 @@ func TestNonFiniteLatenciesAreCountedAsErrorsNotAsRequests(t *testing.T) {
 	s.add(math.NaN())
 	s.add(math.Inf(1))
 	s.add(math.Inf(-1))
-	lat, _, errs, _ := s.take()
+	lat, _, errs, _, _ := s.take()
 	if len(lat) != 1 || errs != 3 {
 		t.Fatalf("latencies %v, errors %d", lat, errs)
 	}
@@ -192,7 +192,7 @@ func TestRunConnReconnectsWhenTheServerDropsTheConnection(t *testing.T) {
 	time.Sleep(600 * time.Millisecond)
 	close(stop)
 	wg.Wait()
-	lat, sent, errs, dropped := st.take()
+	lat, sent, errs, dropped, misses := st.take()
 	if accepted() < 2 {
 		t.Fatalf("expected a reconnect, got %d connection(s)", accepted())
 	}
@@ -201,6 +201,9 @@ func TestRunConnReconnectsWhenTheServerDropsTheConnection(t *testing.T) {
 	}
 	if errs < 1 || dropped < 10 {
 		t.Fatalf("the outage should show as errors and dropped sends: errors %d dropped %d", errs, dropped)
+	}
+	if misses != int64(len(lat)) {
+		t.Fatalf("every reply from the empty fake server is a miss: misses %d, responses %d", misses, len(lat))
 	}
 }
 
@@ -225,7 +228,7 @@ func TestRunConnStopsWhileTheServerIsDown(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("runConn did not stop while the server was down")
 	}
-	_, _, errs, _ := st.take()
+	_, _, errs, _, _ := st.take()
 	if errs < 2 {
 		t.Fatalf("each failed dial should count as an error, got %d", errs)
 	}

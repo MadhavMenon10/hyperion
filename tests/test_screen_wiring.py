@@ -683,3 +683,19 @@ def test_a_screen_ignores_the_windows_discarded_after_a_change(tmp_path):
     assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
     fresh = events(tmp_path, "fresh_windows")
     assert len(fresh) == 1 and fresh[0]["data"]["owner"] == "S1" and fresh[0]["data"]["discarded"] >= 2
+
+
+def test_snapshot_metrics_does_not_show_the_engineer_the_miss_count(tmp_path):
+    ep, backend, _ = make([], [verdict("approve")], tmp_path=tmp_path)
+    real = backend.measure_window
+
+    def measure():
+        w = real()
+        w.tenants["t1"].misses = 7
+        return w
+
+    backend.measure_window = measure
+    out, is_error = ep.toolbox.dispatch("snapshot_metrics", {})
+    assert not is_error
+    window = out["result"]["window"]
+    assert "misses" not in json.dumps(window) and "p99_us" in window["tenants"]["t1"]

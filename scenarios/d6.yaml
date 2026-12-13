@@ -1,10 +1,10 @@
 task:
   scenario_id: D6
-  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its throughput up.
+  description: Tenant t1 serves a key-value workload at a fixed rate. Keep its p99 latency low.
   goal:
     tenant: t1
-    metric: rps
-    direction: maximize
+    metric: p99_us
+    direction: minimize
   tenants:
     t1:
       vcpus: 2
@@ -25,5 +25,6 @@ reference_fix:
   target: t1
   value: 4096
 injector: scripts/injectors/d6.sh
+workloads: [kvlarge]
 split: dev
-notes: 'Injected: t1''s balloon shrunk until the guest swaps.'
+notes: 'Injected: t1''s balloon shrunk to D6_BALLOON_MIB (default 640 MiB, about 90 MiB less than memcached''s data alone) while memcached holds about 730 MiB (the kvlarge workload: 96,000 keys of 8,000 bytes, under memcached''s 1,024 MB cap, read in a cycle every 38 s at 2,500 requests/s), so memcached''s own pages swap and p99 rises. The first version (rps goal, 7 MB working set, 1,200 MiB held idle by stress-ng) failed on najam-1 on Dec 6: the guest swapped the idle stress-ng pages, memcached''s pages stayed resident, and rps cannot move at a fixed offered load.'

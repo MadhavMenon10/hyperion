@@ -56,6 +56,37 @@ start_stressng() {
     run_loop "$vm" stressng
 }
 
+KV_LARGE_KEYS="${KV_LARGE_KEYS:-96000}"
+KV_LARGE_VALUE_BYTES="${KV_LARGE_VALUE_BYTES:-8000}"
+
+start_kvlarge() {
+    local before
+    source "$CONF_DIR/workload.env"
+    before=$(wc -l < "$LOADGEN_OUT" 2>/dev/null || echo 0)
+    start_loadgen "$LOADGEN_RATE" -keys "$KV_LARGE_KEYS" -value-size "$KV_LARGE_VALUE_BYTES"
+    for _ in $(seq 1 60); do
+        (( $(wc -l < "$LOADGEN_OUT" 2>/dev/null || echo 0) > before )) && return 0
+        sleep 2
+    done
+    echo "kvlarge: no load generator window within 120 s (populate of $KV_LARGE_KEYS x $KV_LARGE_VALUE_BYTES B)" >&2
+    return 1
+}
+
+KV_HIGH_RATE="${KV_HIGH_RATE:-40000}"
+
+start_kvhigh() {
+    local before
+    [[ "$KV_HIGH_RATE" =~ ^[0-9]+$ && "$KV_HIGH_RATE" -ge 5000 && "$KV_HIGH_RATE" -le 100000 ]] || { echo "bad KV_HIGH_RATE ($KV_HIGH_RATE)" >&2; return 2; }
+    before=$(wc -l < "$LOADGEN_OUT" 2>/dev/null || echo 0)
+    start_loadgen "$KV_HIGH_RATE"
+    for _ in $(seq 1 30); do
+        (( $(wc -l < "$LOADGEN_OUT" 2>/dev/null || echo 0) > before )) && return 0
+        sleep 2
+    done
+    echo "kvhigh: no load generator window within 60 s at $KV_HIGH_RATE requests/s" >&2
+    return 1
+}
+
 start_iperf3_server() {
     local vm="${1:-t3}"
     gssh "$vm" "sudo pkill -x iperf3 2>/dev/null || true; sudo nohup iperf3 -s >/dev/null 2>&1 &"

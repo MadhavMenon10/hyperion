@@ -503,3 +503,25 @@ def test_do_nothing_outside_tuning_qualifies_on_the_signal_test_alone():
 def test_diagnose_verdict_is_unchanged_by_the_kind_rules():
     out, _ = run(resets=6, sigma=0.01)
     assert out["qualified"] is (out["signal_ok"] and out["fix_ok"]) and out["kind_rule"].startswith("diagnose")
+
+
+def test_a_window_with_cache_misses_fails_qualification():
+    scenario, start_reset, inject, _ = driver(LEVELS)
+
+    def leaky_reset():
+        be = start_reset()
+        real = be.measure_window
+
+        def measure():
+            w = real()
+            if be.number % 5 == 0:
+                w.tenants[scenario.task.goal.tenant].misses = 3
+            return w
+
+        be.measure_window = measure
+        return be
+
+    out = qualify_within_reset(scenario, load_catalog(), leaky_reset, inject, windows=3, settle_windows=1)
+    clean, _ = run(windows=3, settle_windows=1)
+    assert clean["qualified"] and clean["miss_windows"] == 0
+    assert not out["qualified"] and out["miss_windows"] >= 1 and "cache misses" in out["kind_rule"]
