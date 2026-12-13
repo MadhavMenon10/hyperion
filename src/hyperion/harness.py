@@ -198,8 +198,8 @@ class Harness:
 
     def score(self) -> dict[str, Any]:
         goal = self.task.goal
-        dropped = start_fresh(self.backend)
-        self.audit.write("fresh_windows", owner="score", dropped=dropped, discarded=1)
+        dropped, discarded = start_fresh(self.backend)
+        self.audit.write("fresh_windows", owner="score", dropped=dropped, discarded=discarded)
         end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
         self.history.extend(end)
         end_verdict, end_watched = self._compare(self.baseline, end, "before_after")
@@ -233,12 +233,15 @@ class Harness:
         per_block = max(2, self.config.stable_windows // len(arms))
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         applied = "new"
+        fresh = {"dropped": 0, "discarded": 0}
         try:
             for arm in arms:
                 if arm != applied:
                     self._write_all(old if arm == "old" else new, restarts)
                     applied = arm
-                    start_fresh(self.backend)
+                    dropped, discarded = start_fresh(self.backend)
+                    fresh["dropped"] += dropped
+                    fresh["discarded"] += discarded
                 for _ in range(per_block):
                     w = self.backend.measure_window()
                     self.history.append(w)
@@ -247,6 +250,7 @@ class Harness:
             if applied != "new":
                 self._write_all(new, restarts)
         self.audit.write("score_alternated", arms=list(arms), windows_per_block=per_block, changes=[f"{k}@{t}" for k, t in sorted(new)])
+        self.audit.write("fresh_windows", owner="score_alternated", **fresh)
         return samples["old"], samples["new"]
 
     def _write_all(self, values, restarts: dict[str, str]) -> None:

@@ -9,7 +9,7 @@ from hyperion.catalog import load_catalog
 from hyperion.harness import EpisodeConfig
 from hyperion.models import Change, ChangeSet, Prediction
 from hyperion.scenario import load_scenario, scripted_backend
-from hyperion.skip import drop_stale
+from hyperion.skip import FRESH_DISCARD, drop_stale
 from hyperion.tuners import DoNothing
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,12 +26,17 @@ class Backlog:
         return n
 
 
+LATENCY = ("p50_us", "p99_us", "p999_us")
+
+
 class Lagged:
-    def __init__(self, inner, drops=True):
+    def __init__(self, inner, drops=True, latency_lag=False):
         self.inner = inner
         self.queue = []
         self.in_progress = None
         self.reads = 0
+        self.latency_lag = latency_lag
+        self.last_latency = None
         if drops:
             self.metrics = Backlog(self)
 
@@ -42,6 +47,13 @@ class Lagged:
         for _ in range(n):
             w = self.in_progress or self.inner.measure_window()
             self.in_progress = None
+            if self.latency_lag:
+                t1 = w.tenants["t1"]
+                own = {m: getattr(t1, m) for m in LATENCY}
+                if self.last_latency is not None:
+                    t1 = t1.model_copy(update=self.last_latency)
+                    w = w.model_copy(update={"tenants": {**w.tenants, "t1": t1}})
+                self.last_latency = own
             self.queue.append(w)
 
     def measure_window(self):
@@ -73,6 +85,12 @@ def the_fix(tuner):
     return tuner.state.new_experiment(cs)
 
 
+def quiet_d2():
+    sc = load_scenario(D2)
+    sc.system.noise_pct = 0.0
+    return scripted_backend(sc)
+
+
 def run_fix_after_thinking(drops, thinking_windows):
     backend = Lagged(scripted_backend(load_scenario(D2)), drops=drops)
     tuner = tuner_for(backend)
@@ -92,7 +110,7 @@ def test_the_real_fix_is_measured_however_long_the_agent_thought(thinking_window
     verdict, fresh = run_fix_after_thinking(drops=True, thinking_windows=thinking_windows)
     assert verdict.outcome == "improved"
     assert 50 < verdict.effect_pct < 60
-    assert fresh == [{"owner": "X1", "dropped": thinking_windows, "discarded": 3}]
+    assert fresh == [{"owner": "X1", "dropped": thinking_windows, "discarded": 3 * FRESH_DISCARD}]
 
 
 def test_a_straddling_window_is_never_counted_in_either_arm():
@@ -101,7 +119,29 @@ def test_a_straddling_window_is_never_counted_in_either_arm():
     before = backend.reads
     verdict = tuner.runner.run(the_fix(tuner))
     assert verdict.windows_per_arm == 6
-    assert backend.reads - before == 12 + 3
+    assert backend.reads - before == 12 + 3 * FRESH_DISCARD
+
+
+def measured_p99(discard, monkeypatch):
+    monkeypatch.setattr("hyperion.skip.FRESH_DISCARD", discard)
+    backend = Lagged(quiet_d2(), latency_lag=True)
+    tuner = tuner_for(backend)
+    backend.tick(5)
+    tuner.runner.run(the_fix(tuner))
+    return [round(w.tenants["t1"].p99_us, 3) for w in tuner.history[-12:]]
+
+
+def test_latency_from_a_source_that_lags_one_window_is_clean_after_two_discards(monkeypatch):
+    p99 = measured_p99(2, monkeypatch)
+    old, new = p99[0], p99[3]
+    assert new < old * 0.5
+    assert p99 == [old] * 3 + [new] * 6 + [old] * 3
+
+
+def test_one_discard_lets_a_lagging_latency_source_leak_the_old_setting(monkeypatch):
+    p99 = measured_p99(1, monkeypatch)
+    old = p99[0]
+    assert p99[3] == old and p99[9] != old
 
 
 def test_snapshot_style_reads_skip_the_backlog(tmp_path):

@@ -4,6 +4,7 @@ from hyperion.backend import Backend
 from hyperion.models import WindowMetrics
 
 DEFAULT_SKIP_WINDOWS = 20
+FRESH_DISCARD = 2
 STUCK_AFTER_EXTRA_WINDOWS = 50
 
 
@@ -25,7 +26,9 @@ def drop_stale(backend: Backend) -> int:
     return 0
 
 
-def start_fresh(backend: Backend) -> int:
+def start_fresh(backend: Backend, discard: int | None = None) -> tuple[int, int]:
+    count = FRESH_DISCARD if discard is None else discard
     dropped = drop_stale(backend)
-    backend.measure_window()
-    return dropped
+    for _ in range(count):
+        backend.measure_window()
+    return dropped, count

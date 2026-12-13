@@ -107,8 +107,9 @@ class ExperimentRunner:
     def _measure(self) -> WindowMetrics:
         if self.restart_measuring:
             self.restart_measuring = False
-            self.dropped += start_fresh(self.backend)
-            self.discarded += 1
+            dropped, discarded = start_fresh(self.backend)
+            self.dropped += dropped
+            self.discarded += discarded
         w = self.backend.measure_window()
         self.history.append(w)
         return w
