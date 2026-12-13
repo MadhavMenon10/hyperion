@@ -35,6 +35,7 @@ from hyperion.models import (
 )
 from hyperion.runner import RunnerError, screen_cost
 from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
+from hyperion.skip import drop_stale
 from hyperion.untrusted import clean_text, wrap_untrusted
 
 if TYPE_CHECKING:
@@ -387,6 +388,7 @@ class Toolbox:
 
     def _t_snapshot_metrics(self, args: NoArgs) -> dict[str, Any]:
         try:
+            drop_stale(self.ep.backend)
             w = self.ep.backend.measure_window()
         except BackendError as exc:
             raise ToolError(f"snapshot_metrics failed: {first_line(exc)}. Try again, or use a probe.") from exc

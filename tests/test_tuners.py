@@ -216,11 +216,13 @@ class Spiky:
         return w
 
 
-def _run_with_spikes(spikes):
+def _run_with_spikes(spikes, raw=False):
     from hyperion.models import ChangeSet, Prediction
+    from hyperion.skip import FRESH_DISCARD
 
     sc = load_scenario(D2)
-    backend = Spiky(scripted_backend(sc), "net_busy_poll", "t1", spikes)
+    reads = spikes if raw else [FRESH_DISCARD + s for s in spikes]
+    backend = Spiky(scripted_backend(sc), "net_busy_poll", "t1", reads)
     tuner = DoNothing(sc.task, backend, load_catalog(), config(), None, None)
     tuner.governor.start()
     tuner.setup()
@@ -230,7 +232,7 @@ def _run_with_spikes(spikes):
     )
     verdict = tuner.runner.run(tuner.state.new_experiment(cs))
     reverts = [e for e in tuner.audit.events if e["event"] == "guard_revert"]
-    return verdict, reverts, backend.new_windows
+    return verdict, reverts, backend.new_windows - FRESH_DISCARD
 
 
 @pytest.mark.parametrize("spikes", [(), (2,), (2, 4), (6,)])
@@ -238,6 +240,13 @@ def test_the_runner_does_not_revert_on_bad_windows_that_are_not_in_a_row(spikes)
     verdict, reverts, measured = _run_with_spikes(spikes)
     assert verdict.design == "interleaved" and reverts == []
     assert measured == 6
+
+
+def test_bad_windows_inside_the_discard_after_a_change_do_not_revert():
+    from hyperion.skip import FRESH_DISCARD
+
+    verdict, reverts, measured = _run_with_spikes(range(1, FRESH_DISCARD + 2), raw=True)
+    assert verdict.design == "interleaved" and reverts == [] and measured == 6
 
 
 @pytest.mark.parametrize("spikes, stopped_at", [((2, 3), 3), ((5, 6), 6), ((1, 2, 3), 2)])

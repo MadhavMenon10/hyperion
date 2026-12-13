@@ -628,6 +628,12 @@ def spike(backend, tenant, metric, factor, at):
     backend.measure_window = wrapped
 
 
+def measured_at(*positions):
+    from hyperion.skip import FRESH_DISCARD
+
+    return {p + 2 * FRESH_DISCARD for p in positions}
+
+
 def screen_with_spikes(tmp_path, at, tenant="t2", metric="throughput", factor=0.3, mutate=None):
     ep, backend, _ = make([], [verdict("approve")], mutate=mutate, tmp_path=tmp_path)
     spike(backend, tenant, metric, factor, at)
@@ -637,13 +643,13 @@ def screen_with_spikes(tmp_path, at, tenant="t2", metric="throughput", factor=0.
 
 
 def test_one_bad_window_in_a_screen_run_does_not_censor_it(tmp_path):
-    out = screen_with_spikes(tmp_path, {4})
+    out = screen_with_spikes(tmp_path, measured_at(4))
     assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
     assert not events(tmp_path, "guard_revert")
 
 
 def test_two_bad_windows_in_a_row_censor_a_screen_run(tmp_path):
-    out = screen_with_spikes(tmp_path, {4, 5})
+    out = screen_with_spikes(tmp_path, measured_at(4, 5))
     assert out["guard_trips"] == 1 and out["censored_runs"] == 1
     reverts = events(tmp_path, "guard_revert")
     assert len(reverts) == 1 and reverts[0]["data"]["run"] == 0 and reverts[0]["data"]["harmed"] == ["t2.throughput"]
@@ -653,13 +659,13 @@ def test_an_idle_tenants_spike_does_not_censor_a_screen_run(tmp_path):
     def mutate(scenario):
         scenario.system.tenants["t3"]["throughput"] = 0.2
 
-    out = screen_with_spikes(tmp_path, {4, 5}, tenant="t3", factor=0.05, mutate=mutate)
+    out = screen_with_spikes(tmp_path, measured_at(4, 5), tenant="t3", factor=0.05, mutate=mutate)
     assert out["guard_trips"] == 0 and out["censored_runs"] == 0
     assert not events(tmp_path, "guard_revert")
 
 
 def test_a_bad_window_ending_one_run_and_one_starting_the_next_do_not_combine(tmp_path):
-    out = screen_with_spikes(tmp_path, {5, 6})
+    out = screen_with_spikes(tmp_path, measured_at(5, 6))
     assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
     assert not events(tmp_path, "guard_revert")
 
@@ -670,3 +676,10 @@ def test_screen_changes_without_a_runner_is_a_tool_error_not_an_assertion(tmp_pa
     out, is_error = ep.toolbox.dispatch("screen_changes", screen_args())
     assert is_error and "runner" in out["error"]
     assert ep.governor.experiments_left() == 6 and "S1" not in ep.state.screens
+
+
+def test_a_screen_ignores_the_windows_discarded_after_a_change(tmp_path):
+    out = screen_with_spikes(tmp_path, measured_at(1, 2) | measured_at(3))
+    assert out["guard_trips"] == 0 and out["censored_runs"] == 0 and out["runs"] == 16
+    fresh = events(tmp_path, "fresh_windows")
+    assert len(fresh) == 1 and fresh[0]["data"]["owner"] == "S1" and fresh[0]["data"]["discarded"] >= 2
