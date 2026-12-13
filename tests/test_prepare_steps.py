@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -162,3 +163,12 @@ def test_d6_reaches_memcached_with_a_latency_goal_and_a_large_working_set():
     balloon = int(injector.split('D6_BALLOON_MIB:-')[1].split('}')[0])
     working_set_mib = keys * size / 2**20
     assert 512 <= working_set_mib <= 800 and balloon < working_set_mib
+
+
+def test_every_workload_that_starts_the_load_generator_loads_its_address_first():
+    text = (ROOT / "scripts" / "testbed" / "workloads.sh").read_text()
+    starters = re.findall(r"^(start_\w+)\(\) \{\n(.*?)^\}", text, re.DOTALL | re.MULTILINE)
+    using = [(name, body) for name, body in starters if "start_loadgen" in body]
+    assert {name for name, _ in using} >= {"start_kvlarge", "start_kvhigh"}
+    for name, body in using:
+        assert 'source "$CONF_DIR/workload.env"' in body.split("start_loadgen")[0], f"{name} uses T1_IP before loading workload.env"
