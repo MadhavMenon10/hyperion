@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from hyperion import latency_hist as lh
+from hyperion import verdictstats as vs
 from hyperion.backend.replay import RecordingBackend
 from hyperion.catalog import load_catalog
 from hyperion.models import HostMetrics, LatencyHist, TenantMetrics, WindowMetrics
@@ -34,7 +35,10 @@ def write_plain(path, windows):
     path.write_text("".join(WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))).model_dump_json(exclude_none=True) + "\n" for w in windows), encoding="utf-8")
 
 
-def make_recording(tmp_path, rng, idle=12 + 30 * 12, skipped=20, baseline=12, early=2, late=2, state="healthy"):
+PIECE_B3 = vs.span(vs.layout_for("interleaved_b3"))
+
+
+def make_recording(tmp_path, rng, idle=12 + 30 * PIECE_B3, skipped=20, baseline=12, early=2, late=2, state="healthy"):
     total = skipped + baseline + (early + late) * 12 + idle
     inner = FakeInner(hist_windows(rng, state, total, start=1))
     for _ in range(skipped):

@@ -1,8 +1,11 @@
 """Verdict statistics: washout, the arm statistic, and the interval, as designed in docs/verdict-stats-design.md.
 
-An experiment is a list of segments, each a run of consecutive windows in one arm ("old" or "new"). The first window
-of every segment is dropped (washout), which keeps an ABBA design balanced for a linear drift. Each arm is summarised
-by one statistic, chosen from the goal metric and never mixed within a comparison:
+An experiment is a list of segments, each a run of consecutive windows in one arm ("old" or "new"). The runner
+discards SWITCH_GAP windows when an experiment starts and after every setting change (hyperion.skip.start_fresh), so the
+segments hold only windows measured wholly under one setting, and none is dropped here (WASHOUT = 0). The gaps sit at
+both ends of each switch, so the old/new/new/old design stays balanced for a linear drift. Calibration pieces leave the
+same gaps (piece_ratios), so a piece is cut the way a live experiment is measured. Each arm is summarised by one
+statistic, chosen from the goal metric and never mixed within a comparison:
 
 - latency percentile goals (p50_us, p99_us, p999_us): the percentile over all requests in the arm's kept windows,
   from the merged per-window histograms, if every kept window has one;
@@ -29,12 +32,15 @@ from typing import Any, Literal
 
 from hyperion import latency_hist
 from hyperion.models import Goal, Verdict, WindowMetrics, metric_value
+from hyperion.skip import FRESH_DISCARD
 
 log = logging.getLogger(__name__)
 
 Statistic = Literal["request_percentile", "window_mean"]
 
-WASHOUT = 1
+WASHOUT = 0
+SWITCH_GAP = FRESH_DISCARD
+STALL_DROP = 1
 LATENCY_QUANTILES = {"p50_us": 0.5, "p99_us": 0.99, "p999_us": 0.999}
 
 T_975_DF11 = 2.200985
@@ -259,8 +265,11 @@ class Calibration:
         found = self.data.get("shapes", {}).get(shape)
         if found is None:
             return None
-        if found.get("washout") != WASHOUT or found.get("statistic") != statistic:
-            log.warning("calibration %s for %s does not match washout %s and statistic %s; using the default rule", self.source, shape, WASHOUT, statistic)
+        if found.get("washout") != WASHOUT or found.get("gap", 0) != SWITCH_GAP or found.get("statistic") != statistic:
+            log.warning(
+                "calibration %s for %s does not match washout %s, gap %s and statistic %s; using the default rule",
+                self.source, shape, WASHOUT, SWITCH_GAP, statistic,
+            )
             return None
         return found
 
@@ -280,15 +289,17 @@ def piece_ratios(
     statistic: Statistic,
     baseline_windows: int = BASELINE_WINDOWS,
     stride_divisor: int = 1,
+    gap: int = SWITCH_GAP,
 ) -> list[float]:
     """Pseudo A/A pieces cut from one no-change stretch. A piece is built like a live experiment: its own
     baseline_windows preceding windows are the baseline, and the next T windows are labelled by the design's layout
-    (the labels are arbitrary because nothing changed). Pieces advance by T / stride_divisor (T by default, so a piece's
-    baseline overlaps the previous piece's design windows; 3 gives the stride T/3 that section 14.6 allows when a
-    stretch is too short, and neighbouring pieces then share more windows)."""
-    length = sum(n for _, n in layout)
-    if stride_divisor < 1 or length % stride_divisor:
-        raise ValueError(f"stride_divisor {stride_divisor} must divide the design length {length}")
+    (the labels are arbitrary because nothing changed), leaving `gap` windows out before the first segment and between
+    segments, as the runner discards them (T = span(layout, gap)). Pieces advance by T // stride_divisor (T by default,
+    so a piece's baseline overlaps the previous piece's design windows; 3 gives the stride T/3 that section 14.6 allows
+    when a stretch is too short, and neighbouring pieces then share more windows)."""
+    length = span(layout, gap)
+    if stride_divisor < 1 or stride_divisor > length:
+        raise ValueError(f"stride_divisor {stride_divisor} must be between 1 and the design length {length}")
     stride = length // stride_divisor
     ratios: list[float] = []
     for run in contiguous_runs(windows):
@@ -296,7 +307,7 @@ def piece_ratios(
         while start + baseline_windows + length <= len(run):
             base = run[start : start + baseline_windows]
             experiment = run[start + baseline_windows : start + baseline_windows + length]
-            segments = split_layout(experiment, layout)
+            segments = split_layout(experiment, layout, gap)
             arms = kept(segments)
             old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
             spread = baseline_spread_pct(base, goal)
@@ -306,18 +317,28 @@ def piece_ratios(
     return ratios
 
 
-def overlap_gap(layout: Sequence[tuple[Literal["old", "new"], int]], stride_divisor: int = 1, baseline_windows: int = BASELINE_WINDOWS) -> int:
+def span(layout: Sequence[tuple[Literal["old", "new"], int]], gap: int = SWITCH_GAP) -> int:
+    """Windows a live experiment of this layout reads after its baseline: the gap at the start, every segment, and the gap
+    after each switch."""
+    return gap * len(layout) + sum(n for _, n in layout)
+
+
+def overlap_gap(
+    layout: Sequence[tuple[Literal["old", "new"], int]], stride_divisor: int = 1, baseline_windows: int = BASELINE_WINDOWS, gap: int = SWITCH_GAP
+) -> int:
     """How many neighbouring pieces on each side share windows with a piece cut by piece_ratios."""
-    length = sum(n for _, n in layout)
+    length = span(layout, gap)
     stride = length // stride_divisor
     return -(-(baseline_windows + length) // stride) - 1
 
 
-def split_layout(windows: Sequence[WindowMetrics], layout: Sequence[tuple[Literal["old", "new"], int]]) -> list[Segment]:
-    """Cut consecutive windows into segments by a design layout of (arm, length) pairs."""
+def split_layout(windows: Sequence[WindowMetrics], layout: Sequence[tuple[Literal["old", "new"], int]], gap: int = 0) -> list[Segment]:
+    """Cut consecutive windows into segments by a design layout of (arm, length) pairs, skipping `gap` windows before
+    each segment (0 for windows that are already the measured ones)."""
     segments: list[Segment] = []
     cursor = 0
     for arm, n in layout:
+        cursor += gap
         segments.append(Segment(arm, list(windows[cursor : cursor + n])))
         cursor += n
     return segments
@@ -396,6 +417,7 @@ def build_calibration(
             raise ValueError("the stretches do not all have histograms; every state must use the same statistic")
         out[shape] = {
             "washout": WASHOUT,
+            "gap": SWITCH_GAP,
             "statistic": statistics.pop(),
             "baseline_windows": BASELINE_WINDOWS,
             "stride_divisor": stride_divisor,
@@ -419,7 +441,7 @@ def stall_index(runs: Iterable[Sequence[float]]) -> float:
     window of each run is dropped."""
     over = total = 0
     for run in runs:
-        values = list(run)[WASHOUT:]
+        values = list(run)[STALL_DROP:]
         if not values:
             continue
         cut = STALL_FACTOR * median(values)

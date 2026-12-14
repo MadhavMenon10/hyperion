@@ -206,7 +206,7 @@ class Harness:
         self.audit.write("fresh_windows", owner="score", dropped=dropped, discarded=discarded)
         end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
         self.history.extend(end)
-        end_verdict = describe(self.baseline, end, goal, "before_after", drop_first_of_treatment=1)
+        end_verdict = describe(self.baseline, end, goal, "before_after")
         end_watched = self._watched(self.baseline, end)
         committed = [c for c in self.state.changes.values() if c.committed and not c.reverted]
         if not committed:

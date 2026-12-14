@@ -50,6 +50,7 @@ def ar1_series(rng, n, length, phi, sigma, drift, effect=0.0, new_idx=()):
 
 
 LAYOUT = vs.layout_for("interleaved_b3")
+PIECE = vs.span(LAYOUT)
 NEW_IDX_24 = [12 + i for i in range(3, 9)]
 
 
@@ -67,24 +68,44 @@ NEW_OLD_OLD_NEW = [("new", 5), ("old", 10), ("new", 5)]
 @pytest.mark.parametrize(
     "shape,design,layout,old,new",
     [
-        ("interleaved_b3", "interleaved", vs.layout_for("interleaved_b3"), [1, 2, 10, 11], [4, 5, 6, 7, 8]),
-        ("interleaved_b5", "interleaved", NEW_OLD_OLD_NEW, list(range(6, 15)), [1, 2, 3, 4, 16, 17, 18, 19]),
-        ("before_after_w6", "before_after", vs.layout_for("before_after_w6"), [1, 2, 3, 4, 5], [7, 8, 9, 10, 11]),
-        ("before_after_w10", "before_after", vs.layout_for("before_after_w10"), list(range(1, 10)), list(range(11, 20))),
+        ("interleaved_b3", "interleaved", vs.layout_for("interleaved_b3"), [0, 1, 2, 9, 10, 11], [3, 4, 5, 6, 7, 8]),
+        ("interleaved_b5", "interleaved", NEW_OLD_OLD_NEW, list(range(5, 15)), [0, 1, 2, 3, 4, 15, 16, 17, 18, 19]),
+        ("before_after_w6", "before_after", vs.layout_for("before_after_w6"), list(range(6)), list(range(6, 12))),
+        ("before_after_w10", "before_after", vs.layout_for("before_after_w10"), list(range(10)), list(range(10, 20))),
     ],
 )
-def test_washout_drops_the_first_window_of_every_segment(shape, design, layout, old, new):
+def test_the_verdict_keeps_every_measured_window_because_the_runner_discards_at_switches(shape, design, layout, old, new):
     segments: list[vs.Segment] = []
     i = 0
     for arm, n in layout:
         for _ in range(n):
             vs.add_window(segments, arm, window(i, 100.0))
             i += 1
+    assert vs.WASHOUT == 0
     assert vs.shape_key(design, segments) == shape
     arms = vs.kept(segments)
     assert [w.window for w in arms["old"]] == old
     assert [w.window for w in arms["new"]] == new
     if design == "interleaved":
+        assert fmean_of(old) == fmean_of(new)
+
+
+@pytest.mark.parametrize(
+    "shape,old,new",
+    [
+        ("interleaved_b3", [2, 3, 4, 15, 16, 17], [7, 8, 9, 10, 11, 12]),
+        ("before_after_w6", [2, 3, 4, 5, 6, 7], [10, 11, 12, 13, 14, 15]),
+    ],
+)
+def test_calibration_pieces_leave_the_runners_gaps_and_stay_balanced(shape, old, new):
+    layout = vs.layout_for(shape)
+    gap = vs.SWITCH_GAP
+    assert gap == 2 and vs.span(layout) == sum(n for _, n in layout) + gap * len(layout)
+    stretch = [window(i, 100.0) for i in range(vs.span(layout))]
+    arms = vs.kept(vs.split_layout(stretch, layout, gap))
+    assert [w.window for w in arms["old"]] == old
+    assert [w.window for w in arms["new"]] == new
+    if shape.startswith("interleaved"):
         assert fmean_of(old) == fmean_of(new)
 
 
@@ -114,14 +135,14 @@ def test_default_rule_is_conservative_with_no_effect_and_detects_a_large_effect(
     assert np.mean([v.outcome == "improved" for v in null]) <= 0.05
     big = verdicts(ar1_series(rng, 1000, 24, phi, 10.0, 0.1, effect=30.0, new_idx=NEW_IDX_24))
     assert np.mean([v.outcome == "improved" for v in big]) >= 0.5
-    assert all(v.calibration == "default" and v.statistic == "window_mean" and v.windows_per_arm == 4 for v in null)
+    assert all(v.calibration == "default" and v.statistic == "window_mean" and v.windows_per_arm == 6 for v in null)
 
 
 def test_calibrated_rule_holds_its_false_positive_rate_and_detects_three_sigma():
     fp, power = [], []
     for rep in range(20):
         rng = np.random.default_rng(100 + rep)
-        stretch = ar1_series(rng, 1, 12 + 39 * 12, 0.8, 10.0, 0.1)[0]
+        stretch = ar1_series(rng, 1, 12 + 39 * PIECE, 0.8, 10.0, 0.1)[0]
         windows = [window(i, float(v)) for i, v in enumerate(stretch)]
         cal = vs.build_calibration("t", GOAL, {"healthy": windows}, ["interleaved_b3"], {"S": "healthy"})
         assert len(cal.data["shapes"]["interleaved_b3"]["states"]["healthy"]["ratios"]) == 39
@@ -193,7 +214,7 @@ def test_one_window_without_a_histogram_switches_both_arms_to_the_window_mean():
 
 
 def state_calibration(rng, states, pieces=39):
-    stretches = {s: hist_windows(rng, s, 12 + pieces * 12) for s in states}
+    stretches = {s: hist_windows(rng, s, 12 + pieces * PIECE) for s in states}
     return vs.build_calibration("t", GOAL, stretches, ["interleaved_b3"], {f"S-{s}": s for s in states})
 
 
@@ -219,9 +240,9 @@ def test_pooling_the_states_into_one_calibration_is_not_valid():
         rng = np.random.default_rng(900 + rep)
         pooled = []
         for state in vs.STATES:
-            stretch = hist_windows(rng, state, 12 + 13 * 12)
+            stretch = hist_windows(rng, state, 12 + 13 * PIECE)
             pooled += vs.piece_ratios(stretch, GOAL, LAYOUT, "request_percentile")
-        data = {"version": 1, "testbed_id": "t", "shapes": {"interleaved_b3": {"washout": 1, "statistic": "request_percentile", "states": {"rare_spike": {"ratios": pooled}}}}, "scenario_states": {"S": "rare_spike"}}
+        data = {"version": 1, "testbed_id": "t", "shapes": {"interleaved_b3": {"washout": vs.WASHOUT, "gap": vs.SWITCH_GAP, "statistic": "request_percentile", "states": {"rare_spike": {"ratios": pooled}}}}, "scenario_states": {"S": "rare_spike"}}
         cal = vs.Calibration(data)
         for _ in range(100):
             ws = hist_windows(rng, "rare_spike", 24)
@@ -263,7 +284,10 @@ def test_a_calibration_for_a_different_shape_washout_or_statistic_falls_back_to_
     with caplog.at_level(logging.WARNING):
         assert vs.judge(segs, GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="S-healthy").calibration == "default"
     assert "does not match" in caplog.text
-    cal.data["shapes"]["interleaved_b3"]["washout"] = 1
+    cal.data["shapes"]["interleaved_b3"]["washout"] = vs.WASHOUT
+    cal.data["shapes"]["interleaved_b3"]["gap"] = 0
+    assert vs.judge(segs, GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="S-healthy").calibration == "default"
+    cal.data["shapes"]["interleaved_b3"]["gap"] = vs.SWITCH_GAP
     cal.data["shapes"]["interleaved_b3"]["statistic"] = "window_mean"
     assert vs.judge(segs, GOAL, FLOOR, ws[:12], calibration=cal, scenario_id="S-healthy").calibration == "default"
     cal.data["shapes"]["interleaved_b3"]["statistic"] = "request_percentile"
@@ -272,18 +296,20 @@ def test_a_calibration_for_a_different_shape_washout_or_statistic_falls_back_to_
 
 
 def test_pieces_are_built_like_live_experiments():
-    ws = [window(i, 100.0 + (i % 7)) for i in range(12 + 5 * 12)]
+    assert PIECE == 18
+    ws = [window(i, 100.0 + (i % 7)) for i in range(12 + 5 * PIECE)]
     assert len(vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean")) == 5
-    assert len(vs.piece_ratios(ws[:23], GOAL, LAYOUT, "window_mean")) == 0
-    assert len(vs.piece_ratios(ws[:24], GOAL, LAYOUT, "window_mean")) == 1
+    assert len(vs.piece_ratios(ws[: 12 + PIECE - 1], GOAL, LAYOUT, "window_mean")) == 0
+    assert len(vs.piece_ratios(ws[: 12 + PIECE], GOAL, LAYOUT, "window_mean")) == 1
 
 
 def test_stride_thirds_cuts_three_times_the_pieces_and_is_recorded_in_the_calibration():
-    ws = [window(i, 100.0 + (i % 7)) for i in range(12 + 5 * 12)]
+    ws = [window(i, 100.0 + (i % 7)) for i in range(12 + 5 * PIECE)]
     assert len(vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean", stride_divisor=3)) == 13
-    assert vs.overlap_gap(LAYOUT, 1) == 1 and vs.overlap_gap(LAYOUT, 3) == 5
-    with pytest.raises(ValueError):
-        vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean", stride_divisor=5)
+    assert vs.overlap_gap(LAYOUT, 1) == 1 and vs.overlap_gap(LAYOUT, 3) == 4
+    for bad in (0, PIECE + 1):
+        with pytest.raises(ValueError):
+            vs.piece_ratios(ws, GOAL, LAYOUT, "window_mean", stride_divisor=bad)
     cal = vs.build_calibration("t", GOAL, {"healthy": ws}, ["interleaved_b3"], {"S": "healthy"}, stride_divisor=3)
     shape = cal.data["shapes"]["interleaved_b3"]
     assert shape["stride_divisor"] == 3 and shape["states"]["healthy"]["pieces"] == 13
@@ -333,7 +359,7 @@ def write_metrics(path, windows):
 def test_calibrate_builds_a_file_from_recordings_and_assigns_states(tmp_path, capsys):
     rng = np.random.default_rng(6)
     for state in vs.STATES:
-        full = [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 20 + 12 + 39 * 12, start=1)]
+        full = [WindowMetrics(**json.loads(w.model_dump_json(exclude_none=True))) for w in hist_windows(rng, state, 20 + 12 + 39 * PIECE, start=1)]
         write_metrics(tmp_path / f"{state}.jsonl", full)
     for name, state in (("quiet", "healthy"), ("spiky", "rare_spike"), ("bursty", "bursty")):
         runs = []
@@ -433,7 +459,7 @@ class FakeInner:
         self.written.append((spec.name, target, value))
 
 
-def madhav_recording(tmp_path, rng, idle=12 + 39 * 12, skipped=20, early=2, late=2, with_summary=True):
+def madhav_recording(tmp_path, rng, idle=12 + 39 * PIECE, skipped=20, early=2, late=2, with_summary=True):
     stream = hist_windows(rng, "healthy", skipped + early * 12 + idle + late * 12, start=1)
     inner = FakeInner(stream)
     for _ in range(skipped):
@@ -467,7 +493,7 @@ def test_the_builder_reads_madhavs_recording_and_uses_only_the_idle_stretch(tmp_
     assert {r["op"] for r in rows} - {"meta"} == {"window", "read", "write"}
     windows = vs.load_recording(out)
     assert [w.window for w in windows] == idle_numbers
-    assert len(windows) == 12 + 39 * 12 and windows[0].latency_hist is not None
+    assert len(windows) == 12 + 39 * PIECE and windows[0].latency_hist is not None
     ratios = vs.piece_ratios(windows, GOAL, LAYOUT, "request_percentile")
     assert len(ratios) == 39
 
@@ -475,7 +501,7 @@ def test_the_builder_reads_madhavs_recording_and_uses_only_the_idle_stretch(tmp_
 def test_without_a_summary_the_whole_recording_is_used_and_the_skip_is_not_applied_twice(tmp_path):
     out, _ = madhav_recording(tmp_path, np.random.default_rng(9), with_summary=False)
     windows = vs.load_recording(out)
-    assert len(windows) == 2 * 12 + (12 + 39 * 12) + 2 * 12
+    assert len(windows) == 2 * 12 + (12 + 39 * PIECE) + 2 * 12
     assert windows[0].window == 21
     assert len(vs.load_recording(out, skip_windows=30)) == len(windows) - 10
 
@@ -488,7 +514,7 @@ def test_skip_windows_is_applied_by_window_number_after_every_reset_and_pieces_d
     windows = vs.load_recording(tmp_path / "plain.jsonl")
     assert len(windows) == 80 and [w.window for w in windows][:2] == [21, 22]
     assert len(vs.contiguous_runs(windows)) == 2
-    assert len(vs.piece_ratios(windows, GOAL, LAYOUT, "request_percentile")) == 2 * ((40 - 12) // 12)
+    assert len(vs.piece_ratios(windows, GOAL, LAYOUT, "request_percentile")) == 2 * ((40 - 12 - PIECE) // PIECE + 1)
     assert len(vs.load_recording(tmp_path / "plain.jsonl", skip_windows=0)) == 120
 
 
@@ -511,7 +537,7 @@ def test_a_final_run_needs_every_experiment_shape_calibrated():
     cal = make_calibration(rng)
     problems = vs.final_problems(cal, [("S-healthy", GOAL)], vs.experiment_shapes(3), "t")
     assert len(problems) == 1 and "before_after_w6" in problems[0]
-    both = vs.build_calibration("t", GOAL, {"healthy": hist_windows(rng, "healthy", 20 + 12 + 39 * 12, start=1)[20:]}, vs.experiment_shapes(3), {"S-healthy": "healthy"})
+    both = vs.build_calibration("t", GOAL, {"healthy": hist_windows(rng, "healthy", 20 + 12 + 39 * PIECE, start=1)[20:]}, vs.experiment_shapes(3), {"S-healthy": "healthy"})
     assert vs.final_problems(both, [("S-healthy", GOAL)], vs.experiment_shapes(3), "t") == []
 
 
