@@ -76,6 +76,7 @@ KV_HIGH_RATE="${KV_HIGH_RATE:-40000}"
 
 start_kvhigh() {
     local before
+    source "$CONF_DIR/workload.env"
     [[ "$KV_HIGH_RATE" =~ ^[0-9]+$ && "$KV_HIGH_RATE" -ge 5000 && "$KV_HIGH_RATE" -le 100000 ]] || { echo "bad KV_HIGH_RATE ($KV_HIGH_RATE)" >&2; return 2; }
     before=$(wc -l < "$LOADGEN_OUT" 2>/dev/null || echo 0)
     start_loadgen "$KV_HIGH_RATE"
