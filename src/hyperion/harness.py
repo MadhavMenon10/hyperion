@@ -9,25 +9,73 @@ from hyperion.backend import Backend
 from hyperion.budget import Governor, Limits
 from hyperion.catalog import Catalog
 from hyperion.guard import baseline_means, harm_pct, watches_for
+from hyperion.llm import LlmError
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
 from hyperion.runner import ExperimentRunner
+from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset, start_fresh
 from hyperion.state import EpisodeState, Experiment
+from hyperion.testbeds import resolve_task, testbed_id_of
 from hyperion.verdictstats import Calibration, Segment, add_window, describe, judge
 
-SUMMARY_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct", "runq", "ipc")
+SUMMARY_METRICS = (
+    "p50_us",
+    "p99_us",
+    "p999_us",
+    "rps",
+    "throughput",
+    "steal_pct",
+    "cpu_pct",
+    "runq",
+    "ipc",
+    "net_gbps",
+    "batch_ops_s",
+    "wr_mbps",
+    "wr_p50_us",
+    "wr_p99_us",
+    "wr_p999_us",
+)
 
 
 @dataclass
 class EpisodeConfig:
     baseline_windows: int = 12
+    skip_windows: int = DEFAULT_SKIP_WINDOWS
+    skip_source: str = "default"
     block_windows: int = 3
     stable_windows: int = 20
     settle_windows: int = 12
     max_tokens: int = 16000
     max_nudges: int = 2
     restore_on_exit: bool = True
+    screening: bool = True
+    screen_seed: int = 0
+    final: bool = False
     limits: Limits = field(default_factory=Limits)
     calibration: Calibration | None = None
+
+
+class HeldOutRefused(ValueError):
+    pass
+
+
+def heldout_refusal(scenario_id: str, split: str, final: bool) -> str | None:
+    if split == "heldout" and not final:
+        return f"refusing to run held-out scenario {scenario_id} without --final: held-out scenarios are off limits until the Gate 2 freeze"
+    return None
+
+
+def refuse_heldout(task: Task, backend: Backend, config: EpisodeConfig) -> None:
+    message = heldout_refusal(task.scenario_id, task.split, config.final)
+    if message:
+        raise HeldOutRefused(message)
+    if hasattr(backend, "scenario_id") and backend.scenario_id is None:
+        raise HeldOutRefused(
+            "refusing to replay a recording whose scenario can't be determined: it has no scenario_id in its meta line and no audit.jsonl beside it. "
+            "Declare the scenario it belongs to with --recording-scenario <ID>"
+        )
+    recorded = getattr(backend, "scenario_id", None)
+    if recorded is not None and recorded != task.scenario_id:
+        raise HeldOutRefused(f"refusing to replay a recording of scenario {recorded} as scenario {task.scenario_id}: an LLM tuner must replay the scenario the recording belongs to")
 
 
 class CommitRefused(Exception):
@@ -36,6 +84,7 @@ class CommitRefused(Exception):
 
 class Harness:
     tuner_name = "harness"
+    uses_llm = False
 
     def __init__(
         self,
@@ -46,6 +95,10 @@ class Harness:
         out_dir: Path | None = None,
         episode_id: str | None = None,
     ):
+        if self.uses_llm:
+            refuse_heldout(task, backend, config or EpisodeConfig())
+        self.testbed_id = testbed_id_of(backend)
+        task = resolve_task(task, self.testbed_id)
         self.task = task
         self.backend = backend
         self.catalog = catalog
@@ -61,6 +114,7 @@ class Harness:
         self.runner: ExperimentRunner | None = None
         self.status = "running"
         self.error: str | None = None
+        self.llm_failure: dict[str, bool] = {}
 
     def baseline_summary(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -75,8 +129,10 @@ class Harness:
         return out
 
     def setup(self) -> None:
-        for _ in range(self.config.baseline_windows):
-            w = self.backend.measure_window()
+        if self.config.skip_windows < 0:
+            raise ValueError(f"skip_windows must be 0 or more, got {self.config.skip_windows}")
+        for i in range(self.config.baseline_windows):
+            w = skip_post_reset(self.backend, self.config.skip_windows) if i == 0 else self.backend.measure_window()
             self.baseline.append(w)
             self.history.append(w)
         self.watches = watches_for(self.task, self.baseline)
@@ -93,7 +149,13 @@ class Harness:
             calibration=self.config.calibration,
             scenario_id=self.task.scenario_id,
         )
-        self.audit.write("baseline", means=self.baseline_summary(), watches=[vars(w) for w in self.watches])
+        self.audit.write(
+            "baseline",
+            means=self.baseline_summary(),
+            watches=[vars(w) for w in self.watches],
+            skip_windows=self.config.skip_windows,
+            skip_source=self.config.skip_source,
+        )
 
     def commit(self, exp: Experiment) -> None:
         if exp.status != "measured" or exp.verdict is None:
@@ -140,6 +202,8 @@ class Harness:
 
     def score(self) -> dict[str, Any]:
         goal = self.task.goal
+        dropped, discarded = start_fresh(self.backend)
+        self.audit.write("fresh_windows", owner="score", dropped=dropped, discarded=discarded)
         end = [self.backend.measure_window() for _ in range(self.config.stable_windows)]
         self.history.extend(end)
         end_verdict = describe(self.baseline, end, goal, "before_after", drop_first_of_treatment=1)
@@ -179,11 +243,15 @@ class Harness:
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         segments: list[Segment] = []
         applied = "new"
+        fresh = {"dropped": 0, "discarded": 0}
         try:
             for arm in arms:
                 if arm != applied:
                     self._write_all(old if arm == "old" else new, restarts)
                     applied = arm
+                    dropped, discarded = start_fresh(self.backend)
+                    fresh["dropped"] += dropped
+                    fresh["discarded"] += discarded
                 for _ in range(per_block):
                     w = self.backend.measure_window()
                     self.history.append(w)
@@ -193,6 +261,7 @@ class Harness:
             if applied != "new":
                 self._write_all(new, restarts)
         self.audit.write("score_alternated", arms=list(arms), windows_per_block=per_block, changes=[f"{k}@{t}" for k, t in sorted(new)])
+        self.audit.write("fresh_windows", owner="score_alternated", **fresh)
         return segments, samples["old"], samples["new"]
 
     def _write_all(self, values, restarts: dict[str, str]) -> None:
@@ -259,23 +328,32 @@ class Harness:
         result = {
             "episode_id": self.episode_id,
             "scenario_id": self.task.scenario_id,
+            "testbed_id": self.testbed_id,
             "tuner": self.tuner_name,
+            "workloads": list(self.task.workloads),
             "status": self.status,
             "error": self.error,
             "report": self.state.report.model_dump() if self.state.report else None,
             "hypotheses": [h.model_dump() for h in self.state.hypotheses.values()],
             "experiments": self.state.view()["experiments"],
+            "screens": self.state.screens_view(),
             "committed_changes": [c.model_dump() for c in self.state.changes.values() if c.committed and not c.reverted],
             "score": score,
             "restored_on_exit": restored,
             "budget": self.governor.summary(),
         }
+        result.update(self.llm_failure)
         if extra:
             result.update(extra)
         self.audit.write("episode_end", status=self.status, budget=result["budget"])
         if self.out_dir:
             (self.out_dir / "result.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")
         return result
+
+    def _llm_failed(self, exc: LlmError) -> None:
+        self.status = "llm_error"
+        self._add_error(str(exc))
+        self.llm_failure = {"llm_error_retryable": exc.retryable, "llm_error_auth": exc.auth}
 
     def _add_error(self, message: str) -> None:
         self.error = f"{self.error}; {message}" if self.error else message

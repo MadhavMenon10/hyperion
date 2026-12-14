@@ -1,13 +1,26 @@
 from importlib import resources
+from pathlib import Path
 from typing import Any
 
 import yaml
 
+from hyperion import testbeds
 from hyperion.catalog import Catalog
 from hyperion.models import KnobSpec, KnobValue, Task
 
 
-def load_profile(name: str) -> dict[str, Any]:
+def load_profile(name: str, testbed_id: str | None = None, testbeds_dir: Path | None = None) -> dict[str, Any]:
+    if name == "stock":
+        if testbed_id is None:
+            raise ValueError("the stock profile belongs to one testbed: pass its testbed_id")
+        path = testbeds.require_stock(testbed_id, testbeds_dir)
+        entry = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("stock")
+        if not isinstance(entry, dict):
+            raise testbeds.StockMissing(f"{path} has no stock entry")
+        recorded = entry.get("testbed_id")
+        if recorded is not None and testbeds.is_real(testbed_id) and recorded != testbed_id:
+            raise testbeds.StockMissing(f"{path} was captured on testbed {recorded}, not {testbed_id}")
+        return entry
     text = resources.files("hyperion").joinpath("data/profiles.yaml").read_text(encoding="utf-8")
     profiles = yaml.safe_load(text)
     if name not in profiles:

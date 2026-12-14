@@ -13,6 +13,8 @@ T1_CPUS="1,3"
 SHARED_CPU=2
 LOADGEN_CONNS="${LOADGEN_CONNS:-8}"
 LOADGEN_OUT=/var/lib/hyperion-loadgen/loadgen.jsonl
+IPERF3_OUT=/var/lib/hyperion-iperf3/iperf3.jsonl
+IPERF3_BITRATE="${IPERF3_BITRATE:-500M}"
 HOST_KNOBS=(
     /sys/module/kvm/parameters/halt_poll_ns
     /sys/kernel/mm/ksm/run
@@ -144,7 +146,21 @@ start_loadgen() {
     systemd-run --unit=hyperion-loadgen --quiet --property=CPUAffinity=0 \
         --property=DynamicUser=yes --property=StateDirectory=hyperion-loadgen --property=NoNewPrivileges=yes \
         --property=ProtectSystem=strict --property=ProtectHome=yes --property=PrivateTmp=yes \
-        /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT"
+        /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT" "${@:2}"
+}
+
+quiet_guest_timers() {
+    local vm="$1" stopped
+    mkdir -p "$STATE_DIR/raw"
+    stopped="$(gssh "$vm" 'bash -s' < "$REPO_DIR/scripts/testbed/guest_quiet.sh" 2>/dev/null || echo unknown)"
+    echo "$(date -u +%FT%TZ) $vm $stopped" >> "$STATE_DIR/raw/guest-timers.txt"
+}
+
+log_guest_jobs() {
+    local vm="$1" when="$2" jobs
+    mkdir -p "$STATE_DIR/raw"
+    jobs="$(gssh "$vm" 'systemctl list-jobs --plain --no-legend | tr "\n" ";"' 2>/dev/null || echo unknown)"
+    echo "$(date -u +%FT%TZ) $vm $when jobs: ${jobs:-none}" >> "$STATE_DIR/raw/guest-jobs.txt"
 }
 
 sync_guest_clock() {

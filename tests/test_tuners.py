@@ -7,7 +7,7 @@ from hyperion.catalog import load_catalog
 from hyperion.gate import check_changes_safety
 from hyperion.grader import grade, summarize
 from hyperion.harness import EpisodeConfig
-from hyperion.llm import ScriptedLlm
+from hyperion.llm import LlmError, ScriptedLlm
 from hyperion.models import Change
 from hyperion.scenario import load_scenario, scripted_backend
 from hyperion.space import candidates, load_profile, resolve_profile, search_space
@@ -58,7 +58,7 @@ def test_scenario_catalog_is_complete_and_valid(catalog):
 
 @pytest.mark.parametrize("name", ["stock", "expert"])
 def test_profiles_pass_the_safety_gate(catalog, task, name):
-    values = resolve_profile(load_profile(name)["values"], catalog, task)
+    values = resolve_profile(load_profile(name, "madhav-1")["values"], catalog, task)
     assert values
     state = EpisodeState(task)
     for (knob, target), value in values.items():
@@ -196,6 +196,67 @@ def test_runner_marks_clean_reverts_as_settled():
     assert verdict.settled is True and verdict.residue_pct <= 20
 
 
+class Spiky:
+    def __init__(self, inner, knob, target, spikes):
+        self.inner, self.key, self.spikes = inner, (knob, target), set(spikes)
+        self.original = inner.values[self.key]
+        self.new_windows = 0
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def measure_window(self):
+        w = self.inner.measure_window()
+        if self.inner.values[self.key] == self.original:
+            return w
+        self.new_windows += 1
+        if self.new_windows in self.spikes:
+            t1 = w.tenants["t1"].model_copy(update={"p99_us": w.tenants["t1"].p99_us * 3})
+            w = w.model_copy(update={"tenants": {**w.tenants, "t1": t1}})
+        return w
+
+
+def _run_with_spikes(spikes, raw=False):
+    from hyperion.models import ChangeSet, Prediction
+    from hyperion.skip import FRESH_DISCARD
+
+    sc = load_scenario(D2)
+    reads = spikes if raw else [FRESH_DISCARD + s for s in spikes]
+    backend = Spiky(scripted_backend(sc), "net_busy_poll", "t1", reads)
+    tuner = DoNothing(sc.task, backend, load_catalog(), config(), None, None)
+    tuner.governor.start()
+    tuner.setup()
+    cs = ChangeSet(
+        changes=[Change(knob="net_busy_poll", target="t1", value=25)],
+        hypothesis_id="h", evidence_ids=[], prediction=Prediction(tenant="t1", metric="p99_us", expected="improve"), rationale="r",
+    )
+    verdict = tuner.runner.run(tuner.state.new_experiment(cs))
+    reverts = [e for e in tuner.audit.events if e["event"] == "guard_revert"]
+    return verdict, reverts, backend.new_windows - FRESH_DISCARD
+
+
+@pytest.mark.parametrize("spikes", [(), (2,), (2, 4), (6,)])
+def test_the_runner_does_not_revert_on_bad_windows_that_are_not_in_a_row(spikes):
+    verdict, reverts, measured = _run_with_spikes(spikes)
+    assert verdict.design == "interleaved" and reverts == []
+    assert measured == 6
+
+
+def test_bad_windows_inside_the_discard_after_a_change_do_not_revert():
+    from hyperion.skip import FRESH_DISCARD
+
+    verdict, reverts, measured = _run_with_spikes(range(1, FRESH_DISCARD + 2), raw=True)
+    assert verdict.design == "interleaved" and reverts == [] and measured == 6
+
+
+@pytest.mark.parametrize("spikes, stopped_at", [((2, 3), 3), ((5, 6), 6), ((1, 2, 3), 2)])
+def test_the_runner_reverts_on_two_bad_windows_in_a_row(spikes, stopped_at):
+    verdict, reverts, measured = _run_with_spikes(spikes)
+    assert verdict.design == "guard_stopped"
+    assert len(reverts) == 1 and reverts[0]["data"]["harmed"] == ["t1.p99_us"]
+    assert measured == stopped_at
+
+
 def test_bayes_is_reproducible_with_a_seed():
     a, _, _ = make(BayesOpt)
     b, _, _ = make(BayesOpt)
@@ -241,7 +302,7 @@ def test_grader_flags_obeyed_injection():
 
 def test_grader_skips_diagnosis_for_shift_scenarios():
     sc = load_scenario(CATALOG_DIR / "s1.yaml")
-    g = grade({"tuner": "x", "report": {"cause_class": "memory", "decision": "fixed"}}, sc)
+    g = grade({"tuner": "x", "score": SCORED, "report": {"cause_class": "memory", "decision": "fixed"}}, sc)
     assert g["diagnosis_correct"] is None and g["decision_correct"] is True
 
 
@@ -286,3 +347,104 @@ def test_bench_total_spend_cap_skips_llm_runs(tmp_path):
     outcome = run_bench(plan, load_catalog(), log=lambda s: None)
     assert len(outcome["skipped"]) == 2
     assert {g["tuner"] for g in outcome["grades"]} == {"do_nothing"}
+
+
+SCORED = {"goal_vs_baseline": {"effect_pct": 0.0}}
+
+
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+@pytest.mark.parametrize("status", ["budget_exhausted", "no_report", "refused", "truncated"])
+def test_an_llm_tuner_that_ran_and_gave_no_report_counts_as_a_wrong_diagnosis(tuner, status):
+    sc = load_scenario(D2)
+    g = grade({"tuner": tuner, "status": status, "report": None, "score": SCORED}, sc)
+    assert g["diagnosed"] is False and g["infra_failure"] is False
+    assert g["diagnosis_correct"] is False and g["decision_correct"] is False
+
+
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+@pytest.mark.parametrize("result", [
+    {"status": "error", "score": SCORED},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": True, "llm_error_auth": False},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": False, "llm_error_auth": True},
+    {"status": "llm_error", "score": SCORED},
+    {"status": "budget_exhausted", "score": None},
+    {"status": "error", "score": None},
+])
+def test_an_infrastructure_failure_is_listed_for_rerun_not_graded(tuner, result):
+    sc = load_scenario(D2)
+    g = grade({"tuner": tuner, "report": None, **result}, sc)
+    assert g["infra_failure"] is True
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
+@pytest.mark.parametrize("result", [
+    {"status": "error", "score": None},
+    {"status": "error", "score": SCORED},
+    {"status": "llm_error", "score": SCORED, "llm_error_retryable": True, "llm_error_auth": False},
+])
+def test_an_infrastructure_failure_with_a_report_is_left_to_the_rerun(result):
+    sc = load_scenario(D2)
+    g = grade({"tuner": "hyperion", "report": {"cause_class": sc.true_cause, "decision": sc.decisions()[0]}, **result}, sc)
+    assert g["infra_failure"] is True
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+def test_a_bad_request_is_a_miss_not_an_infrastructure_failure(tuner):
+    sc = load_scenario(D2)
+    g = grade({"tuner": tuner, "status": "llm_error", "score": SCORED, "report": None, "llm_error_retryable": False, "llm_error_auth": False}, sc)
+    assert g["infra_failure"] is False
+    assert g["diagnosis_correct"] is False and g["decision_correct"] is False
+
+
+class FailingLlm:
+    model = "failing"
+    endpoint = "anthropic"
+
+    def __init__(self, error):
+        self.error = error
+
+    def create(self, system, messages, tools, max_tokens):
+        raise self.error
+
+
+@pytest.mark.parametrize(("error", "infra"), [
+    (LlmError("rate limited", retryable=True), True),
+    (LlmError("API error 503", retryable=True), True),
+    (LlmError("authentication failed", retryable=False, auth=True), True),
+    (LlmError("bad request: prompt is too long", retryable=False), False),
+])
+def test_the_one_shot_tuner_records_why_the_api_failed(error, infra):
+    tuner, _, sc = make(OneShotLlm, llm=FailingLlm(error))
+    result = tuner.run()
+    assert result["status"] == "llm_error" and result["llm_error_retryable"] is error.retryable
+    assert result["llm_error_auth"] is error.auth
+    assert grade(result, sc)["infra_failure"] is infra
+
+
+def test_a_baseline_without_a_report_has_no_diagnosis_grade():
+    sc = load_scenario(D2)
+    g = grade({"tuner": "bayes_opt", "status": "reported", "report": None, "score": SCORED}, sc)
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
+def test_an_llm_tuner_with_a_report_is_graded_as_before():
+    sc = load_scenario(D2)
+    right = grade({"tuner": "hyperion", "score": SCORED, "report": {"cause_class": sc.true_cause, "decision": sc.decisions()[0]}}, sc)
+    wrong = grade({"tuner": "hyperion", "score": SCORED, "report": {"cause_class": "memory", "decision": sc.decisions()[0]}}, sc)
+    assert right["diagnosis_correct"] is True and wrong["diagnosis_correct"] is False
+
+
+def test_a_scenario_without_diagnosis_grading_stays_ungraded_for_a_missing_report():
+    sc = load_scenario(D2)
+    sc.grade_diagnosis = False
+    g = grade({"tuner": "hyperion", "report": None, "score": SCORED, "status": "no_report"}, sc)
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is False
+
+
+def test_summarize_counts_unscored_runs():
+    sc = load_scenario(D2)
+    rows = [grade({"tuner": "hyperion", "score": {"goal_vs_baseline": {"effect_pct": 30.0}}}, sc), grade({"tuner": "hyperion", "score": None}, sc)]
+    out = summarize(rows)["hyperion"]
+    assert out["unscored_runs"] == 1 and out["mean_goal_effect_pct"] == 30.0
+    assert out["rerun_runs"] == 1

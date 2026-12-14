@@ -28,5 +28,5 @@ reference_fix:
   target: t1
   value: 4194304
 injector: scripts/injectors/d8.sh
-split: unassigned
+split: dev
 notes: 'Injected: tiny socket buffers and listen backlog in t1.'

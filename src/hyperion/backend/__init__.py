@@ -4,6 +4,9 @@ from hyperion.models import KnobSpec, KnobValue, WindowMetrics
 
 
 class Backend(Protocol):
+    @property
+    def testbed_id(self) -> str: ...
+
     def measure_window(self) -> WindowMetrics: ...
 
     def run_probe(self, probe: str, target: str) -> dict[str, Any]: ...

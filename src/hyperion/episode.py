@@ -8,15 +8,19 @@ from hyperion.catalog import Catalog
 from hyperion.harness import EpisodeConfig, Harness
 from hyperion.llm import LlmClient, LlmError
 from hyperion.models import Task
-from hyperion.prompts import ENGINEER_NUDGE, ENGINEER_SYSTEM
+from hyperion.prompts import ENGINEER_NUDGE, engineer_system
 from hyperion.reviewer import Reviewer
 from hyperion.tools import Toolbox
 
 __all__ = ["Episode", "EpisodeConfig"]
 
+LOW_EXPERIMENTS_LEFT = 1
+LOW_MODEL_CALLS_LEFT = 8
+
 
 class Episode(Harness):
     tuner_name = "hyperion"
+    uses_llm = True
 
     def __init__(
         self,
@@ -31,9 +35,10 @@ class Episode(Harness):
     ):
         super().__init__(task, backend, catalog, config, out_dir, episode_id)
         self.engineer = engineer
-        self.reviewer = Reviewer(reviewer, catalog, self.governor, self.audit)
+        self.reviewer = Reviewer(reviewer, catalog, self.governor, self.audit, screening=self.config.screening)
         self.toolbox = Toolbox(self)
         self.messages: list[dict[str, Any]] = []
+        self.system = engineer_system(self.config.screening)
 
     def _opening(self) -> str:
         brief = {
@@ -45,6 +50,9 @@ class Episode(Harness):
             "allowed_layers": self.task.allowed_layers,
             "limits": {
                 "experiments": self.config.limits.max_experiments,
+                "model_calls": self.config.limits.max_llm_calls,
+                "tool_calls": self.config.limits.max_tool_calls,
+                "time_seconds": int(self.config.limits.max_seconds),
                 "fairness_max_loss_pct": self.task.fairness_max_loss_pct,
                 "noise_floor_pct": self.task.noise_floor_pct,
             },
@@ -54,15 +62,28 @@ class Episode(Harness):
 
     def _call(self, max_tokens: int):
         tools = self.toolbox.definitions()
-        self.governor.before_llm_call(self.engineer.model, max_tokens, estimate_tokens(ENGINEER_SYSTEM, tools, self.messages))
-        resp = self.engineer.create(ENGINEER_SYSTEM, self.messages, tools, max_tokens)
-        self.governor.after_llm_call(resp.model, resp.usage)
+        self.governor.before_llm_call(self.engineer.model, max_tokens, estimate_tokens(self.system, tools, self.messages), self.engineer.endpoint)
+        resp = self.engineer.create(self.system, self.messages, tools, max_tokens)
+        self.governor.after_llm_call(resp.model, resp.usage, self.engineer.endpoint)
         texts = [b["text"] for b in resp.blocks if b["type"] == "text"]
         uses = [{"name": b["name"], "input": b["input"]} for b in resp.blocks if b["type"] == "tool_use"]
         self.audit.write(
             "engineer_call", stop_reason=resp.stop_reason, usage=vars(resp.usage), text=texts, tool_uses=uses, notes=resp.notes
         )
         return resp
+
+    def _budget_status(self) -> str:
+        g = self.governor
+        limits = self.config.limits
+        text = (
+            f"Budget used: experiments {g.experiments} of {limits.max_experiments}, "
+            f"model calls {g.llm_calls} of {limits.max_llm_calls}, "
+            f"tool calls {g.tool_calls} of {limits.max_tool_calls}, "
+            f"time {int(g.elapsed())} of {int(limits.max_seconds)} s."
+        )
+        if g.experiments_left() <= LOW_EXPERIMENTS_LEFT or limits.max_llm_calls - g.llm_calls <= LOW_MODEL_CALLS_LEFT:
+            text += " Running low: finish your current step, then call submit_report."
+        return text
 
     def _loop(self) -> None:
         self.messages.append({"role": "user", "content": self._opening()})
@@ -95,6 +116,9 @@ class Episode(Harness):
                 if is_error:
                     item["is_error"] = True
                 results.append(item)
+            status = self._budget_status()
+            results.append({"type": "text", "text": status})
+            self.audit.write("budget_status", text=status)
             self.messages.append({"role": "user", "content": results})
             if self.state.report is not None:
                 self.status = "reported"
@@ -102,7 +126,17 @@ class Episode(Harness):
 
     def run(self) -> dict[str, Any]:
         self.governor.start()
-        self.audit.write("episode_start", scenario=self.task.scenario_id, tuner=self.tuner_name, model=self.engineer.model)
+        self.audit.write(
+            "episode_start",
+            scenario=self.task.scenario_id,
+            testbed_id=self.testbed_id,
+            tuner=self.tuner_name,
+            model=self.engineer.model,
+            engineer_endpoint=self.engineer.endpoint,
+            screening=self.config.screening,
+            reviewer_model=self.reviewer.llm.model,
+            reviewer_endpoint=self.reviewer.llm.endpoint,
+        )
         try:
             self.setup()
             self._loop()
@@ -110,10 +144,16 @@ class Episode(Harness):
             self.status = "budget_exhausted"
             self.error = str(exc)
         except LlmError as exc:
-            self.status = "llm_error"
-            self.error = str(exc)
+            self._llm_failed(exc)
         except Exception as exc:
             self.status = "error"
             self.error = f"{type(exc).__name__}: {exc}"
             self.audit.write("episode_error", error=self.error)
-        return self.finalize({"engineer_model": self.engineer.model, "reviewer_model": self.reviewer.llm.model})
+        return self.finalize(
+            {
+                "engineer_model": self.engineer.model,
+                "engineer_endpoint": self.engineer.endpoint,
+                "reviewer_model": self.reviewer.llm.model,
+                "reviewer_endpoint": self.reviewer.llm.endpoint,
+            }
+        )

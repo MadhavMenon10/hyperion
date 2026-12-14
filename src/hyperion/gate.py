@@ -159,7 +159,7 @@ def check_change_set(
         reasons.append("cite at least one evidence id")
     missing = state.missing_evidence(change_set.evidence_ids)
     if missing:
-        reasons.append(f"unknown evidence ids: {missing}")
+        reasons.append(state.unknown_evidence_message(missing))
     if change_set.hypothesis_id not in state.hypotheses:
         reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
     pred = change_set.prediction
@@ -172,3 +172,53 @@ def check_change_set(
     if not restart_kinds and allow_restart:
         reasons.append("schedule_restart is only for restart-only knobs")
     return GateResult(ok=not reasons, reasons=reasons)
+
+
+MIN_SCREEN_CANDIDATES = 3
+MAX_SCREEN_CANDIDATES = 6
+RESTART_ONLY_REFUSAL = "restart-only knobs can't be screened; use schedule_restart"
+
+
+def check_screen(
+    candidates: list[Change],
+    hypothesis_ids: list[str],
+    evidence_ids: list[str],
+    rows: list[list[int]],
+    catalog: Catalog,
+    state: EpisodeState,
+    current_values: dict[tuple[str, str], KnobValue],
+) -> GateResult:
+    reasons: list[str] = []
+    if len(candidates) < MIN_SCREEN_CANDIDATES or len(candidates) > MAX_SCREEN_CANDIDATES:
+        reasons.append(f"a screen needs {MIN_SCREEN_CANDIDATES} to {MAX_SCREEN_CANDIDATES} candidates, got {len(candidates)}")
+        return GateResult(ok=False, reasons=reasons)
+    if not evidence_ids:
+        reasons.append("cite at least one evidence id")
+    missing = state.missing_evidence(evidence_ids)
+    if missing:
+        reasons.append(state.unknown_evidence_message(missing))
+    for hid in dict.fromkeys(hypothesis_ids):
+        if hid not in state.hypotheses:
+            reasons.append(f"unknown hypothesis id: {hid}")
+    keys = [(c.knob, c.target) for c in candidates]
+    for key in dict.fromkeys(k for k in keys if keys.count(k) > 1):
+        reasons.append(f"{key[0]}: listed twice for {key[1]}")
+    for c in candidates:
+        found, restart_kinds = check_changes_safety([c], catalog, state, current_values, max_changes=None)
+        reasons.extend(found)
+        if restart_kinds:
+            reasons.append(f"{c.knob}: {RESTART_ONLY_REFUSAL}")
+    if reasons:
+        return GateResult(ok=False, reasons=reasons)
+    seen: set[tuple[int, ...]] = set()
+    for row in rows:
+        if tuple(row) in seen:
+            continue
+        seen.add(tuple(row))
+        on = [c for c, flag in zip(candidates, row, strict=True) if flag]
+        if len(on) < 2:
+            continue
+        found, _ = check_changes_safety(on, catalog, state, current_values, max_changes=None)
+        label = ", ".join(f"{c.knob}@{c.target}" for c in on)
+        reasons.extend(f"run with {label} on: {r}" for r in found)
+    return GateResult(ok=not reasons, reasons=list(dict.fromkeys(reasons)))

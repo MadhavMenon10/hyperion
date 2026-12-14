@@ -74,6 +74,18 @@ Decision: Amended. Qualification uses 6 blocks; each block runs one clean, one f
 Every run, of every type, gets the same reset, settle and first-window drop. That costs about 7.5 extra minutes per scenario at the default 30 s warmup (12 more settles, 6 minutes, and 18 dropped windows, 1.5 minutes), on purpose: the three conditions must be measured the same way.
 Decided by / date: Najam, 2026-11-28 (amended); wording corrected 2026-11-28; run definition 2026-11-29
 
+Amendment proposed 2026-12-03: within-reset qualification.
+Question: compare conditions inside one reset instead of across resets?
+Why it matters: the rule above measures each condition after its own reset, so the reset-to-reset level shift sits in the noise and in every comparison. Session 4c measured that shift at 0.33 log SD, against 0.001 to 0.09 between windows of one reset. At 0.33, a scenario needs a loss of roughly 3 x 0.33 in log terms (about 170%) before the signal test can pass, so almost nothing qualifies.
+Options: (a) keep the across-reset design; (b) within-reset segments, with the verdict pooled over several resets.
+Facts: every reset measures four scored segments in a fixed order: clean, faulted, fixed, clean again (`clean_end`). Before each segment after the first, the backlog of windows written while the injector, the fix or the restore ran is skipped, then 12 settle windows are measured and saved but not scored. The order is fixed, not randomised, because the fault cannot be removed and reapplied cleanly within a reset. Before `clean_end`, the scenario's undo script (`scripts/injectors/undo/<id>.sh`, where one exists) stops what the injector started outside the fix knobs (stress-ng, iperf3, a memory hog), then the reference-fix knobs get back the values they had before injection. Without an undo script, `clean_end` can still hold the injector's load. Every diagnose scenario with an injector has an undo script; a test enforces it. Segment values use the same statistic as above (decision 10). Najam's Dec 2 testbed run saw t1's p99 drift about 4% within one reset.
+Proposed rule: noise = sqrt(sum over resets of (log clean_end - log clean)^2 / (2 R)), R df, the SD of one segment value inside a reset. Drift or a leftover load inflates it, which makes the signal test harder, never easier. Signal: the one-sided 95% lower bound (t, R - 1 df) of the mean per-reset log loss, log faulted minus log clean, is at least 3 x max(noise, the scenario's noise floor). Recovery: a one-sided 95% t-test that the mean per-reset contrast (faulted - fixed) - 0.75 x (faulted - clean), direction-signed raw values, is above zero. Both must pass. The reference is the first clean segment only, because a `clean_end` that holds a leftover load sits near the fixed state and would shrink the gap the fix must close. Drift (log clean_end - log clean, with a 95% interval) and a sign-flip permutation p are reported, not used to decide. Detrend: because the fixed segment always follows the faulted one, drift biases the recovery test (Najam's simulation, 30% loss, 90% true recovery, 2% noise, 6 resets: 96% pass with no drift, about 50% at +4%, and a 70% fix passes 18% at -4%). When the undo script ran in every reset, each reset's faulted and fixed values are divided by exp(slope x (t - t_clean)), where slope = (log clean_end - log clean) / (t_clean_end - t_clean) and t is the mean window number of a segment's measured windows. That restores 97% with 0% false passes. Without an undo in every reset the detrend is skipped, because it would read a leftover load as drift (a 60% fix passed 30% that way), and the output says so (`detrended`, `detrend_note`). Undetrended, linear drift biases the loss by about one segment interval's drift, about 1.3% at 4%. 6 resets (minimum 4), 24 windows per scored segment, 12 settle windows. One attempt per scenario per testbed and every attempt reported, as above. `hyperion qualify --design across` keeps the old design for comparison.
+Lengths: 6 resets matches the 6 blocks above, giving 5 df for the t-tests and 6 for the noise; each extra reset costs about 13.5 minutes. 24 windows per segment matches the session 3 references and the across design, and a 24-window faulted segment holds the 12-window baseline that `scripts/verdict_validate.py --qualify-json` draws plus 12 more, enough for its pseudo experiments at 3-window blocks (the Dec 4 experiment-length decision). 12 settle windows (60 s) is twice the 30 s `warmup_s` the across design waits after injection; the settle windows are saved, so whether 60 s was enough can be checked from the data.
+Time: per reset, a 12.7 s reset, 30 s warmup, about 75 s of post-reset windows up to 21, 4 x 24 scored windows (8 minutes), 3 x 12 settle windows (3 minutes) and about 30 s for the injector, fix and restore: about 13.5 minutes, so about 81 minutes per scenario at 6 resets. The across design is about the same at a 12.7 s reset (18 runs of about 4.5 minutes). The 7.5-minute first reset after a boot comes once per queue.
+Recommendation: (b). D1, D2 and every scenario qualified under the across design are re-qualified under (b).
+Decision: (b), as proposed, with the detrend and the undo step (#47). D1, D2 and every scenario qualified under the across design are re-qualified under (b). The across design stays available as `hyperion qualify --design across` for comparison only.
+Decided by / date: Najam, 2026-12-03
+
 ## 8. Criterion 2, goal types absent from the scored set
 
 Question: how should a goal type with no scored scenario count in criterion 2?
@@ -123,8 +135,9 @@ Why it matters: a cap that barely binds produces rare spikes instead of a steady
 Options: (a) keep 0.6 CPU; (b) 0.35 CPU; (c) 0.5 CPU.
 Facts: session 4 measured t1 at about 0.44 CPU at 2,500 requests/s (`cpu_pct` 19 to 23% of 2 vCPUs). That usage comes from the VM's cgroup scope, the same cgroup cpu.max caps, so it includes the vCPU, emulator and vhost threads. At 0.6 (about 73% load) 11 of 12 windows matched healthy N1 and one read 42,137 us. 0.35 is about 126% load. 0.5 is about 88% load.
 Recommendation: (c). Check the first run for a rising p99 across windows and for loadgen `dropped` counts; if either appears, raise the cap.
-Decision: (c) 0.5 CPU (`50000 100000`). D1 is re-qualified under the new rule.
-Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29
+Session 4b (2026-11-29): at 0.5, t1 measured 24.1 to 25.0% of its 2 vCPUs in every window, which is the cap itself, so its demand was about 0.48 CPU, not 0.44. It sat near 640 us for about 25 windows, then queued to 50 to 72 ms for 5 windows and 4 to 8 ms after; loadgen `dropped` stayed 0. 0.5 is about 100% load in practice.
+Decision: amended to 0.55 CPU (`55000 100000`), about 87% of the measured 0.48. Check the first run again for a rising p99 and `dropped`. D1 is re-qualified under the new rule.
+Decided by / date: Madhav (scenario owner), proposed by Najam in the review of PR #12, 2026-11-29; amended after Session 4b, 2026-11-30
 
 ## 13. Code comments
 
@@ -135,3 +148,127 @@ Facts: `qualstats.py`, `verdictstats.py` and `latency_hist.py` define what a num
 Recommendation: (b).
 Decision: The team's style is no comments or docstrings. Exception: the statistics modules qualstats.py, verdictstats.py and latency_hist.py may keep docstrings that define what a number means, the tests and thresholds used, and where hardcoded tables came from. The simulation scripts scripts/verdict_stats_sim.py and scripts/verdict_grid_sim.py, which are the evidence behind the statistics, may keep their docstrings and comments. Everywhere else, no comments or docstrings.
 Decided by / date: Najam, 2026-11-29
+
+## 14. Head-to-head comparisons use intervals
+
+Question: does criterion 1's "more often than the one-shot LLM" pass on the point estimate, as decision 6 allows for the fixed targets?
+Why it matters: decision 6 lets a rate pass on its point estimate against a fixed target. A head-to-head comparison at about 10 episodes per tuner can show a large gap by chance.
+Options: (a) point estimate only; (b) the 95% interval for the difference of the two rates must exclude zero, with the point estimate reported beside it.
+Facts: the interval is Newcombe's hybrid score interval for the difference of two proportions (Wilson-based). Hyperion must also reach the 70% target. With 10 episodes each, Hyperion needs at least this many correct for a given one-shot count:
+
+| One-shot correct | Hyperion needs |
+| --- | --- |
+| 0 of 10 | 7 |
+| 1 of 10 | 7 |
+| 2 of 10 | 7 |
+| 3 of 10 | 8 |
+| 4 of 10 | 9 |
+| 5 of 10 | 10 |
+| 6 of 10 | 10 |
+| 7 of 10 or more | impossible |
+
+Criteria 2 and 4 follow the same idea: they pass only if a two-sided 95% t-interval for the mean paired log difference over scenarios is above zero. The t-interval replaced a percentile bootstrap, which passed a true zero difference at 13% with 3 scenarios and 7% with 6 (nominal 2.5%). The exact sign-flip p is reported beside it and is not used to decide.
+Recommendation: (b). `analyze --one-shot-rule point` keeps (a) available.
+Decision: (b). Decision 6 covers hitting fixed targets, and head-to-head comparisons use intervals.
+Decided by / date: Najam, 2026-11-29
+
+## 15. Guard rule and watches
+
+Question: when should the guard revert an experiment, and which metrics should it watch?
+Why it matters: a guard that trips on noise aborts experiments, censors screening runs and records a "worse" verdict against a knob that did nothing; a guard that trips too late leaves a harmful change in place.
+Options: (a) keep one window more than 20% worse on every watch; (b) two windows in a row more than 20% worse (Najam's proposal); (c) (b), and also stop watching idle tenants and watch the goal tenant's rps.
+Facts: t2 and t3 "throughput" is the guest's cpu_pct. An idle guest reads 0.1 to 0.25%, so a drop from 0.24 to 0.13 counts as 45% harm. On the Session 4b calibration recordings with D2's task, the real guard tripped in 41% (n1), 29% (d2) and 36% (d4) of 24-window experiments with no change, mostly on t2/t3 throughput, and marked 16%, 11% and 8% unfair. In the Session 3 and 4 episodes, 7 of the 14 guard reverts named t3.throughput, an idle guest. The load generator reports p99 0 and rps 0 when t1 stops answering, which the guard read as an improvement; t1 rps stays within 2,497 to 2,502 in every recorded window. Two windows in a row halves d2's false trips from t1 noise (19% to 10%) and catches 97% of a +40% harm, one window (5 s) later. A real D2 fix cannot trip the guard: healthy windows never exceed 892 us, and the lowest d2 reference is 1,887 us.
+Recommendation: (c). With it, the same recordings give 6% (n1), 10.5% (d2) and 0% (d4) no-change trips, 0% unfair, and catch 99%, 97% and 100% of a +40% harm.
+Decision: (c). A watch trips on two consecutive windows (by window number) more than guard_max_harm_pct worse. Non-goal tenants are watched only if their baseline median is at least 5 (cpu_pct units). A latency goal adds the goal tenant's rps. Explicit task constraints are always watched.
+Decided by / date: Madhav (guard owner), proposed by Najam in his screening email, 2026-11-30; approved by Najam in the review of PR #22
+
+## 16. The agent freeze is tied to held-out data, not a date
+
+Question: when does the agent (prompts, tools, harness behavior) stop changing?
+Why it matters: the held-out results are only believable if the agent was not tuned after seeing held-out data. The Dec 6 date (Gate 2) was arbitrary. What matters is the first held-out final run.
+Options: (a) freeze on a date; (b) freeze when the first held-out final run starts, with a re-run rule for later changes.
+Facts: until the first held-out final run starts, no held-out data has been seen by the agent. After that, any change to the agent could be a response to held-out results.
+Recommendation: (b).
+Decision: (b). The agent can change freely until the first held-out final run starts. After that, a change is allowed only if every completed episode it affects is re-run on the new version (all tuners for a scenario must use the same agent version) and the change and its reason are logged in this file. Najam can override even that. If he does, the report states that the agent changed mid-evaluation and why. This replaces "after Gate 2 the agent's prompts and tools are frozen" wherever it appears (README, docs, the team context). Decision 1's reference to the Gate 2 freeze only dates when the held-out scenarios may be run; the rule here decides when the agent stops changing.
+Decided by / date: Najam, 2026-11-30
+
+## 17. Experiment screening is committed
+
+Question: does experiment screening ship in the final runs?
+Why it matters: the professor suggested testing many variations together on Nov 29, and the team told him it is being built. The bottleneck is measurement time on the live host, and one host runs one configuration at a time, so the gain has to come from learning about several candidates from each measured window.
+Options: (a) keep screening only if it is merged and working by a date; (b) commit to it, and treat the checks as deadlines to fix by.
+Facts: a simulation on the Session 4b calibration noise (`scripts/screening/`, with the results in `docs/screening.md`) shows screen and confirm finding a fix that one at a time and pooling miss, including a helpful change cancelled by a harmful one and a fix that needs two knobs together. The guard rule changes how well any strategy does, and it is merged as decision 15 (two bad windows in a row, idle tenants skipped).
+Recommendation: (b).
+Decision: (b). Screening ships in the final runs. The Dec 2 checks (both screening PRs merged, the live Lumen episodes clean, the real-guard simulation) and the Dec 5 hardware check in Session 6 are fix-by deadlines, not keep-or-drop points: anything failing gets fixed. The `--no-screening` switch stays, for the ablation (Hyperion with and without screening, the evidence that screening helped) and as a last-resort emergency switch only. The design decisions:
+1. The agent runs the confirmations as normal experiments. The harness never confirms or commits anything from a screen.
+2. A screen has 3 to 6 candidates. Screen runs are exempt from the 3-change cap (up to 6 changes per run), but every candidate and every run's combination must pass the gate, the guard watches every window, and everything is rolled back.
+3. A screen is charged by the windows it measures, not a flat 2. It costs `ceil(screen windows / experiment windows)` experiments, computed from the episode config. A screen measures 54 windows (3 baseline, 16 runs of 3, and at least 3 to settle) and an experiment measures 12 at the default config, so the cost is 5 experiments there and 3 at 24-window experiments. This keeps the measurement time comparable with the baselines at the same trial budget. The cost therefore depends on the experiment length decided on Dec 2. The simulation in #26 validated screening only at 24- and 36-window experiments. If Dec 2 picks a shorter length, the simulation is re-run at that length before screening is relied on. At the default 12-window experiments a screen costs 5 of the 6 experiments, which leaves one confirm and no room for the pair test, so on Dec 2 the experiment length and whether to use screening are decided together, from #10's length study and the screening simulation.
+4. A `--no-screening` flag removes the tool and its prompt step.
+5. The guard change is decision 15 (Madhav's #22, merged), not part of screening.
+6. Delivery is two PRs: the engine (S1) and the agent wiring (S2).
+Decided by / date: Najam, 2026-11-30
+
+## 18. Post-reset skip length
+
+Question: how many windows after each reset are measured and dropped, now that the guest timers are fixed?
+Why it matters: every dropped window is qualification and episode time spent measuring nothing; too few and the post-reset spike leaks into the clean segment.
+Options: (a) keep 20; (b) cut to 8.
+Facts: Session 4c (results/session4c-20261201): after the timer fixes, all 120 job-queue lines across 20 resets are empty, and the spike is gone from window 6 to 7 in 8 of 8 runs. The first window seen after a reset is about window 7.
+Recommendation: (b), from Madhav's Session 4c email.
+Decision: (b). Skip 8. The code default (`DEFAULT_SKIP_WINDOWS`, qualify's `--skip-windows`) is still 20, so Session 5 passes 8 to `qualify_queue.sh` by hand on both testbeds; changing the default is a separate PR.
+Decided by / date: Najam, 2026-12-02 (email "Hyperion: Dec 2 decisions and your tasks")
+
+## 19. Final model, per-episode cap and final-run budget
+
+Question: which model runs the final episodes, with what per-episode cap and total budget (decision 2 left these to the pilot)?
+Why it matters: under #35 an episode that hits the cap counts as a wrong diagnosis, so the cap and the model are chosen together, and the budget decides how many episodes fit.
+Options: Opus 5.5, Sonnet 5.5 or Haiku 5.5 as the engineer; the reviewer on the same model or on Opus (the CLI default); a $1 or $2 cap.
+Facts: Hamza's pilot (Dec 3; 39 replay episodes on 13 dev recordings, one per model, $8.71, screening on, `--no-strict-tools`). Correct cause on D2: Opus 2 of 9, Sonnet 4 of 9, Haiku 5 of 9, all within noise (the D1 recordings show no fault, so D1 scores say nothing). Cost per episode, mean and max: Opus $0.51 and $0.64, Sonnet $0.15 and $0.32, Haiku $0.011 and $0.019. The governor reserves about $0.42 per Opus call, so a $1 cap stops Opus at about $0.60; 7 of 13 Opus episodes stopped without a report. No model used screening. Nemotron was not run. Replay reads every experiment as "no change", so hardware costs are unknown until Session 6. The final runs hold about 47 to 71 LLM episodes, depending on how many scenarios qualify.
+Recommendation: Sonnet 5.5 for engineer and reviewer, cap $1, Console limit $40.
+Decision: as recommended. Sonnet 5.5 for both the engineer and the reviewer; per-episode cap $1; the team's Console spend limit goes from $15 to $40, rechecked against Session 6's real costs on Dec 5. The finals stay on Claude, since Nemotron was not piloted.
+Decided by / date: Najam, 2026-12-03 (email to Hamza, Dec 4)
+
+## 20. Session 5 run rules
+
+Question: in what order do the two testbeds qualify, and how are attempts numbered?
+Why it matters: decision 7 gives one attempt per scenario per testbed, so an attempt spent on a broken setup is lost, and the experiment-length decision needs real D2 and D4 windows early.
+Facts: D2 qualifies on najam-1 and D4 on madhav-1. The held-out undo scripts (#49) merged before Nathan's check of their contents, and the within-reset detrend relies on them. D1 and D7 already have attempts on madhav-1 from Sessions 3 and 4 under the old design.
+Decision:
+1. D2 runs first on najam-1 and D4 first on madhav-1.
+2. Held-out scenarios run last on both testbeds, after Nathan's check of #49.
+3. A scenario with an earlier attempt on a testbed runs as the next attempt number. The decision 7 amendment is the documented fix that allows the re-run, and every attempt is reported.
+Decided by / date: Najam, 2026-12-04 (email "Session 5: the split, and four things before you start madhav-1's queue")
+
+## 21. D10's goal metric
+
+Question: which of t1's fio write latencies is D10's goal, wr_p99_us (as written) or wr_p999_us?
+Why it matters: qualification needs the fault to move the goal by at least 3 x the noise; a goal the fault barely moves spends D10's one attempt per testbed on a known fail.
+Options: (a) keep wr_p99_us; (b) wr_p999_us.
+Facts: Najam's Dec 3 runs on najam-1 (FIO_RATE 4m, one 18-window block per condition, two passes in reverse order), under D10's fault against normal writeback: wr_p99 rose 6% and 8%, wr_p999 rose 47% and 71%. wr_p999 also moved 13% between the two normal blocks, so the size of the rise is rough. This metric was chosen after seeing these numbers, and the report says so. D10's cause is writeback bursts, which show in the tail. The guard and the analysis count wr_p999_us as a latency goal, so t1's wr_mbps stays watched.
+Recommendation: (b).
+Decision: (b).
+Decided by / date: Najam, 2026-12-04
+
+## 22. What counts toward Gate 2: improve and do-nothing scenarios
+
+Question: do improve (G) and do-nothing (N) scenarios count toward Gate 2's 12 qualified scenarios, and if so, by what rule?
+Why it matters: decision 7 only defines qualification for scenarios with a fault and a fix, so qualify gave G and N no verdict. With D6 failed on najam-1 (its fault does not reach memcached) and D8 cut, qualify can judge exactly 12 scenarios (D1 to D5, D7, D9 to D12, X1, TR1), so every one would have to pass. The claim covers "recovers or improves", and the do-nothing scenarios test restraint, so leaving them out also narrows what the 12 stand for.
+Options: (a) only diagnose and tradeoff scenarios count; (b) G and N count under a rule written now, before madhav-1's and the held-out results are in; (c) Gate 2 becomes a checkpoint and the report states however many qualify.
+Facts: Session 5 on najam-1 (Dec 4): G2 and N2 ran with no verdict. N2's within-reset noise read 481% because nothing undid its overload, so its final clean segment was still overloaded. The rule is chosen after D6 failed and before any G or N result was judged; the report says so.
+Decision: (b), with (c) as the fallback if fewer than 12 still qualify. Every kind uses the within-reset design and one attempt per scenario per testbed, with every attempt reported (decision 7). Runs before this rule gave G and N no verdict, so they are reported as exploratory and are not attempts.
+- Diagnose and tradeoff: unchanged (decision 7).
+- Improve (G): the fix is the scenario's `reference_fix`, or the expert static profile (src/hyperion/data/profiles.yaml) when it has none. Values the gate refuses are skipped and listed. The scenario qualifies if the one-sided 95% lower bound of the mean per-reset log gain, fixed against the faulted segment just before it (the G injectors change nothing, so that segment is clean), is at least 3 x the noise the signal test uses (the larger of the within-reset SD and log(1 + floor%)). A scenario's owner may write a `reference_fix` for a G scenario before its run, never after.
+- Do-nothing, healthy (`true_cause: none`, N1): qualifies if the within-reset noise is at most the testbed floor, so a harmful change would show, and the one-sided 95% upper bound of the mean per-reset log loss (scenario segment against clean) is below 3 x the noise the signal test uses, so the scenario itself does no detectable harm. The second part is the mirror of the signal test; Madhav proposed it in review (#56), since the noise check alone never looks at the scenario segment.
+- Do-nothing, outside tuning (`true_cause: outside_tuning`): qualifies on the signal test alone, since by design no setting fixes it. This needs an undo step so the final clean segment is clean; N2 gets one (restore the offered load).
+Decided by / date: Najam, 2026-12-06
+
+## 23. Held-out causes disclosed before the first held-out run; the agent takes bug fixes only
+
+Question: what may change in the agent now that the held-out causes have been seen?
+Why it matters: decision 16 lets the agent change freely until the first held-out final run, on the assumption that whoever changes it has not seen the held-out answers. The held-out results are only believable if the agent was not shaped by them.
+Facts: On 2026-12-06, the #49 contents check (a PR comment, in this public repository, and an email to Najam, Hamza and Madhav) described what each held-out injector does for D3, D5, D7, D9, D10, D11 and D12. Najam, Hamza and Najam's Claude session have read it. Madhav wrote those injectors. Before that, Najam and his Claude session had already seen D10's values while resolving the #39 conflict (Dec 3) and its write-latency effect (Dec 3 to 4). No held-out final run has started.
+Options: (a) keep decision 16 as is; (b) from now until the first held-out final run, the agent takes bug fixes only; (c) freeze the agent now.
+Decision: (b). From 2026-12-06 the agent's prompts, tools and logic change only to fix a clear bug, with each fix and its reason logged here before it merges. Examples that qualify: a request the API rejects (#53), or a tool description that states the wrong cost (the screen_changes "Costs 2 experiments" text, against decision 17). Nothing new that could be shaped by knowing the held-out causes. Decision 16 still applies once the first held-out final run starts. The report states this disclosure and the rule.
+Bug fixes logged under this rule:
+- Dec 12, #60 (found by Madhav in review): `memcached_threads` and `memcached_max_conns` restart memcached, which empties the cache. The load generator loads its keys only when it starts and counted a miss as a success, so after a restart every request was a cheap miss and latency looked better although nothing had improved. Any tuner trying either setting could be scored "improved". Fix: a memcached restart on the load generator's tenant now restarts `hyperion-loadgen` and waits until it has written a window after reloading its keys (the collector repeats the last load generator record while it is down, so waiting is needed, not only the restart). The load generator now counts misses per window, the collector passes them into `WindowMetrics` as `misses`, the guard reverts on any window with misses, and qualification fails an attempt that measured one. The Engineer's `snapshot_metrics` output leaves the field out, so its view is unchanged.
+Decided by / date: Najam, 2026-12-06

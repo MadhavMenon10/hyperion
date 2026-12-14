@@ -1,0 +1,56 @@
+stock:
+  source: Captured from the testbed (session 2, Nov 27 2026) right after make_vms.sh, before any reset or injector.
+  values:
+    cgroup_cpu_max_pct: 100
+    cgroup_cpu_weight: 100
+    cpuidle_governor: haltpoll
+    emulator_pin: 1-3
+    guest_irq_affinity:
+      by_target:
+        t1: 0,1
+        t2: '0'
+        t3: '0'
+    guest_swappiness: 60
+    guest_thp_enabled: madvise
+    halt_poll_ns: 200000
+    host_irq_affinity: 0,1,2,3
+    host_sched_base_slice_ns: 2100000
+    host_sched_migration_cost_ns: 500000
+    host_swappiness: 60
+    host_thp_defrag: madvise
+    host_thp_enabled: madvise
+    ksm_pages_to_scan: 100
+    ksm_run: 'off'
+    ksm_sleep_millisecs: 20
+    net_busy_poll: 0
+    net_busy_read: 0
+    net_netdev_max_backlog: 1000
+    net_rmem_max: 212992
+    net_somaxconn: 4096
+    net_wmem_max: 212992
+    sched_latency_ns:
+      by_target:
+        t1: 12000000
+        t2: 6000000
+        t3: 6000000
+    sched_migration_cost_ns: 500000
+    sched_min_granularity_ns:
+      by_target:
+        t1: 1500000
+        t2: 750000
+        t3: 750000
+    sched_wakeup_granularity_ns:
+      by_target:
+        t1: 2000000
+        t2: 1000000
+        t3: 1000000
+    tcp_autocorking: 'on'
+    vcpu_pin: 1-3
+    vm_dirty_background_ratio: 10
+    vm_dirty_expire_centisecs: 3000
+    vm_dirty_ratio: 20
+    vm_memory_mib:
+      by_target:
+        t1: 4096
+        t2: 2048
+        t3: 2048

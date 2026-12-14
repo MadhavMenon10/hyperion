@@ -2,6 +2,8 @@
 
 Hyperion is an LLM agent that does the job of a performance engineer on a multi-tenant KVM host. Given a workload, a goal and a budget, it investigates with read-only probes, names the cause of a problem, tests each change in a controlled experiment, and keeps only what measurably helps. It must also recognize when the right move is to change nothing.
 
+Team members and AI agents: start with [docs/team-context.md](docs/team-context.md) (project state, rules, who does what).
+
 
 ## Status
 
@@ -68,7 +70,7 @@ The LLM never gets a shell. Every tool has a fixed name and a strict schema, and
 | `catalog.py`, `data/knobs.yaml` | The 38 knobs the agent may touch, each with type, range, step limit, restart need and risk |
 | `gate.py` | Refuses any change outside the catalog, out of range, too large a step, on reserved CPUs, on unknown targets, or without existing evidence and hypothesis |
 | `runner.py`, `stats.py` | Interleaved old/new/new/old measurement and a bootstrap confidence interval against the noise floor. Restart knobs are measured before and after and marked lower confidence |
-| `guard.py` | Stops an experiment and rolls back as soon as any watched tenant metric worsens past the harm limit (20% by default) |
+| `guard.py` | Stops an experiment and rolls back when a watched metric is worse than the harm limit (20% by default) in two consecutive windows. It watches the goal, any task constraints, the goal tenant's requests/s for a latency goal (so a tenant that stops answering trips it), and the throughput of other tenants that are busy at baseline (median 5 or more); idle tenants are not watched. The fairness check uses the same watches (decision 15) |
 | `budget.py` | Hard caps on experiments (6), LLM calls (80), dollars ($3), tool calls (150) and wall time (30 min) per episode |
 | `untrusted.py` | Text read from inside guests is escaped, stripped of control characters, truncated and labeled as data |
 | `audit.py` | JSONL audit log of every call, tool result, review, verdict and revert, with secret redaction |
@@ -208,10 +210,13 @@ What the testbed must provide:
 | `scripts/testbed/set_load.sh` | Sets the load generator's request rate in `/etc/hyperion/workload.env`; it applies from the next reset. Default 5,000 requests/s |
 | `scripts/testbed/unattended.sh` | Runs a long command in the background and shuts the instance down when it ends, or after at most the given hours |
 | `scripts/testbed/decoys.sh` | Applied by every reset: harmless standing settings that differ from stock (KSM scan rate and sleep, host and guest swappiness, guest dirty-expire, netdev backlog, guest migration cost), so "reset to stock" cannot solve a scenario by comparing against stock values |
-| `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV) |
+| `hyperion noise` | Repeats identical runs of a healthy scenario and reports run-to-run variation per metric, with a suggested noise floor of max(1%, 2 x CV). Each run drops windows numbered `--skip-windows` (default 20 on kvm and 0 on the scripted backend) or below after its reset |
 | `--record-backend`, `--backend replay` | Record every metrics window, probe and knob access of a real run to `backend.jsonl`, then replay it offline. Replay serves recorded windows in order and ignores the effect of changes, so it tests code paths only and never produces results |
-| `hyperion snapshot-evidence` | Resets, injects a scenario, then records metrics windows, every probe and every setting to a replayable file. Used to compare models' diagnoses offline on real evidence |
+| `hyperion snapshot-evidence` | Resets, injects a scenario, then records metrics windows, every probe and every setting to a replayable file. The windows up to `--skip-windows` (default 20) are recorded too, under a meta header that replay reads as the skip. Used to compare models' diagnoses offline on real evidence |
 | `scripts/testbed/collect_results.sh` | Copies a session's result files, refuses anything over 10 MB or credential-like, and packs them into `/home/ubuntu/hyperion-results-<session>.tar.gz` with a SHA-256 file. It holds no Git credentials and pushes nothing |
+| `scripts/testbed/guest_quiet.sh` | Piped into each guest by every reset, before its clock is set. Stops every active systemd timer and the service it started, stops `unattended-upgrades`, and runs `snap refresh --hold`. Prints what it stopped, anything it failed to stop (or a failed snap hold), and any timer still active |
+| `scripts/testbed/qualify_queue.sh` | `qualify_queue.sh SKIP ATTEMPT SCENARIO...` qualifies each scenario in turn against N1 (decision 7), meant to run under `unattended.sh`. Each result goes to `qualify-<ID>-a<ATTEMPT>.json`; a run that ends without a result keeps its output in `raw/qualify-<ID>-a<ATTEMPT>-partial.txt`, and its stderr in `raw/`. One line per scenario goes to `raw/qualify-progress.txt`. It never re-runs an attempt that already has a result or a partial output; a run cut off by `unattended.sh`'s time limit leaves a `.tmp` file, which the next start keeps as the partial output instead of re-running |
+| `scripts/testbed/state_log.sh` | Started by every reset (unit `hyperion-statelog`, on CPU 0). Every 5 s it appends to `raw/state-log.txt` the testbed's own steal time from `/proc/stat` (time AWS's host took from our instance, which nothing else records) and the host CPUs t1's vCPU and vhost threads last ran on. Every minute it also logs t1's resident and huge-page memory (`AnonHugePages` from its QEMU process's `smaps_rollup`) and the host's free 2 MB blocks (`/proc/buddyinfo`, all zones but DMA). It exists to explain why healthy N1 settles at a different level after each reset (Session 4c: 624 to 1,567 us, while within one reset p99 barely moves) |
 | `scripts/push_results.sh` | Run on a laptop. Checks the archive's SHA-256, refuses paths outside the session folder and links, extracts it onto a fresh `results/<session>` branch from `main`, scans it with gitleaks and pushes that branch. Never pushes to `main` |
 | `hyperion calibrate` | Builds the per-testbed verdict calibration (`docs/verdict-stats-design.md`) from no-change recordings, one per state, either plain `metrics.jsonl` or the `.jsonl` plus summary that `record-calibration` writes (`--skip-windows`, default 20, drops the post-reset spike) (`healthy`, `rare_spike`, `bursty`), and assigns scenarios to states from their qualification windows. `run` and `bench` take it with `--calibration`; without it verdicts use the development default and are marked `calibration="default"`. `bench --final`, or any held-out scenario, refuses to start without a calibration that has at least 39 ratios for each scenario's state |
 | `hyperion record-calibration` | Resets and injects a scenario, measures and drops the first windows (default 20, past the post-reset spike), records a short baseline (default 12 windows), then records A/A pieces around a long idle stretch (default 500 windows, about 42 minutes). Each A/A piece is old/new/new/old blocks where "new" rewrites a knob with the value it already has (`vcpu_pin` on t2, `halt_poll_ns`, `net_busy_poll` on t1, in turn); half the pieces come before the idle stretch and half after. Writes a replayable recording and a summary with today's verdict for each piece. `hyperion calibrate` (PR #10) builds the calibration from these recordings |
@@ -278,7 +283,7 @@ It pushes only `results/<session-name>`. If anything fails, it puts your checkou
 
 ### API key
 
-Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API.
+Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment variable. Never put it in a file in this repository, a prompt, a log or a test fixture. Tests never call the real API. To run a role on NCSA's Lumen service instead, see [docs/lumen.md](docs/lumen.md).
 
 ## Decisions
 
@@ -317,6 +322,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | IPC is not collected every window | Running `perf` for every window adds host load. The agent can request it with the `perf_counters` probe |
 | Each VM is built from the cloud image directly, not cloned from a golden VM | Clones of one booted VM share machine IDs and get the same DHCP address. Building three takes a few minutes longer and avoids that |
 | Guests accept SSH keys only, no passwords | The key is generated on L1 and never leaves it |
+| Reset stops every active timer in the guests, and the service each one started, and holds snap refreshes, before setting their clocks | Each snapshot revert wakes the guests about two days in the past. When the clock jumps forward, missed timers fire; session 4b's guest journal shows `apt-daily-upgrade` starting right after `Clock change detected`. That was the source of the spike 85-90 s after every reset. A fixed list of timers missed `fwupd-refresh`, `snapd.snap-repair` and `systemd-tmpfiles-clean`, so `guest_quiet.sh` stops whatever is active. The units stopped, any it failed to stop and any timer still active are logged to `raw/guest-timers.txt`; the guests' systemd job queue right after the clock is set, and again just before load starts, goes to `raw/guest-jobs.txt`, to show nothing started after the jump |
 | No Git credentials on a testbed | The agent runs as root there, and saved images keep whatever was on disk. Code goes in as a `git bundle` and results come out as an archive, both copied through CloudShell with a one-minute EC2 Instance Connect key |
 | `uv` installed from a hash-pinned wheel; the cloud image checked against Ubuntu's SHA256SUMS over HTTPS | No `curl \| sh` installers. The image checksum is not GPG-verified yet |
 

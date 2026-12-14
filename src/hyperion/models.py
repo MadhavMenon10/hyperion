@@ -29,7 +29,21 @@ CauseClass = Literal[
     "outside_tuning",
 ]
 
-TENANT_METRICS = ("p50_us", "p99_us", "p999_us", "rps", "throughput", "steal_pct", "cpu_pct")
+TENANT_METRICS = (
+    "p50_us",
+    "p99_us",
+    "p999_us",
+    "rps",
+    "throughput",
+    "steal_pct",
+    "cpu_pct",
+    "net_gbps",
+    "batch_ops_s",
+    "wr_mbps",
+    "wr_p50_us",
+    "wr_p99_us",
+    "wr_p999_us",
+)
 HOST_METRICS = ("runq", "ipc", "cpu_pct")
 
 
@@ -68,6 +82,9 @@ class Goal(Strict):
     target: float | None = None
 
 
+Workload = Literal["fio", "stressng", "iperf3", "kvlarge", "kvhigh"]
+
+
 class Task(Strict):
     scenario_id: str
     description: str
@@ -80,6 +97,8 @@ class Task(Strict):
     guard_max_harm_pct: float = 20.0
     noise_floor_pct: float = 3.0
     constraints: list[Goal] = Field(default_factory=list)
+    split: Literal["dev", "heldout", "unassigned"] = Field(default="unassigned", exclude=True)
+    workloads: list[Workload] = Field(default_factory=list, exclude=True)
 
 
 class Change(Strict):
@@ -138,6 +157,13 @@ class TenantMetrics(Strict):
     throughput: float | None = None
     steal_pct: float | None = None
     cpu_pct: float | None = None
+    net_gbps: float | None = None
+    batch_ops_s: float | None = None
+    wr_mbps: float | None = None
+    wr_p50_us: float | None = None
+    wr_p99_us: float | None = None
+    wr_p999_us: float | None = None
+    misses: float | None = None
 
 
 class HostMetrics(Strict):
@@ -182,3 +208,48 @@ def metric_value(window: WindowMetrics, tenant: str, metric: str) -> float | Non
     if data is None:
         return None
     return getattr(data, metric, None)
+
+
+ScreenLabel = Literal["worth_confirming", "looks_harmful", "unclear", "not_estimable"]
+
+
+class ScreenDesign(Strict):
+    seed: int
+    rows: list[list[int]]
+
+
+class ScreenRun(Strict):
+    row: list[int]
+    windows: list[WindowMetrics]
+    censored: bool = False
+
+
+class ScreenSideEffect(Strict):
+    tenant: str
+    metric: str
+    effect_pct: float
+    z: float
+    flagged: bool
+
+
+class CandidateResult(Strict):
+    index: int
+    label: ScreenLabel
+    reason: str = ""
+    effect_pct: float | None = None
+    se_pct: float | None = None
+    ci_low_pct: float | None = None
+    ci_high_pct: float | None = None
+    z: float | None = None
+    censored_runs: int = 0
+    side_effects: list[ScreenSideEffect] = Field(default_factory=list)
+    harms_other_tenants: bool = False
+
+
+class ScreenResult(Strict):
+    candidates: list[CandidateResult]
+    ranking: list[int]
+    runs: int
+    censored_runs: int
+    windows_analysed: int
+    note: str

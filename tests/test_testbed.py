@@ -76,7 +76,7 @@ class HostFiles:
 
 
 def test_collector_uses_host_side_counters(tmp_path):
-    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
     files = HostFiles()
     be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
     lg = tmp_path / "lg.jsonl"
@@ -89,7 +89,7 @@ def test_collector_uses_host_side_counters(tmp_path):
     def sleep(s):
         files.tick = 1
 
-    col = Collector(be, tail, sleep=sleep, clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=sleep, clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     w = json.loads(cfg.metrics_file.read_text().strip())
     assert w["tenants"]["t1"]["p99_us"] == 900 and w["tenants"]["t1"]["rps"] == 20000
@@ -108,7 +108,7 @@ def test_script_paths_are_confined(tmp_path):
 
 
 def test_prepare_runs_reset_then_injector(tmp_path):
-    cfg = BedConfig(domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=7)
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1"}, vcpus={"t1": 2}, metrics_file=tmp_path / "m", repo_dir=tmp_path, warmup_s=7)
     scenario = load_scenario(ROOT / "scenarios" / "d2.yaml")
     ran, slept = [], []
 
@@ -126,7 +126,7 @@ def test_prepare_runs_reset_then_injector(tmp_path):
     assert slept == [7]
 
 
-NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "D10": "needs the fio write-latency metric", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
+NOT_YET_INJECTABLE = {"D8": "needs a network throughput workload", "S1": "Shift, on the cut list", "S2": "Shift, on the cut list"}
 
 
 def test_every_scenario_has_an_injector_or_a_reason():
@@ -200,7 +200,7 @@ def test_record_then_replay_an_episode(tmp_path):
     rec = RecordingBackend(scripted_backend(sc), tmp_path / "backend.jsonl")
     first = Episode(sc.task, rec, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "a").run()
     assert first["status"] == "reported"
-    replay = ReplayBackend(tmp_path / "backend.jsonl")
+    replay = ReplayBackend(tmp_path / "backend.jsonl", scenario_id="D2")
     assert len(replay.windows) > 20 and ("thread_placement", "host") in replay.probes
     second = Episode(sc.task, replay, load_catalog(), ScriptedLlm.from_jsonl(scripts / "d2_engineer.jsonl"), ScriptedLlm.from_jsonl(scripts / "d2_reviewer.jsonl"), cfg, tmp_path / "b").run()
     assert second["status"] == "reported"
@@ -232,7 +232,7 @@ def test_decoys_are_inside_catalog_ranges_and_differ_from_stock(catalog):
     from hyperion.space import load_profile
 
     decoys = {"ksm_pages_to_scan": 150, "ksm_sleep_millisecs": 30, "host_swappiness": 50, "vm_dirty_expire_centisecs": 2500, "net_netdev_max_backlog": 2000, "guest_swappiness": 50, "sched_migration_cost_ns": 400000}
-    stock = load_profile("stock")["values"]
+    stock = load_profile("stock", "madhav-1")["values"]
     script = (ROOT / "scripts" / "testbed" / "decoys.sh").read_text()
     for knob, value in decoys.items():
         spec = catalog.get(knob)
@@ -249,8 +249,9 @@ def test_snapshot_evidence_replays(tmp_path):
     out = tmp_path / "snap.jsonl"
     summary = snapshot_evidence(scripted_backend(sc), load_catalog(), sc, out, windows=5)
     assert summary["windows"] == 5 and summary["probes"] == 40 and summary["probe_errors"] == 0
+    assert summary["skip_windows"] == 20 and summary["first_measured_window"] == 21
     replay = ReplayBackend(out)
-    assert len(replay.windows) == 5
+    assert len(replay.windows) == 25
     assert ("process_list", "t1") in replay.probes and ("thread_placement", "host") in replay.probes
     assert replay.values[("vcpu_pin", "t2")] == "2"
     assert "run_probe" not in out.read_text()
@@ -281,6 +282,10 @@ def test_scenarios_carry_memory_ceilings_and_new_layout_fixes():
         sc = load_scenario(path)
         assert {t: s.max_memory_mib for t, s in sc.task.tenants.items()} == {"t1": 4096, "t2": 2048, "t3": 2048}
     assert load_scenario(ROOT / "scenarios" / "d2.yaml").reference_fix == [{"knob": "vcpu_pin", "target": "t2", "value": "2"}]
+    assert load_scenario(ROOT / "scenarios" / "tr1.yaml").reference_fix == [
+        {"knob": "vcpu_pin", "target": "t2", "value": "2"},
+        {"knob": "emulator_pin", "target": "t2", "value": "2"},
+    ]
 
 
 class RestartFake:
@@ -449,7 +454,7 @@ def test_results_record_the_code_that_produced_them():
 def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path):
     from hyperion import latency_hist as lh
 
-    cfg = BedConfig(domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
     files = HostFiles()
     be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
     lg = tmp_path / "lg.jsonl"
@@ -460,7 +465,7 @@ def test_collector_carries_the_loadgen_histogram_into_the_metrics_file(tmp_path)
     with lg.open("a") as fh:
         fh.write(json.dumps(line) + "\n")
     clock = iter([0.0, 0.0, 5.0])
-    col = Collector(be, tail, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col = Collector(be, {"t1": tail}, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
     col.run(cfg.metrics_file, windows=1)
     raw = json.loads(cfg.metrics_file.read_text().strip())
     assert raw["tenants"]["t1"]["p99_us"] == 9000 and "latency_hist" in raw
@@ -537,3 +542,292 @@ def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():
     text = (ROOT / "scripts" / "testbed" / "measure_overhead.sh").read_text()
     args = text.split("fio_args=(")[1].split(")")[0]
     assert "--fsync=1" in args and "--direct=1" in args and "page cache" not in text
+
+
+def test_reset_stops_guest_timers_before_setting_the_clock_and_logs_state():
+    reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
+    common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
+    assert reset.index("wait_for_guest") < reset.index("quiet_guest_timers") < reset.index("sync_guest_clock")
+    assert reset.index("sync_guest_clock") < reset.index("log_guest_jobs \"$vm\" after_clock_sync")
+    assert reset.index("after_clock_sync") < reset.index("log_guest_jobs \"$vm\" before_load") < reset.index("start_loadgen")
+    assert "guest_quiet.sh" in common and "guest-timers.txt" in common
+    assert "systemctl list-jobs" in common and "guest-jobs.txt" in common
+    assert "--unit=hyperion-statelog" in reset and "hyperion-statelog" in reset.split("snapshot-revert")[0]
+
+
+def test_state_log_records_testbed_steal_and_t1_thread_placement():
+    text = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    assert "/proc/stat" in text and "l1_steal_pct=" in text and "vcpu=" in text and "vhost=" in text
+    assert "state-log.txt" in text
+
+
+def test_state_log_steal_arithmetic():
+    import subprocess
+
+    prog = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    awk = prog.split('steal="$(awk -v a="$prev" -v b="$now" \'')[1].split("\')\"")[0]
+    out = subprocess.run(["awk", "-v", "a=100 10000", "-v", "b=150 11000", awk], capture_output=True, text=True).stdout
+    assert out == "5.00"
+
+
+def _state_log_awk(start, end):
+    prog = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    return start + prog.split("awk '" + start, 1)[1].split(end, 1)[0]
+
+
+def test_state_log_records_t1_huge_pages_and_free_2m_blocks_every_minute():
+    text = (ROOT / "scripts" / "testbed" / "state_log.sh").read_text()
+    assert "smaps_rollup" in text and "/proc/buddyinfo" in text
+    assert "(( n % 12 == 0 ))" in text and "$(t1_memory)" in text
+
+
+def test_state_log_t1_memory_parses_smaps_rollup(tmp_path):
+    import subprocess
+
+    rollup = tmp_path / "smaps_rollup"
+    rollup.write_text("55d0-7ffe ---p 00000000 00:00 0 [rollup]\nRss:             4300000 kB\nAnonymous:       4200000 kB\nAnonHugePages:   2097152 kB\n")
+    awk = _state_log_awk("/^Rss:/", "' \"/proc/")
+    out = subprocess.run(["awk", awk, str(rollup)], capture_output=True, text=True, check=True).stdout
+    assert out == "t1_rss_kb=4300000 t1_huge_kb=2097152"
+
+
+def test_state_log_counts_free_2m_blocks_outside_dma(tmp_path):
+    import subprocess
+
+    buddy = tmp_path / "buddyinfo"
+    buddy.write_text(
+        "Node 0, zone      DMA      1      1      1      0      2      1      1      0      1      1      3\n"
+        "Node 0, zone    DMA32    100     80     60     40     20     10      5      4      3      7      2\n"
+        "Node 0, zone   Normal    900    500    300    200    100     50     20     10      5     11      6\n"
+    )
+    awk = _state_log_awk('$3 == "zone"', "' /proc/buddyinfo")
+    out = subprocess.run(["awk", awk, str(buddy)], capture_output=True, text=True, check=True).stdout
+    assert out == " host_free_2m_blocks=34\n"
+
+
+GUEST_TOOLS = ("bash", "sh", "cat", "grep", "sed", "mv", "awk", "tr", "timeout", "date", "mkdir")
+
+
+def _only_tools(tmp_path):
+    import shutil
+
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    for name in GUEST_TOOLS:
+        found = shutil.which(name)
+        assert found, f"{name} is needed to run the testbed scripts in tests"
+        link = tools / name
+        if not link.exists():
+            link.symlink_to(found)
+    return tools
+
+
+def _guest_quiet(tmp_path, active_timers, active_units, snap=True, snap_ok=True, stop_fails=()):
+    import subprocess
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "calls"
+    state = tmp_path / "active"
+    state.write_text("\n".join(active_timers + active_units) + "\n")
+    triggers = {t: t.replace(".timer", ".service") for t in active_timers}
+    (bin_dir / "sudo").write_text('#!/bin/sh\necho "sudo $*" >> "$CALLS"\nexec "$@"\n')
+    (bin_dir / "systemctl").write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        '  list-units) grep "\\.timer$" "$STATE" | sed "s/$/ loaded active waiting x/" ;;\n'
+        '  show) case "$5" in ' + " ".join(f"{t}) echo {u} ;;" for t, u in triggers.items()) + " *) echo ;; esac ;;\n"
+        '  is-active) grep -qx "$3" "$STATE" ;;\n'
+        '  stop) case "$2" in ' + " ".join(f"{u}) exit 1 ;;" for u in stop_fails) + ' *) grep -vx "$2" "$STATE" > "$STATE.new"; mv "$STATE.new" "$STATE" ;; esac ;;\n'
+        "esac\n"
+    )
+    if snap:
+        (bin_dir / "snap").write_text("#!/bin/sh\n" + ("exit 0\n" if snap_ok else "exit 1\n"))
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:{_only_tools(tmp_path)}", "CALLS": str(calls), "STATE": str(state)}
+    out = subprocess.run(["bash", str(ROOT / "scripts" / "testbed" / "guest_quiet.sh")], env=env, capture_output=True, text=True, check=True)
+    return out.stdout.strip(), calls.read_text() if calls.exists() else ""
+
+
+def test_guest_quiet_stops_every_active_timer_and_the_service_it_started(tmp_path):
+    timers = ["apt-daily-upgrade.timer", "fwupd-refresh.timer", "snapd.snap-repair.timer", "systemd-tmpfiles-clean.timer"]
+    out, calls = _guest_quiet(tmp_path, timers, ["apt-daily-upgrade.service", "unattended-upgrades.service"])
+    for t in timers:
+        assert f"sudo systemctl stop {t}" in calls
+    assert "sudo systemctl stop apt-daily-upgrade.service" in calls
+    assert "sudo systemctl stop unattended-upgrades.service" in calls
+    assert "sudo snap refresh --hold" in calls
+    assert "snap-refresh-held" in out and out.endswith("| failed: none | timers_still_active: none")
+
+
+def test_guest_quiet_reports_none_and_a_failed_snap_hold(tmp_path):
+    out, _ = _guest_quiet(tmp_path, [], [], snap_ok=False)
+    assert out == "stopped: none | failed: snap-refresh-hold | timers_still_active: none"
+
+
+def test_guest_quiet_without_snap(tmp_path):
+    out, calls = _guest_quiet(tmp_path, ["man-db.timer"], [], snap=False)
+    assert out == "stopped: man-db.timer | failed: none | timers_still_active: none"
+    assert "snap" not in calls
+
+
+def test_guest_quiet_reports_a_timer_it_could_not_stop(tmp_path):
+    out, _ = _guest_quiet(tmp_path, ["fwupd-refresh.timer", "man-db.timer"], [], snap=False, stop_fails=("fwupd-refresh.timer",))
+    assert out == "stopped: man-db.timer | failed: fwupd-refresh.timer | timers_still_active: fwupd-refresh.timer"
+
+
+def _run_common(tmp_path, body, gssh):
+    import subprocess
+
+    script = tmp_path / "run.sh"
+    script.write_text(
+        f'source "{ROOT / "scripts" / "testbed" / "common.sh"}"\n'
+        f'STATE_DIR="{tmp_path / "state"}"\nREPO_DIR="{ROOT}"\n'
+        f"gssh() {{ {gssh}; }}\n{body}\n"
+    )
+    subprocess.run(["bash", str(script)], env={"PATH": str(_only_tools(tmp_path))}, check=True, capture_output=True, text=True)
+    return tmp_path / "state" / "raw"
+
+
+def test_log_guest_jobs_writes_the_queue_or_none(tmp_path):
+    raw = _run_common(
+        tmp_path,
+        "log_guest_jobs t1 after_clock_sync\nQUEUE=''\nlog_guest_jobs t2 before_load",
+        'if [ "$1" = t1 ]; then echo "12 apt-daily-upgrade.service start running;"; else printf "%s" "${QUEUE-}"; fi',
+    )
+    lines = (raw / "guest-jobs.txt").read_text().splitlines()
+    assert lines[0].endswith("t1 after_clock_sync jobs: 12 apt-daily-upgrade.service start running;")
+    assert lines[1].endswith("t2 before_load jobs: none")
+
+
+def test_log_guest_jobs_records_an_unreachable_guest(tmp_path):
+    raw = _run_common(tmp_path, "log_guest_jobs t3 after_clock_sync", "return 255")
+    assert (raw / "guest-jobs.txt").read_text().strip().endswith("t3 after_clock_sync jobs: unknown")
+
+
+def test_quiet_guest_timers_pipes_the_script_and_logs_its_line(tmp_path):
+    raw = _run_common(tmp_path, "quiet_guest_timers t1", 'grep -q "snap refresh --hold" && echo "stopped: man-db.timer | failed: none | timers_still_active: none"')
+    assert (raw / "guest-timers.txt").read_text().strip().endswith("t1 stopped: man-db.timer | failed: none | timers_still_active: none")
+
+
+def _queue(tmp_path, *args, outcomes):
+    import subprocess
+
+    repo, state = tmp_path / "repo", tmp_path / "state"
+    (repo / ".venv" / "bin").mkdir(parents=True, exist_ok=True)
+    (repo / "scenarios").mkdir(exist_ok=True)
+    for sid in ("d1", "d2", "d9", "d12"):
+        (repo / "scenarios" / f"{sid}.yaml").write_text("x\n")
+    cases = "\n".join(f"  {sid}) {body};;" for sid, body in outcomes.items())
+    stub = repo / ".venv" / "bin" / "hyperion"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "$@" >> "$CALLS"\n'
+        's=""; prev=""; for a in "$@"; do [ "$prev" = --scenario ] && s="$a"; prev="$a"; done\n'
+        'id=$(basename "$s" .yaml)\n'
+        f'case "$id" in\n{cases}\nesac\n'
+    )
+    stub.chmod(0o755)
+    (tmp_path / "testbed.yaml").write_text("testbed_id: madhav-1\ndomains: {}\n")
+    env = {
+        **__import__("os").environ,
+        "STATE_DIR_OVERRIDE": str(state),
+        "REPO_DIR_OVERRIDE": str(repo),
+        "CALLS": str(tmp_path / "calls"),
+        "TESTBED_YAML_OVERRIDE": str(tmp_path / "testbed.yaml"),
+    }
+    r = subprocess.run(["bash", str(ROOT / "scripts" / "testbed" / "qualify_queue.sh"), *args], env=env, capture_output=True, text=True, check=False)
+    progress = (state / "raw" / "qualify-progress.txt").read_text() if (state / "raw" / "qualify-progress.txt").exists() else ""
+    calls = (tmp_path / "calls").read_text() if (tmp_path / "calls").exists() else ""
+    return r, state, progress, calls
+
+
+QUALIFIED = """echo '{"scenario_id":"X","qualified":true,"loss_pct":150,"noise_log_sd_pct":8,"recovery":0.9,"signal_ok":true,"fix_ok":true}'"""
+FAILED = """echo '{"scenario_id":"X","qualified":false,"loss_pct":12,"noise_log_sd_pct":21,"recovery":0.4,"signal_ok":false,"fix_ok":false}'; exit 1"""
+CRASHED = "echo 'reset.sh timed out' >&2; exit 1"
+
+
+def test_qualify_queue_runs_each_scenario_and_records_results_failures_and_crashes(tmp_path):
+    r, state, progress, calls = _queue(tmp_path, "8", "1", "d2", "d1", "d9", outcomes={"d2": QUALIFIED, "d1": FAILED, "d9": CRASHED})
+    assert r.returncode == 0
+    assert (state / "qualify-madhav-1-D2-attempt1.json").exists() and (state / "qualify-madhav-1-D1-attempt1.json").exists()
+    assert not (state / "qualify-madhav-1-D9-attempt1.json").exists() and (state / "raw" / "qualify-madhav-1-D9-attempt1-partial.txt").exists()
+    assert "reset.sh timed out" in (state / "raw" / "qualify-madhav-1-D9-attempt1-stderr.txt").read_text()
+    assert '"qualified":true' in progress and '"qualified":false' in progress and "D9 rc=1" in progress and "no result" in progress
+    assert progress.strip().endswith("queue done")
+    assert "--skip-windows 8" in calls and "--attempt 1" in calls and "--clean scenarios/n1.yaml" in calls and "--scenario scenarios/d1.yaml" in calls
+
+
+def test_qualify_queue_never_reruns_an_attempt(tmp_path):
+    _queue(tmp_path, "20", "1", "d2", "d9", outcomes={"d2": QUALIFIED, "d9": CRASHED})
+    (tmp_path / "calls").unlink()
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d2", "d9", outcomes={"d2": QUALIFIED, "d9": QUALIFIED})
+    assert calls == ""
+    assert "D2 already done, not re-run" in progress and "D9 attempted before without a result, not re-run" in progress
+
+
+def test_qualify_queue_skips_a_missing_scenario_and_refuses_bad_arguments(tmp_path):
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d8", outcomes={})
+    assert "D8 has no scenario file, skipped" in progress and calls == ""
+    for args in (("20", "1"), ("x", "1", "d2"), ("20", "0", "d2")):
+        r, _, _, _ = _queue(tmp_path, *args, outcomes={})
+        assert r.returncode == 2 and "usage" in r.stderr
+
+
+def test_qualify_queue_counts_an_interrupted_run_as_its_attempt(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "qualify-madhav-1-D2-attempt1.json.tmp").write_text('{"scenario_id": "D2", "runs": [')
+    _, _, progress, calls = _queue(tmp_path, "20", "1", "d2", "d1", outcomes={"d2": QUALIFIED, "d1": QUALIFIED})
+    assert "--scenario scenarios/d2.yaml" not in calls and "--scenario scenarios/d1.yaml" in calls
+    assert not (state / "qualify-madhav-1-D2-attempt1.json.tmp").exists() and not (state / "qualify-madhav-1-D2-attempt1.json").exists()
+    assert (state / "raw" / "qualify-madhav-1-D2-attempt1-partial.txt").read_text().startswith('{"scenario_id": "D2"')
+    assert "D2 was interrupted in an earlier run" in progress
+
+
+def test_d10_sets_the_byte_dirty_limits_that_its_ratio_fix_replaces():
+    import re
+
+    text = (ROOT / "scripts" / "injectors" / "d10.sh").read_text()
+    injected = dict(re.findall(r"(vm\.dirty_[a-z_]+)=(\d+)", text))
+    assert injected == {"vm.dirty_bytes": "8388608", "vm.dirty_background_bytes": "4194304"}
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    fixed = {f["knob"]: f["value"] for f in sc.reference_fix}
+    assert fixed == {"vm_dirty_ratio": 10, "vm_dirty_background_ratio": 5}
+    assert all(f["target"] == "t1" for f in sc.reference_fix) and "gssh t1" in text
+    assert "reset.sh" not in text and "sleep" not in text and "fio " not in text
+
+
+def test_d10_fix_passes_the_gate_from_the_zero_ratios_the_fault_leaves():
+    from hyperion.gate import check_step
+
+    catalog = load_catalog()
+    sc = load_scenario(ROOT / "scenarios" / "d10.yaml")
+    for f in sc.reference_fix:
+        assert check_step(catalog.get(f["knob"]), 0, f["value"]) == []
+
+
+def _collect_one(tmp_path, line):
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "t1", "t2": "t2", "t3": "t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file=tmp_path / "m.jsonl")
+    files = HostFiles()
+    be = KvmBackend(cfg, runner=object(), files=files, metrics=NullMetrics(), sleep=lambda s: None)
+    lg = tmp_path / "lg.jsonl"
+    lg.write_text("")
+    tail = LoadgenTail(lg)
+    with lg.open("a") as fh:
+        fh.write(json.dumps(line) + "\n")
+    clock = iter([0.0, 0.0, 5.0])
+    col = Collector(be, {"t1": tail}, sleep=lambda s: setattr(files, "tick", 1), clock=lambda: next(clock))
+    col.run(cfg.metrics_file, windows=1)
+    return WindowMetrics.model_validate(json.loads(cfg.metrics_file.read_text().strip()))
+
+
+def test_collector_carries_the_loadgen_miss_count(tmp_path):
+    w = _collect_one(tmp_path, {"p50_us": 300, "p99_us": 800, "rps": 2500, "misses": 12500})
+    assert w.tenants["t1"].misses == 12500 and w.tenants["t1"].p99_us == 800
+
+
+def test_collector_rejects_a_bad_miss_count(tmp_path):
+    w = _collect_one(tmp_path, {"p50_us": 300, "p99_us": 800, "rps": 2500, "misses": -1})
+    assert w.tenants["t1"].misses is None and w.tenants["t1"].p99_us is None

@@ -7,6 +7,7 @@ from hyperion.backend.kvm import (
     FileMetricsSource,
     KvmBackend,
     MetricsTimeout,
+    last_window_end,
     mask_to_cpuset,
     parse_bracket,
 )
@@ -102,7 +103,7 @@ CGROUP = "/sys/fs/cgroup/machine.slice/machine-qemu\\x2d1\\x2dt1.scope"
 
 
 def backend(files=None):
-    cfg = BedConfig(domains={"t1": "dom-t1", "t2": "dom-t2", "t3": "dom-t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file="/tmp/none.jsonl", probe_interval_s=1.0)
+    cfg = BedConfig(testbed_id="madhav-1", domains={"t1": "dom-t1", "t2": "dom-t2", "t3": "dom-t3"}, vcpus={"t1": 2, "t2": 1, "t3": 1}, metrics_file="/tmp/none.jsonl", probe_interval_s=1.0)
     host = FakeHost()
     host.guest = {"dom-t1": {}, "dom-t2": {}, "dom-t3": {}}
     base = {
@@ -194,16 +195,78 @@ def test_guest_knobs_go_through_agent_files(catalog):
     assert host.guest["dom-t1"]["/proc/sys/net/ipv4/tcp_autocorking"] == "0"
 
 
-def test_memcached_conf_rewrite_and_restart(catalog):
-    be, host, _ = backend()
+def test_memcached_conf_rewrite_and_restart(catalog, tmp_path):
+    be, host, path = loadgen_backend(tmp_path)
     host.guest["dom-t1"]["/etc/memcached.conf"] = "-m 64\n-t 1\n-p 11211\n"
     assert be.read_knob(catalog.get("memcached_threads"), "t1") == 1
     be.write_knob(catalog.get("memcached_threads"), "t1", 3)
     be.write_knob(catalog.get("memcached_max_conns"), "t1", 2048)
     conf = host.guest["dom-t1"]["/etc/memcached.conf"]
     assert "-t 3" in conf and "-t 1" not in conf and "-c 2048" in conf
+    loadgen_writes_after_restart(be, host, path, after_sleeps=1)
     be.restart("t1", "service")
     assert ("/usr/bin/systemctl", "restart", "memcached") in host.pids.values()
+
+
+def loadgen_writes_after_restart(be, host, path, after_sleeps, start=1000.0):
+    clock = {"now": start, "sleeps": 0}
+    be.wall = lambda: clock["now"]
+
+    def sleep(seconds):
+        clock["now"] += seconds
+        clock["sleeps"] += 1
+        if clock["sleeps"] == after_sleeps:
+            with path.open("a") as fh:
+                fh.write(json.dumps({"window_end": int(clock["now"]), "p99_us": 50.0, "misses": 0}) + "\n")
+
+    be.sleep = sleep
+    return clock
+
+
+def loadgen_backend(tmp_path, timeout=180.0):
+    be, host, _ = backend()
+    host.guest["dom-t1"]["/etc/memcached.conf"] = "-m 64\n-t 1\n-p 11211\n"
+    path = tmp_path / "loadgen.jsonl"
+    path.write_text(json.dumps({"window_end": 900, "p99_us": 40.0}) + "\n")
+    be.config.loadgen_file = path
+    be.config.loadgen_ready_timeout_s = timeout
+    return be, host, path
+
+
+def test_a_memcached_restart_restarts_the_load_generator_and_waits_for_a_fresh_window(tmp_path):
+    be, host, path = loadgen_backend(tmp_path)
+    clock = loadgen_writes_after_restart(be, host, path, after_sleeps=12)
+    be.restart("t1", "service")
+    guest = list(host.pids.values())
+    host_calls = [c for c in host.calls if c[0] == "/usr/bin/systemctl"]
+    assert ("/usr/bin/systemctl", "restart", "memcached") in guest
+    assert host_calls == [["/usr/bin/systemctl", "restart", "hyperion-loadgen"]]
+    assert clock["sleeps"] == 12
+    assert last_window_end(path) > 1000
+
+
+def test_a_restart_of_another_tenants_memcached_leaves_the_load_generator_alone(tmp_path):
+    be, host, path = loadgen_backend(tmp_path)
+    loadgen_writes_after_restart(be, host, path, after_sleeps=1)
+    be.restart("t2", "service")
+    assert not [c for c in host.calls if c[0] == "/usr/bin/systemctl"]
+
+
+def test_a_load_generator_that_never_writes_again_is_an_error(tmp_path):
+    be, host, path = loadgen_backend(tmp_path, timeout=30.0)
+    loadgen_writes_after_restart(be, host, path, after_sleeps=10**6)
+    with pytest.raises(BackendError, match="wrote no window"):
+        be.restart("t1", "service")
+
+
+def test_last_window_end_skips_a_partial_line_and_reads_past_the_tail_window(tmp_path):
+    path = tmp_path / "lg.jsonl"
+    assert last_window_end(path) is None
+    big = json.dumps({"window_end": 5, "hist": "x" * 70000})
+    path.write_text(big + "\n" + json.dumps({"window_end": 7}) + "\n" + '{"window_end": 9, "p99')
+    assert last_window_end(path) == 7
+    path.write_text("not json\n")
+    assert last_window_end(path) is None
 
 
 def test_unsupported_knobs(catalog):

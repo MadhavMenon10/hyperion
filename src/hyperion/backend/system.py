@@ -31,7 +31,9 @@ GUEST_WRITE_ROOTS = (
     "/sys/devices/system/cpu/cpuidle/",
     "/etc/memcached.conf",
 )
-GUEST_READ_ROOTS = GUEST_WRITE_ROOTS + ("/proc/",)
+# /run/hyperion/ is guest-written by the workload loops themselves and only
+# ever read back through the agent, so it is read-only here.
+GUEST_READ_ROOTS = GUEST_WRITE_ROOTS + ("/run/hyperion/", "/proc/")
 CPUSET_ARG = re.compile(r"^\d+(-\d+)?(,\d+(-\d+)?)*$")
 GUEST_EXEC_ALLOW: tuple[tuple[tuple[str, ...], re.Pattern | None], ...] = (
     (("/usr/bin/ps", "-eo", "comm,pcpu,pid", "--sort=-pcpu"), None),

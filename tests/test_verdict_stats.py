@@ -312,9 +312,9 @@ def write_scenario(tmp_path, split_value):
     return path
 
 
-def test_bench_refuses_a_final_run_or_held_out_scenarios_without_calibration(tmp_path, capsys):
+def test_bench_refuses_a_final_run_without_calibration(tmp_path, capsys):
     held = write_scenario(tmp_path, "heldout")
-    assert main(["bench", "--scenarios", str(held), "--tuners", "do_nothing", "--repeats", "1", "--out", str(tmp_path / "o")]) == 2
+    assert main(["bench", "--scenarios", str(held), "--tuners", "do_nothing", "--final", "--repeats", "1", "--out", str(tmp_path / "o")]) == 2
     assert "refusing a final run" in capsys.readouterr().err
     dev = write_scenario(tmp_path, "dev")
     assert main(["bench", "--scenarios", str(dev), "--tuners", "do_nothing", "--final", "--out", str(tmp_path / "o")]) == 2
@@ -464,7 +464,7 @@ def madhav_recording(tmp_path, rng, idle=12 + 39 * 12, skipped=20, early=2, late
 def test_the_builder_reads_madhavs_recording_and_uses_only_the_idle_stretch(tmp_path):
     out, idle_numbers = madhav_recording(tmp_path, np.random.default_rng(8))
     rows = [json.loads(line) for line in out.read_text().splitlines()]
-    assert {r["op"] for r in rows} == {"window", "read", "write"}
+    assert {r["op"] for r in rows} - {"meta"} == {"window", "read", "write"}
     windows = vs.load_recording(out)
     assert [w.window for w in windows] == idle_numbers
     assert len(windows) == 12 + 39 * 12 and windows[0].latency_hist is not None

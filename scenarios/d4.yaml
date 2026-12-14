@@ -28,5 +28,5 @@ reference_fix:
   target: host
   value: madvise
 injector: scripts/injectors/d4.sh
-split: unassigned
+split: dev
 notes: 'Injected: host THP always with defrag always, after fragmenting host memory.'

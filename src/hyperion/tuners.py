@@ -46,7 +46,7 @@ class StaticProfile(Harness):
         applied: list[str] = []
         try:
             self.setup()
-            values = resolve_profile(load_profile(self.profile)["values"], self.catalog, self.task)
+            values = resolve_profile(load_profile(self.profile, self.testbed_id)["values"], self.catalog, self.task)
             for knob, target in values:
                 if knob == "vhost_pin":
                     try:
@@ -143,6 +143,8 @@ class SearchTuner(Harness):
         except BudgetExceeded as exc:
             self.status = "budget_exhausted"
             self._add_error(str(exc))
+        except LlmError as exc:
+            self._llm_failed(exc)
         except Exception as exc:
             self.status = "error"
             self._add_error(f"{type(exc).__name__}: {exc}")
@@ -237,6 +239,7 @@ ONE_SHOT_TOOL = {
 
 class OneShotLlm(SearchTuner):
     tuner_name = "one_shot_llm"
+    uses_llm = True
 
     def __init__(self, *args, llm: LlmClient, max_tokens: int = 16000, **kwargs):
         super().__init__(*args, **kwargs)
@@ -260,13 +263,9 @@ class OneShotLlm(SearchTuner):
         brief = self._brief(space)
         eid = self.state.add_evidence("baseline", {}, brief["baseline_means"])
         messages = [{"role": "user", "content": json.dumps(brief, indent=1, default=str)}]
-        self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(ONE_SHOT_SYSTEM, ONE_SHOT_TOOL, messages))
-        try:
-            resp = self.llm.create(ONE_SHOT_SYSTEM, messages, [ONE_SHOT_TOOL], self.max_tokens)
-        except LlmError as exc:
-            self._add_error(str(exc))
-            return
-        self.governor.after_llm_call(resp.model, resp.usage)
+        self.governor.before_llm_call(self.llm.model, self.max_tokens, estimate_tokens(ONE_SHOT_SYSTEM, ONE_SHOT_TOOL, messages), self.llm.endpoint)
+        resp = self.llm.create(ONE_SHOT_SYSTEM, messages, [ONE_SHOT_TOOL], self.max_tokens)
+        self.governor.after_llm_call(resp.model, resp.usage, self.llm.endpoint)
         self.audit.write("one_shot_call", stop_reason=resp.stop_reason, usage=vars(resp.usage), blocks=resp.blocks)
         answer = None
         for b in resp.blocks:
@@ -294,6 +293,7 @@ class OneShotLlm(SearchTuner):
     def run(self) -> dict[str, Any]:
         result = super().run()
         result["engineer_model"] = self.llm.model
+        result["engineer_endpoint"] = self.llm.endpoint
         return result
 
 

@@ -28,5 +28,5 @@ reference_fix:
   target: t3
   value: '2'
 injector: scripts/injectors/d7.sh
-split: unassigned
+split: heldout
 notes: 'Injected: host interrupts and t3''s vhost threads moved onto t1''s CPUs.'

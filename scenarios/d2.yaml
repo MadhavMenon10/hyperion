@@ -25,5 +25,5 @@ reference_fix:
   target: t2
   value: '2'
 injector: scripts/injectors/d2.sh
-split: unassigned
+split: dev
 notes: 'Injected: t1 and t2 pinned to the same host CPU (t2 moved onto t1 CPU 3).'

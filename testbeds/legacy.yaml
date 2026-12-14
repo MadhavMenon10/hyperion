@@ -1,0 +1,2 @@
+# Results sessions that ran on a testbed other than madhav-1, as `session directory: testbed id`.
+# A record with no testbed_id is read as madhav-1 unless its path names a session listed here.
