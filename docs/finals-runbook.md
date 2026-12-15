@@ -5,6 +5,7 @@ The first held-out final run starts on the evening of Dec 16 (decision 28). Befo
 ## 1. Before the first run (both testbeds)
 
 1. Both boxes run the same commit of `main`. Write it down. It is the agent version for every final episode.
+   After updating the code, rebuild the load generator, or the box keeps running the old binary: `cd /opt/hyperion/tools/loadgen && go build -o /usr/local/bin/hyperion-loadgen .` The binary from before #71 can exit when it restarts in the same second as memcached (D12, and any memcached restart through the backend), so check `grep -a -c dialUntil /usr/local/bin/hyperion-loadgen` prints 1 or more.
 2. Every scenario in the final runs has qualified on the box it runs on. All 7 tuners for a scenario run on that one box (team context section 5).
 3. Each box has a calibration file for every goal it runs (section 3), and the final-run check passes for every scenario (section 4).
 4. Console spend limit is still $40 and the spend so far is known (decision 19).
