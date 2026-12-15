@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 import yaml
@@ -26,7 +27,7 @@ from hyperion.endpoints import ENDPOINTS, build_llm, check_endpoint
 from hyperion.grader import grade
 from hyperion.harness import EpisodeConfig, HeldOutRefused
 from hyperion.llm import RecordingLlm, ScriptedLlm
-from hyperion.models import Change
+from hyperion.models import Change, Goal, WindowMetrics, metric_value
 from hyperion.noise import noise_study
 from hyperion.qualify import (
     DEFAULT_RESETS,
@@ -42,10 +43,23 @@ from hyperion.snapshot import snapshot_evidence
 from hyperion.space import load_profile, resolve_profile
 from hyperion.testbed import begin_reset, prepare, run_injector, run_undo
 from hyperion.tuners import TUNERS
+from hyperion.verdictstats import (
+    DEFAULT_TESTBED_ID,
+    SKIP_WINDOWS,
+    STATES,
+    Calibration,
+    assign_state,
+    build_calibration,
+    experiment_shapes,
+    final_problems,
+    load_recording,
+    stall_index,
+)
 
 
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--backend", choices=["scripted", "kvm", "replay"], default="scripted")
+    p.add_argument("--calibration", type=Path, help="per-testbed verdict calibration file built by `hyperion calibrate`; without it verdicts use the default rule")
     p.add_argument("--testbed", type=Path, help="testbed config for --backend kvm")
     p.add_argument("--replay-file", type=Path, help="backend.jsonl recorded by --record-backend, for --backend replay")
     p.add_argument("--recording-scenario", metavar="ID", help="the scenario id the replayed recording belongs to; needed for an LLM tuner when the recording has no scenario_id in its meta line and no audit.jsonl beside it")
@@ -92,15 +106,15 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run one tuner on one scenario")
     run.add_argument("--scenario", type=Path, required=True)
     run.add_argument("--tuner", choices=names, default="hyperion")
-    run.add_argument("--final", action="store_true", help="a final run of a held-out scenario: without it, held-out scenarios are refused for LLM tuners")
+    run.add_argument("--final", action="store_true", help="a final run of a held-out scenario: without it, held-out scenarios are refused for LLM tuners; with it, a complete calibration for this testbed is required")
     _common(run)
 
     bench = sub.add_parser("bench", help="run tuners x scenarios x repeats, rotating tuner order")
     bench.add_argument("--scenarios", type=Path, nargs="+", required=True)
     bench.add_argument("--tuners", nargs="+", choices=names, required=True)
     bench.add_argument("--repeats", type=int, default=3)
-    bench.add_argument("--final", action="store_true", help="a final run: without it, held-out scenarios are refused for LLM tuners")
     bench.add_argument("--max-total-usd", type=float, default=10.0, help="spend limit for the whole benchmark")
+    bench.add_argument("--final", action="store_true", help="a final run: without it, held-out scenarios are refused for LLM tuners; with it (and for any held-out scenario), a complete calibration for this testbed is required")
     _common(bench)
 
     qual = sub.add_parser("qualify", help="check that a scenario's fault shows above noise and its reference fix recovers it")
@@ -117,6 +131,20 @@ def _parser() -> argparse.ArgumentParser:
     qual.add_argument("--backend", choices=["scripted", "kvm"], default="scripted")
     qual.add_argument("--testbed", type=Path)
     _testbeds_dir(qual)
+
+    cal = sub.add_parser("calibrate", help="build the per-testbed verdict calibration from no-change recordings (metrics.jsonl stretches)")
+    cal.add_argument("--out", type=Path, required=True)
+    cal.add_argument("--testbed", type=Path, help="testbed config; its extra.testbed_id names the testbed")
+    cal.add_argument("--testbed-id", help=f"testbed ID (default: testbed_id in --testbed, else the placeholder {DEFAULT_TESTBED_ID!r})")
+    cal.add_argument("--tenant", default="t1")
+    cal.add_argument("--metric", default="p99_us")
+    cal.add_argument("--direction", choices=["minimize", "maximize"], default="minimize")
+    cal.add_argument("--state", action="append", default=[], metavar="NAME=FILE", help=f"a no-change recording for one state, NAME in {', '.join(STATES)}; repeat for each state")
+    cal.add_argument("--assign", action="append", default=[], metavar="SCENARIO=FILE[,FILE]", help="the scenario's qualification windows (one metrics file per faulted run); its state comes from the stall index")
+    cal.add_argument("--block-windows", type=int, default=3, help="the design's block length, which fixes the default shapes interleaved_b<N> and before_after_w<2N>")
+    cal.add_argument("--shape", action="append", default=[], help="design shape, for example interleaved_b3 or before_after_w6 (default: the interleaved and the restart-only shape for --block-windows)")
+    cal.add_argument("--skip-windows", type=int, default=SKIP_WINDOWS, help="drop windows numbered this or below in each --state recording, the spike after a reset (default 20)")
+    cal.add_argument("--stride-divisor", type=int, default=1, help="pieces advance by T divided by this (1: stride T; 3: stride T/3, which section 14.6 allows when a recording is too short)")
 
     noi = sub.add_parser("noise", help="repeat identical runs of a healthy scenario and report run-to-run variation per metric")
     noi.add_argument("--scenario", type=Path, required=True)
@@ -217,7 +245,21 @@ def _config(args) -> EpisodeConfig:
         screening=not args.no_screening,
         final=args.final,
         limits=limits,
+        calibration=_load_calibration(args),
     )
+
+
+def _load_calibration(args) -> Calibration | None:
+    path = getattr(args, "calibration", None)
+    return Calibration.load(path) if path else None
+
+
+def _testbed_id(args) -> str:
+    testbed = getattr(args, "testbed", None)
+    if testbed is not None and testbed.exists():
+        return load_testbed(testbed).testbed_id
+    print(f"warning: no testbed config given, using the placeholder testbed id {DEFAULT_TESTBED_ID!r}", file=sys.stderr)
+    return DEFAULT_TESTBED_ID
 
 
 def _check_endpoints(args) -> None:
@@ -284,6 +326,11 @@ def _plan_testbed_id(args) -> str:
 def cmd_run(args) -> int:
     scenario = load_scenario(args.scenario)
     refuse_heldout_plan([scenario], [args.tuner], _config(args))
+    if args.final:
+        refusal = _final_refusal(args, [scenario])
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
     run_id = f"{scenario.task.scenario_id}-{args.tuner}-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir = args.out / run_id
     refuse_unusable_plan(_plan_testbed_id(args), [args.tuner], out_dir)
@@ -299,8 +346,24 @@ def cmd_run(args) -> int:
     return 0 if result["status"] == "reported" else 1
 
 
+def _final_refusal(args, scenarios) -> str | None:
+    problems = final_problems(
+        _load_calibration(args),
+        [(sc.task.scenario_id, sc.task.goal) for sc in scenarios],
+        experiment_shapes(args.block_windows),
+        _testbed_id(args),
+    )
+    return "refusing a final run:\n  " + "\n  ".join(problems) if problems else None
+
+
 def cmd_bench(args) -> int:
     scenarios = [load_scenario(p) for p in args.scenarios]
+    refuse_heldout_plan(scenarios, list(args.tuners), _config(args))
+    if args.final:
+        refusal = _final_refusal(args, scenarios)
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
     out_dir = args.out / f"bench-{time.strftime('%Y%m%d-%H%M%S')}"
     plan = BenchPlan(
         scenarios, list(args.tuners), args.repeats, out_dir, _config(args), _backend_factory(args), _llm_factory(args), args.max_total_usd,
@@ -308,6 +371,44 @@ def cmd_bench(args) -> int:
     )
     outcome = run_bench(plan, load_catalog())
     print(json.dumps({"out_dir": str(out_dir), "total_usd": round(outcome["total_usd"], 4), "skipped": outcome["skipped"], "summary": outcome["summary"]}, indent=1))
+    return 0
+
+
+def cmd_calibrate(args) -> int:
+    goal = Goal(tenant=args.tenant, metric=args.metric, direction=args.direction)
+    stretches: dict[str, Sequence[WindowMetrics]] = {}
+    for item in args.state:
+        name, _, path = item.partition("=")
+        if name not in STATES or not path:
+            raise SystemExit(f"--state needs NAME=FILE with NAME one of {', '.join(STATES)}, got {item!r}")
+        stretches[name] = load_recording(Path(path), args.skip_windows)
+    if not stretches:
+        raise SystemExit("give at least one --state NAME=FILE")
+    assigned: dict[str, str] = {}
+    indices: dict[str, float] = {}
+    for item in args.assign:
+        scenario_id, _, paths = item.partition("=")
+        if not scenario_id or not paths:
+            raise SystemExit(f"--assign needs SCENARIO=FILE[,FILE], got {item!r}")
+        runs = [[v for v in (metric_value(w, goal.tenant, goal.metric) for w in load_recording(Path(p), 0)) if v is not None] for p in paths.split(",")]
+        indices[scenario_id] = round(stall_index(runs), 4)
+        assigned[scenario_id] = assign_state(indices[scenario_id])
+    testbed_id = args.testbed_id or (_testbed_id(args) if args.testbed else DEFAULT_TESTBED_ID)
+    shapes = args.shape or experiment_shapes(args.block_windows)
+    try:
+        calibration = build_calibration(testbed_id, goal, stretches, shapes, assigned, created=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), skip_windows=args.skip_windows, stride_divisor=args.stride_divisor)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    calibration.data["stall_indices"] = indices
+    calibration.save(args.out)
+    summary = {
+        "out": str(args.out),
+        "testbed_id": testbed_id,
+        "shapes": {s: {st: {"ratios": e["pieces"], "windows": e["windows"], "false_positive_per_side": round(1 / (e["pieces"] + 1), 3)} for st, e in v["states"].items()} for s, v in calibration.data["shapes"].items()},
+        "scenario_states": assigned,
+        "stall_indices": indices,
+    }
+    print(json.dumps(summary, indent=1))
     return 0
 
 
@@ -540,6 +641,8 @@ def _dispatch(args) -> int:
         return cmd_analyze(args)
     if args.command == "snapshot-evidence":
         return cmd_snapshot_evidence(args)
+    if args.command == "calibrate":
+        return cmd_calibrate(args)
     if args.command == "record-calibration":
         return cmd_record_calibration(args)
     if args.command == "capture-stock":

@@ -136,8 +136,8 @@ def test_the_cli_refuses_llm_runs_of_a_heldout_scenario_and_final_passes_the_che
     for tuner in ("hyperion", "one_shot_llm"):
         assert cli.main(["run", *base, "--tuner", tuner]) == 2
         assert MESSAGE.format("HX") in capsys.readouterr().err
-        with pytest.raises(SystemExit, match="missing scripted transcript"):
-            cli.main(["run", *base, "--tuner", tuner, "--final", "--script-dir", str(tmp_path)])
+        assert cli.main(["run", *base, "--tuner", tuner, "--final", "--script-dir", str(tmp_path)]) == 2
+        assert "no calibration file" in capsys.readouterr().err
 
 
 def test_the_cli_bench_refuses_llm_tuners_on_heldout_and_allows_the_rest(tmp_path, capsys):
@@ -146,8 +146,8 @@ def test_the_cli_bench_refuses_llm_tuners_on_heldout_and_allows_the_rest(tmp_pat
     assert cli.main([*base, "--tuners", "do_nothing", "hyperion"]) == 2
     assert "HX" in capsys.readouterr().err
     assert not (tmp_path / "runs").exists()
-    with pytest.raises(SystemExit, match="missing scripted transcript"):
-        cli.main([*base, "--tuners", "hyperion", "--final", "--script-dir", str(tmp_path)])
+    assert cli.main([*base, "--tuners", "hyperion", "--final", "--script-dir", str(tmp_path)]) == 2
+    assert "no calibration file" in capsys.readouterr().err
     assert cli.main([*base, "--tuners", "do_nothing", "random_search"]) == 0
 
 
