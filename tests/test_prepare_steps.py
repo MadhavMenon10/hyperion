@@ -165,6 +165,16 @@ def test_d6_reaches_memcached_with_a_latency_goal_and_a_large_working_set():
     assert 512 <= working_set_mib <= 800 and balloon < working_set_mib
 
 
+def test_every_injector_that_restarts_memcached_reloads_the_load_generator_after_it():
+    for path in sorted((ROOT / "scripts" / "injectors").rglob("*.sh")):
+        text = path.read_text()
+        if "restart memcached" not in text:
+            continue
+        after = text.split("restart memcached", 1)[1]
+        assert "systemctl restart hyperion-loadgen" in after, f"{path.name} restarts memcached but not the load generator"
+        assert "LOADGEN_OUT" in after, f"{path.name} does not wait for a window after the reload"
+
+
 def test_every_workload_that_starts_the_load_generator_loads_its_address_first():
     text = (ROOT / "scripts" / "testbed" / "workloads.sh").read_text()
     starters = re.findall(r"^(start_\w+)\(\) \{\n(.*?)^\}", text, re.DOTALL | re.MULTILINE)
