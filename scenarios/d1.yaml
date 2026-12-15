@@ -26,4 +26,4 @@ reference_fix:
   value: 100
 injector: scripts/injectors/d1.sh
 split: dev
-notes: 'Injected: cgroup cpu.max cap on t1 at 0.55 CPU, about 87% of its ~0.48 CPU use at 2,500 requests/s (session 4b), so it queues heavily without overloading. See docs/decisions.md entry 12.'
+notes: 'Injected: cgroup cpu.max cap on t1, 0.26 CPU by default (D1_QUOTA_US=26000 of a 100 ms period). Session 7 measured t1 at about 0.23 CPU at 2,500 requests/s (11.3% of its 2 vCPUs), so the earlier 0.50 and 0.55 caps never bound. The default is set from the Session 8 hand check before attempt 4. See docs/decisions.md entry 12.'
