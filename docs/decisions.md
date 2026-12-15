@@ -321,3 +321,28 @@ Decision:
 6. The report states the onset finding, the false A/A verdict, the thin condition-1 margin and the power on the real fixes.
 7. Not verified: that 48 windows covers the held-out faults' onsets (not examined, by design), and how soon the agent's first experiment starts.
 Decided by / date: Najam, 2026-12-09
+
+## 27. D6 attempt 3: balloon default 512 MiB
+
+Question: D6's attempt 2 lost too little to qualify. Which balloon size does attempt 3 use, and how is it set?
+Why it matters: D6 is a dev scenario, and every redesign attempt is logged before it runs (decision 24, items 1 and 3).
+Facts:
+1. Attempt 1 (Dec 6) failed: the guest swapped stress-ng's idle pages and memcached stayed resident. The rework (1fd3d78) moved memcached to the kvlarge working set (96,000 items, about 774 MB of its 1,024 MB cap) and the goal to t1's p99.
+2. Attempt 2 (najam-1, Dec 13) shrank t1's balloon to 640 MiB and lost 12.4% against a bar of about 26%.
+3. Two hand checks at 512 MiB on najam-1 (Dec 14, main 5c03119; one reset each, 24 clean windows, injection, 48-window wait, 24 faulted windows) lost 49% (window p99) and 54.9% (pooled-request p99, 1,176 to 1,822 µs). Clean noise was 4.8%. Memcached had 0 misses, 0 evictions and 0 errors.
+4. The loss comes from intermittent stalls (3 to 22 ms, and 655 to 730 ms during the onset), not a steady shift: the two halves of the second check's faulted segment lost 7.2% and 108.8%. A 6-reset qualification can fail even though both checks passed. A hand check is not a qualification attempt and is not counted as one.
+5. Qualification gives injectors a clean environment, so `D6_BALLOON_MIB` never reaches `d6.sh` from `hyperion qualify`. Only the default can change the size (#64).
+6. 774 MB is about 738 MiB, so a 512 MiB balloon is about 226 MiB below memcached's data alone.
+Decision:
+1. Attempt 3 runs on najam-1 at the new default of 512 MiB (#64), from main as of 2026-12-14 or later, with `--attempt 3 --skip-windows 8 --settle-windows 48` (decision 26, item 4).
+2. The result is reported whichever way it goes, with the hand checks and the intermittent-stall finding.
+3. If attempt 3 qualifies, D6's verdict state is assigned from its faulted runs by the stall index, like every other scenario. If that state is rare_spike, najam-1 needs a rare-spike (X1) recording before D6 can run in the finals there, since najam-1 has none (the same gap as N2).
+4. A further attempt, at any size, needs its own entry here before it runs.
+Decided by / date: Najam, 2026-12-14 (Madhav proposed the size in #64)
+
+## 28. Date of the first held-out final run
+
+Question: when does the first held-out final run start?
+Why it matters: scenarios freeze at that moment (decision 24, item 4), and so does the agent (section 2 of the team context).
+Decision: 2026-12-16. Any redesign that has not qualified by then is cut and reported. The report deadline is about 2026-12-20.
+Decided by / date: Najam, 2026-12-14
