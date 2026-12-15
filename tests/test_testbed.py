@@ -536,7 +536,7 @@ def test_d1_cap_binds_without_overloading_t1_at_the_standard_load():
     text = (ROOT / "scripts" / "injectors" / "d1.sh").read_text()
     quota = int(text.split('D1_QUOTA_US:-')[1].split("}")[0])
     period = int(text.split('echo "$quota_us ')[1].split('"')[0])
-    assert 0.23 < quota / period < 0.32
+    assert 0.20 < quota / period < 0.24
 
 
 def test_overhead_disk_rows_force_writes_to_disk_on_both_sides():
