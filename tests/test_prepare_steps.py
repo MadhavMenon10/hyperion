@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -172,3 +173,12 @@ def test_every_injector_that_restarts_memcached_reloads_the_load_generator_after
         after = text.split("restart memcached", 1)[1]
         assert "systemctl restart hyperion-loadgen" in after, f"{path.name} restarts memcached but not the load generator"
         assert "LOADGEN_OUT" in after, f"{path.name} does not wait for a window after the reload"
+
+
+def test_every_workload_that_starts_the_load_generator_loads_its_address_first():
+    text = (ROOT / "scripts" / "testbed" / "workloads.sh").read_text()
+    starters = re.findall(r"^(start_\w+)\(\) \{\n(.*?)^\}", text, re.DOTALL | re.MULTILINE)
+    using = [(name, body) for name, body in starters if "start_loadgen" in body]
+    assert {name for name, _ in using} >= {"start_kvlarge", "start_kvhigh"}
+    for name, body in using:
+        assert 'source "$CONF_DIR/workload.env"' in body.split("start_loadgen")[0], f"{name} uses T1_IP before loading workload.env"
