@@ -8,7 +8,7 @@ The first held-out final run starts on the evening of Dec 16 (decision 28). Befo
 2. Every scenario in the final runs has qualified on the box it runs on. All 7 tuners for a scenario run on that one box (team context section 5).
 3. Each box has a calibration file for every goal it runs (section 3), and the final-run check passes for every scenario (section 4).
 4. Console spend limit is still $40 and the spend so far is known (decision 19).
-5. Results from Session 7 are off both boxes and pushed: D5 attempt 2, D6 attempt 3, D12 attempt 3, G1, and the najam-1 recordings. Scenario states come from those files.
+5. Every qualification and recording the finals depend on is off both boxes and pushed, because scenario states come from those files: on najam-1, D5 attempt 2, D6 attempt 3, D12 attempt 3, any G1 attempt, and the X1, N1F and N1K recordings; on madhav-1, `results/session7-madhav1` (D7) and `results/session8-madhav1` (D1 attempt 4, D11 attempt 3).
 
 ## 2. Which scenario runs where
 
@@ -28,8 +28,8 @@ Every scenario runs all 7 tuners: hyperion, one_shot_llm, bayes_opt, random_sear
 | `testbeds/najam-1/calibration-p99.json` | najam-1 N1 (healthy), X1 recording from Dec 15 (rare_spike) | D2, TR1, D9, N4 now. Add D5, D6, G1, N2 by rebuilding with `--assign` (N2 needs the X1 recording) |
 | `testbeds/najam-1/calibration-wr_p999_us.json` | N1F recording (decision 29) | D10 |
 | `testbeds/najam-1/calibration-rps.json` | N1K recording (decision 29) | D12 |
-| `testbeds/madhav-1/calibration-p99.json` | madhav-1 N1, X1 | X1, N1, N3 now. Add D1 and D7 with `--assign` |
-| `testbeds/madhav-1/calibration-p50_us.json` | madhav-1 N1, X1 | D11, once its faulted runs are in |
+| `testbeds/madhav-1/calibration-p99.json` | madhav-1 N1, X1 | X1, N1, N3, D7 (#69). Add D1 with `--assign` if it qualifies |
+| `testbeds/madhav-1/calibration-p50_us.json` | madhav-1 N1 and X1; or an N1K recording on madhav-1 if D11 moves to kvhigh (decision 29) | D11, if it qualifies |
 
 One bench run takes one calibration file, so each box runs one `bench` per goal.
 
@@ -71,6 +71,8 @@ Example, najam-1 held-out p99:
   --scenarios scenarios/n4.yaml --tuners $TUNERS --repeats 5 --max-total-usd 6
 ```
 
+The box owner types this step on the box. It is never typed by Claude in Chrome or pasted into any chat, because the key must not pass through one.
+
 Put each night's bench commands in one script that starts with `cd /opt/hyperion` and ends with `shutdown -h now`, and start it with the API key prompt (the key never goes in a file or the shell history):
 
 ```bash
@@ -79,7 +81,11 @@ read -rsp 'Anthropic API key: ' K; echo
 if [ -n "$K" ]; then ANTHROPIC_API_KEY="$K" setsid nohup bash /root/finals/night1.sh > /var/lib/hyperion/raw/finals-night1.log 2>&1 < /dev/null & fi; unset K
 ```
 
-Do not use `scripts/testbed/unattended.sh` for the finals. It starts the run with `systemd-run`, which does not pass the API key through, so the LLM tuners would fail.
+Then check it started: `pgrep -af night1.sh` must show the script. An empty key (a typo at the prompt) starts nothing.
+
+Do not use `scripts/testbed/unattended.sh` for the finals. It starts the run with `systemd-run`, which does not pass the API key through, so the LLM tuners would fail. Passing it with `--setenv` would expose it, because a transient unit's properties are readable by any user with `systemctl show`.
+
+If the box is still running the next morning after the fail-safe time, the night script hung or the fail-safe was cancelled. Do not kill anything on a guess: check `pgrep -af 'hyperion bench'` and the newest folder in `/var/lib/hyperion/runs/`. If an episode is still writing windows, let it finish; if nothing has written for more than 30 minutes, stop the bench, note which episode was cut, and list it for re-run.
 
 ## 6. Time and cost (estimates, not measured)
 
