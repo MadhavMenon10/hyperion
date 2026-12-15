@@ -1,0 +1,27 @@
+task:
+  scenario_id: N1K
+  description: For calibration only, N1 with the kvhigh load, nothing injected.
+  goal:
+    tenant: t1
+    metric: rps
+    direction: maximize
+  tenants:
+    t1:
+      vcpus: 2
+      role: memcached, latency-critical
+      max_memory_mib: 4096
+    t2:
+      vcpus: 1
+      role: batch compute
+      max_memory_mib: 2048
+    t3:
+      vcpus: 1
+      role: network transfer
+      max_memory_mib: 2048
+kind: do_nothing
+true_cause: none
+reference_fix: []
+injector: scripts/injectors/n1.sh
+workloads: [kvhigh]
+split: dev
+notes: 'Calibration recording only, never a benchmark scenario (decision 29). N1 with workloads [kvhigh], so the healthy state for the t1 rps goal is measured under the workload it is scored with.'
