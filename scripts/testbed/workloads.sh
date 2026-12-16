@@ -72,7 +72,7 @@ start_kvlarge() {
     return 1
 }
 
-KV_HIGH_RATE="${KV_HIGH_RATE:-40000}"
+KV_HIGH_RATE="${KV_HIGH_RATE:-20000}"
 
 start_kvhigh() {
     local before

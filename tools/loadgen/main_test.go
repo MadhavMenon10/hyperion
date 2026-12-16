@@ -233,3 +233,45 @@ func TestRunConnStopsWhileTheServerIsDown(t *testing.T) {
 		t.Fatalf("each failed dial should count as an error, got %d", errs)
 	}
 }
+
+func TestDialUntilWaitsForAServerThatStartsLate(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	go func() {
+		time.Sleep(1500 * time.Millisecond)
+		late, err := net.Listen("tcp", addr)
+		if err != nil {
+			return
+		}
+		t.Cleanup(func() { late.Close() })
+		c, err := late.Accept()
+		if err == nil {
+			c.Close()
+		}
+	}()
+	conn, err := dialUntil(addr, 10*time.Second)
+	if err != nil {
+		t.Fatalf("expected a connection once the server started, got %v", err)
+	}
+	conn.Close()
+}
+
+func TestDialUntilGivesUpAfterItsWait(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	start := time.Now()
+	if _, err := dialUntil(addr, time.Second); err == nil {
+		t.Fatal("expected an error with no server")
+	}
+	if time.Since(start) > 4*time.Second {
+		t.Fatal("dialUntil waited far past its limit")
+	}
+}
