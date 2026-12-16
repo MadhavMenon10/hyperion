@@ -40,6 +40,12 @@ for run in "$STATE_DIR"/runs/*/; do
     for f in result.json audit.jsonl backend.jsonl; do
         [[ -f "$run$f" ]] && cp "$run$f" "$out/"
     done
+    for f in "$run"*_transcript.jsonl; do
+        [[ -f "$f" ]] && cp "$f" "$out/"
+    done
+done
+for f in "$STATE_DIR"/runs/results.jsonl "$STATE_DIR"/runs/summary.json; do
+    [[ -f "$f" ]] && cp "$f" "$dest/episodes/"
 done
 big="$(find "$dest" -type f -size +10M)"
 if [[ -n "$big" ]]; then

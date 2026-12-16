@@ -522,6 +522,12 @@ def test_results_bring_back_calibration_files_and_the_metrics_file():
     assert '"$STATE_DIR"/calibration/*.jsonl' in text and '"$STATE_DIR/metrics.jsonl"' in text
 
 
+def test_results_bring_back_the_bench_grades_summary_and_transcripts():
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    assert '"$STATE_DIR"/runs/results.jsonl' in text and '"$STATE_DIR"/runs/summary.json' in text
+    assert '"$run"*_transcript.jsonl' in text
+
+
 def test_reset_sets_guest_clocks_and_logs_how_far_behind_they_were():
     reset = (ROOT / "scripts" / "testbed" / "reset.sh").read_text()
     common = (ROOT / "scripts" / "testbed" / "common.sh").read_text()
