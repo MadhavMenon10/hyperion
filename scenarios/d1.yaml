@@ -26,4 +26,4 @@ reference_fix:
   value: 100
 injector: scripts/injectors/d1.sh
 split: dev
-notes: 'Injected: cgroup cpu.max cap on t1, 0.22 CPU by default (D1_QUOTA_US=22000 of a 100 ms period). t1 uses about 0.21 to 0.24 CPU at 2,500 requests/s (10.5 to 11.8% of its 2 vCPUs). Session 8 hand check on madhav-1: caps of 0.30 and 0.26 CPU changed nothing (p99 1.11 and 1.15 ms against 1.20 ms clean); 0.24 raised p99 to 19.3 ms, and removing the cap restored 1.13 ms. 0.22 keeps the cap binding across that range of use. See docs/decisions.md entry 12.'
+notes: 'Injected: cgroup cpu.max cap on t1, 0.24 CPU by default (D1_QUOTA_US=24000 of a 100 ms period). t1 uses about 0.21 to 0.24 CPU at 2,500 requests/s (10.5 to 11.8% of its 2 vCPUs). Session 8 hand check on madhav-1: caps of 0.30 and 0.26 CPU changed nothing (p99 1.11 and 1.15 ms against 1.20 ms clean); 0.24 raised p99 to 19.3 ms, and removing the cap restored 1.13 ms. 0.24 is the measured value with a clear effect and 0 misses; a lower cap would sit below t1''s demand, so requests would queue without bound and misses would fail the attempt. See docs/decisions.md entry 12.'
