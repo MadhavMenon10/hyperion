@@ -178,8 +178,21 @@ func readResponse(r *bufio.Reader) (bool, error) {
 	return true, nil
 }
 
+const populateDialWait = 30 * time.Second
+
+func dialUntil(addr string, wait time.Duration) (net.Conn, error) {
+	deadline := time.Now().Add(wait)
+	for {
+		conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err == nil || time.Now().After(deadline) {
+			return conn, err
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
 func populate(addr string, keys, size int) error {
-	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	conn, err := dialUntil(addr, populateDialWait)
 	if err != nil {
 		return err
 	}

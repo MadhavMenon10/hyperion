@@ -149,6 +149,17 @@ start_loadgen() {
         /usr/local/bin/hyperion-loadgen -addr "$T1_IP:11211" -rate "$rate" -conns "$LOADGEN_CONNS" -out "$LOADGEN_OUT" "${@:2}"
 }
 
+loadgen_window_after() {
+    local since="$1" limit="$2" end
+    for _ in $(seq 1 "$limit"); do
+        end="$(tail -n 1 "$LOADGEN_OUT" 2>/dev/null | jq -r '.window_end // 0' 2>/dev/null || echo 0)"
+        [[ "$end" =~ ^[0-9]+$ ]] && (( end > since )) && return 0
+        sleep 1
+    done
+    journalctl -u hyperion-loadgen --since "@$since" --no-pager -n 20 >&2 || true
+    return 1
+}
+
 quiet_guest_timers() {
     local vm="$1" stopped
     mkdir -p "$STATE_DIR/raw"
