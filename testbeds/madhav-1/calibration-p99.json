@@ -1,11 +1,12 @@
 {
- "created": "2026-12-15T04:30:44Z",
+ "created": "2026-12-15T20:47:21Z",
  "goal": {
   "direction": "minimize",
   "metric": "p99_us",
   "tenant": "t1"
  },
  "scenario_states": {
+  "D7": "healthy",
   "N1": "healthy",
   "N3": "healthy",
   "X1": "rare_spike"
@@ -536,6 +537,7 @@
  },
  "skip_windows": 8,
  "stall_indices": {
+  "D7": 0.0,
   "N1": 0.0,
   "N3": 0.0,
   "X1": 0.029
@@ -557,13 +559,14 @@
    }
   },
   "assignments": {
-   "branch": "results/session6-madhav1 (N1, N3), results/qualify-madhav1-20261207 (X1)",
+   "branch": "results/session6-madhav1 (N1, N3), results/qualify-madhav1-20261207 (X1), results/session7-madhav1 (D7 attempt 3)",
    "scenarios": [
     "X1",
     "N1",
-    "N3"
+    "N3",
+    "D7"
    ],
-   "runs": "each qualification attempt-1 file's six faulted runs"
+   "runs": "each scenario's qualifying attempt's six faulted runs"
   }
  }
 }
