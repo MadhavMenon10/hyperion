@@ -1,0 +1,4 @@
+2026-12-15T02:14:06Z start commit=5c03119
+2026-12-15T02:36:49Z g2x search rc=0
+2026-12-15T04:43:47Z g1p qualify rc=1 {"scenario_id":"G1P","testbed_id":"najam-1","goal":"t1.p99_us (minimize)","clean_mean":1085.89,"faulted_mean":1087.67,"fixed_mean":1004.42,"loss_pct":0.16,"recovery":46.93,"kind":"improve","fix_source":"reference_fix","qualified":false,"kind_rule":"improve (decision 22): the fix is the scenario's reference_fix, or the expert profile when it has none. The one-sided 95% lower bound of the mean per-reset log gain, fixed against the faulted segment just before it, must be at least 3.0 x the noise used by the signal test","miss_windows":0,"gain_log_mean":0.0796,"gain_lcb":0.0723,"improve_ok":false,
+2026-12-15T04:43:47Z done; shutting down

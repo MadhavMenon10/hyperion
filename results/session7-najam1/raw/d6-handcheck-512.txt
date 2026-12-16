@@ -1,0 +1,7 @@
+clean 24 windows {'get_misses': '0', 'bytes': '774420890', 'curr_items': '96000', 'evictions': '0'}
+injector rc 0 
+faulted 24 windows {'get_misses': '0', 'bytes': '774420890', 'curr_items': '96000', 'evictions': '0'}
+balloon 512 MiB: loss 49.3% (median ratio 2.3%), clean noise sd(log p99) 4.0%
+clean p99 median 1153 us, faulted 1180 us
+onset (48 windows after injection) p99 max 1237286.5 median 1551.6
+misses clean 0 faulted 0 onset 0 errors 0 dropped 0

@@ -1,0 +1,9 @@
+2026-12-15T16:31:55Z start commit=7738484
+2026-12-15T18:43:11Z D6 attempt3 rc=0 131min {"scenario_id":"D6","testbed_id":"najam-1","goal":"t1.p99_us (minimize)","clean_mean":1205.46,"faulted_mean":1806.08,"fixed_mean":1053.92,"loss_pct":49.82,"recovery":1.079,"kind":"diagnose","fix_source":"reference_fix","qualified":true,"kind_rule":"diagnose and tradeoff (decision 7): the signal test and the recovery test must both pass","miss_windows":0,"gain_log_mean":0.534,"gain_lcb":0.4477,"improve_ok":true,"rule":"within-reset design (docs/decisions.md entry 7): every reset measures clean, faulted, fixed and a final clean segment, and only per-reset differences are pooled over 6 resets. sc
+2026-12-15T19:48:38Z X1 recording rc=0 65min {"scenario_id":"X1","testbed_id":"najam-1","goal":"t1.p99_us (minimize)","out":"/var/lib/hyperion/calibration/najam-1-x1-s7.jsonl","aa_improved":0,"aa_worse":0}
+2026-12-15T19:48:38Z done
+2026-12-15T20:45:58Z 7b start commit=7738484
+2026-12-15T21:54:10Z n1-fio recording rc=0 68min {"scenario_id":"N1F","testbed_id":"najam-1","goal":"t1.wr_p999_us (minimize)","out":"/var/lib/hyperion/calibration/najam-1-n1-fio-s7.jsonl","aa_improved":0,"aa_worse":0}
+2026-12-15T21:54:10Z 7b done
+2026-12-15T23:05:52Z G1Q pre-check start commit=7738484 (G1 from madhav/g1-contention 8f65be0, not an attempt)
+2026-12-16T01:16:10Z G1Q pre-check rc=1 130min {"qualified":false,"gain_log_mean":-1.1393,"gain_lcb":-1.1479,"improve_ok":false,"miss_windows":0,"loss_pct":0}

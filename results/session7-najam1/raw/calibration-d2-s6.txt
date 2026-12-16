@@ -1,0 +1,24 @@
+warning: no noise floor for scenario D2 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+{
+ "scenario_id": "D2",
+ "testbed_id": "najam-1",
+ "goal": "t1.p99_us (minimize)",
+ "out": "/var/lib/hyperion/calibration/najam-1-d2-s6.jsonl",
+ "skipped_windows": {
+  "count": 8,
+  "first": 6,
+  "last": 13
+ },
+ "baseline_windows": {
+  "count": 12,
+  "first": 14,
+  "last": 25
+ },
+ "idle_windows": {
+  "count": 680,
+  "first": 62,
+  "last": 741
+ },
+ "aa_improved": 1,
+ "aa_worse": 0
+}

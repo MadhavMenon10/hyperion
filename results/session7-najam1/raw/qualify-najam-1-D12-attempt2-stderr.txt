@@ -1,0 +1,36 @@
+Traceback (most recent call last):
+  File "/opt/hyperion/src/hyperion/testbed.py", line 44, in start_workloads
+    runner_for((script,)).run(argv, timeout=WORKLOADS_TIMEOUT_S)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hyperion/src/hyperion/backend/system.py", line 99, in run
+    raise CommandError(f"{argv[0]} exited {proc.returncode}: {proc.stderr.strip()[:300]}")
+hyperion.backend.system.CommandError: /opt/hyperion/scripts/testbed/start_workloads.sh exited 1: /opt/hyperion/scripts/testbed/common.sh: line 146: T1_IP: unbound variable
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/hyperion/.venv/bin/hyperion", line 10, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/opt/hyperion/src/hyperion/cli.py", line 521, in main
+    return _dispatch(args)
+  File "/opt/hyperion/src/hyperion/cli.py", line 534, in _dispatch
+    return cmd_qualify(args)
+  File "/opt/hyperion/src/hyperion/cli.py", line 357, in cmd_qualify
+    outcome = _qualify_within(args, scenario, clean)
+  File "/opt/hyperion/src/hyperion/cli.py", line 341, in _qualify_within
+    return qualify_within_reset(
+        scenario, catalog, start_reset, inject, drop, undo, args.resets, args.windows, args.settle_windows, args.attempt, args.skip_windows,
+        improve_fix=improve_fix,
+    )
+  File "/opt/hyperion/src/hyperion/qualify.py", line 264, in qualify_within_reset
+    backend = start_reset()
+  File "/opt/hyperion/src/hyperion/cli.py", line 330, in start_reset
+    begin_reset(testbed, scenario, clean)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hyperion/src/hyperion/testbed.py", line 80, in begin_reset
+    steps += start_workloads(config, list(scenario.workloads), runner_for)
+             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hyperion/src/hyperion/testbed.py", line 46, in start_workloads
+    raise WorkloadsFailed(f"workloads {' '.join(names)} failed their start check: {exc}") from exc
+hyperion.testbed.WorkloadsFailed: workloads kvhigh failed their start check: /opt/hyperion/scripts/testbed/start_workloads.sh exited 1: /opt/hyperion/scripts/testbed/common.sh: line 146: T1_IP: unbound variable

@@ -1,0 +1,24 @@
+warning: no noise floor for scenario N1F on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+{
+ "scenario_id": "N1F",
+ "testbed_id": "najam-1",
+ "goal": "t1.wr_p999_us (minimize)",
+ "out": "/var/lib/hyperion/calibration/najam-1-n1-fio-s7.jsonl",
+ "skipped_windows": {
+  "count": 8,
+  "first": 10,
+  "last": 17
+ },
+ "baseline_windows": {
+  "count": 12,
+  "first": 18,
+  "last": 29
+ },
+ "idle_windows": {
+  "count": 680,
+  "first": 66,
+  "last": 745
+ },
+ "aa_improved": 0,
+ "aa_worse": 0
+}

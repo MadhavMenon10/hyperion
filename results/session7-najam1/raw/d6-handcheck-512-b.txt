@@ -1,0 +1,9 @@
+clean 24 windows {'get_misses': '0', 'bytes': '774420890', 'curr_items': '96000', 'evictions': '0'}
+injector rc 0 
+faulted 24 windows {'get_misses': '0', 'bytes': '774420890', 'curr_items': '96000', 'evictions': '0'}
+balloon 512 MiB: pooled-request p99 clean 1176 us, faulted 1822 us, loss 54.9% (12-window halves 7.2%, 108.8%)
+window-p99 geometric loss 25.5% (median ratio -2.7%), clean noise sd(log p99) 4.8%, faulted windows above 3x clean median: 2 of 24
+faulted window p99 ms: 3.5 1.1 1.1 1.1 1.2 1.2 1.3 1.1 1.1 1.2 1.1 1.1 1.5 1.1 2.8 2.3 1.4 4.8 1.1 5.0 1.1 1.1 1.1 1.1
+clean p99 median 1167 us, faulted 1136 us
+onset (48 windows after injection) p99 max 655080.3 median 1823.5500000000002
+misses clean 0 faulted 0 onset 0 errors 0 dropped 0
