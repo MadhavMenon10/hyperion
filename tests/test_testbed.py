@@ -526,6 +526,7 @@ def test_results_bring_back_the_bench_grades_summary_and_transcripts():
     text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
     assert '"$STATE_DIR"/runs/results.jsonl' in text and '"$STATE_DIR"/runs/summary.json' in text
     assert '"$run"*_transcript.jsonl' in text
+    assert text.index('tar -C') < text.index('mv "$STATE_DIR/runs" "$STATE_DIR/runs-packed-$name-')
 
 
 def test_reset_sets_guest_clocks_and_logs_how_far_behind_they_were():

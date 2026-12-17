@@ -62,5 +62,8 @@ out=/home/ubuntu/hyperion-results-$name.tar.gz
 tar -C "$REPO_DIR/results" -czf "$out" "$name"
 sha256sum "$out" | awk '{print $1}' > "$out.sha256"
 chown ubuntu:ubuntu "$out" "$out.sha256"
+if [[ -d "$STATE_DIR/runs" ]]; then
+    mv "$STATE_DIR/runs" "$STATE_DIR/runs-packed-$name-$(date -u +%Y%m%d%H%M%S)"
+fi
 rm -rf "$dest"
 log "packed $count files into $out (sha256 $(cat "$out.sha256")); copy it off the host and push it with scripts/push_results.sh"
