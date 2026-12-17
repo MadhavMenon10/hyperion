@@ -346,6 +346,7 @@ Question: when does the first held-out final run start?
 Why it matters: scenarios freeze at that moment (decision 24, item 4), and so does the agent (section 2 of the team context).
 Decision: 2026-12-16. Any redesign that has not qualified by then is cut and reported. The report deadline is about 2026-12-20.
 Decided by / date: Najam, 2026-12-14
+Amendment (Najam, 2026-12-16): najam-1's finals started at 12:03 CT on Dec 16 (main d9d07f3) as one script, because only Najam can enter the API key on najam-1 and he is away from that afternoon. The script runs the dev scenarios first (D2, TR1, N2, D6, about 15 h), then the held-out ones (D5, D9, D10, N4, about 18 h). The first held-out final run, and so the freeze, is therefore at about 03:00 CT on Dec 17. D1 attempt 4 on madhav-1 (about 15:00 CT Dec 16) is before the freeze and counts if it qualifies. D12 and D11 were cut by their author (no effect at any load tried), and G1 is cut (its last pre-check made the fix 3x slower and najam-1 has no time left for another).
 
 ## 29. Calibration for goals scored under other workloads (D10, D11, D12)
 
