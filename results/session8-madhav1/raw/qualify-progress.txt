@@ -1,0 +1,14 @@
+2026-12-15T05:47:37Z s7 start commit=7738484 skip=8 settle=48
+2026-12-15T05:47:37Z D1 attempt3 started
+2026-12-15T07:54:39Z D1 rc=1 {"qualified":false,"kind":"diagnose","loss_pct":0.17,"recovery":4.838,"miss_windows":0,"signal_ok":false,"fix_ok":false}
+2026-12-15T07:54:39Z D7 attempt3 started
+2026-12-15T10:01:52Z D7 rc=0 {"qualified":true,"kind":"diagnose","loss_pct":20.61,"recovery":1.038,"miss_windows":0,"signal_ok":true,"fix_ok":true}
+2026-12-15T10:01:52Z D11 attempt2 started
+2026-12-15T12:08:50Z D11 rc=1 {"qualified":false,"kind":"diagnose","loss_pct":-0.16,"recovery":-0.267,"miss_windows":0,"signal_ok":false,"fix_ok":false}
+2026-12-15T12:08:50Z qualify done
+2026-12-15T12:23:20Z s7 done
+2026-12-16T18:53:24Z s8 start commit=d9d07f3 skip=8 settle=48
+2026-12-16T18:53:24Z D11 not run: main has no D11 change
+2026-12-16T18:53:24Z D1 attempt4 started
+2026-12-16T21:02:42Z D1 rc=0 {"qualified":true,"kind":"diagnose","loss_pct":849.83,"recovery":0.99,"miss_windows":0,"signal_ok":true,"fix_ok":true}
+2026-12-16T21:02:42Z s8 done
