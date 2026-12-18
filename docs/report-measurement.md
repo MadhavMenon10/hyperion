@@ -16,7 +16,7 @@ the latency tenant.
 | Tenant | Workload | Metrics recorded per window | Notes |
 |---|---|---|---|
 | t1 (latency tenant) | memcached + loadgen (key-value, fixed offered rate 2,500 req/s; kvlarge = 96,000 keys × 8 KB for D6) | `rps`, `p50_us`, `p99_us`, `p999_us`, `cpu_pct`, `steal_pct`, plus `latency_hist` (request histogram, basis for the verdict statistic) | the goal metric for every finals scenario except D10 |
-| t1 (D10 only) | fio buffered writes (`rw=write bs=4k ioengine=psync fsync=32 --time_based`, 1G file) | `wr_mbps`, `wr_p50_us`, `wr_p99_us` | buffered, not direct I/O — direct I/O makes the dirty-page fault invisible; `wr_p99_us` is fio's `write.lat` percentile (write() latency; fsync time is in fio's separate `sync.lat`) |
+| t1 (D10 only) | fio buffered writes (`rw=write bs=4k ioengine=psync fsync=32 --time_based`, 1G file) | `wr_mbps`, `wr_p50_us`, `wr_p99_us`, `wr_p999_us` | buffered, not direct I/O — direct I/O makes the dirty-page fault invisible; `wr_p999_us` is fio's `write.clat_ns` 99.9th percentile (completion latency, in µs; `workloads.sh` records it from fio's clat percentiles, not `write.lat`) and it is the D10 goal metric — a tight writeback limit moves wr_p999 +50-68% while wr_p99 moves only ~7% (workloads.sh header) |
 | t2 | stress-ng batch compute (`--cpu 1 --metrics-brief`, 5 s loop) | `throughput` (= `cpu_pct` proxy on runs without a real metric), `cpu_pct`, `steal_pct`; `batch_ops_s` on recordings with it | bogo ops/s is a relative index — same-machine comparisons only, and labelled as such wherever it is reported |
 | t3 | iperf3 network transfer (fixed `-b 500M`, 5 s loop) | `net_gbps`, `cpu_pct`, `steal_pct`; `throughput` proxy otherwise | the iperf3 stream never crosses a t1 socket-buffer fault (D8's design) — a flat `net_gbps` under a t1 fault is expected, it is the fairness witness |
 | host | — | `runq`, `cpu_pct` | grounding for guard watches |
@@ -35,8 +35,9 @@ so a bad line cannot inject arbitrary fields into a window.
 
 The verdict statistic for `p99_us` goals is computed from the request histogram
 (`latency_hist`) recorded per window. For metrics with no histogram (D10's
-`wr_p99_us`, from fio), the scorer falls back to the window mean of the per-window
-p99 — the default path for non-hist metrics, the same statistic qualification uses.
+`wr_p999_us`, from fio), the scorer falls back to the window mean of the
+per-window p999 — the default path for non-hist metrics, the same statistic
+qualification uses.
 
 Qualification additionally reports a **pooled-request p99**: the p99 over all
 requests in a segment, pooled across windows, as opposed to the per-window p99s
@@ -64,9 +65,12 @@ p99 (1,176 → 1,822 µs).
 Each episode scores one run of one tuner on one scenario on one testbed. The
 fault is injected right after the reset (`testbed.prepare`). The episode then
 discards the first 48 windows (`--skip-windows 48`), measures a 12-window
-baseline, gives the tuner a 30-minute budget, and scores the goal metric's change
-against the do-nothing baseline for the same scenario, with a guard on each
-watched metric and on fairness.
+baseline, and gives the tuner a 30-minute budget. The score comes from
+experiments run inside the episode itself: the harness alternates the old and new
+settings on a block-by-block basis (`harness._alternate`, design
+`interleaved_b3`), it is not a comparison against the do-nothing episodes. The
+do-nothing episodes exist to measure the fault's own level (section 5). Guards
+watch each watched metric and fairness.
 
 ## 5. Onset finding
 
@@ -84,29 +88,33 @@ windows covers the held-out faults' onsets — by design they were not examined
 before the freeze — and how soon the agent's first experiment starts, since no
 LLM episode had run on a testbed when the entry was written.
 
-The finals' own do-nothing episodes are consistent with the onset finding. Their
-backend recordings show the settling interval and the settled faulted level per
-scenario (medians across repeats, goal metric):
+The finals' own do-nothing episodes are consistent with the onset finding.
+Method: for each do-nothing episode the baseline is the median of its first 12
+recorded windows and the settled level is the median of its remaining recorded
+windows (`backend.jsonl`, per-window goal metric); the per-scenario figure is
+the median of those per-repeat medians across repeats. (Separately, the episode
+scorer discards the first 48 windows and measures its own 12-window baseline
+for scoring, section 4 — the first-12-recorded split is the simpler window onto
+settling used in this table.)
 
-| scenario | goal | baseline windows (48–59), µs | settled after window 48, µs | onset behaviour |
+| scenario | goal | baseline (first 12 recorded), µs | settled (rest), µs | onset behaviour |
 |---|---|---|---|---|
-| D2  | t1.p99_us     | 1568.4 | 1613.7 | steady after skip |
-| TR1 | t1.p99_us     | 1671.2 | 1726.7 | steady after skip |
-| N2  | t1.p99_us     | 1,195,563 | 1,340,751 | very large fault, stable level |
-| D6  | t1.p99_us     | 1939.8 | 1373.8 (max 144,415) | intermittent stalls; medians hide the loss |
-| D5  | t1.p99_us     | 2895.1 | 2750.6 | steady after skip |
-| D9  | t1.p99_us     | 1929.1 | 1925.2 | steady after skip |
-| D10 | t1.wr_p999_us | 48.1   | 44.3 (max 440.3)    | intermittent stalls |
-| N4  | t1.p99_us     | 1061.0 | 1061.6 | no measurable movement |
+| D2  | t1.p99_us     | 1605.3 | 1602.2 | steady after the early windows |
+| TR1 | t1.p99_us     | 1663.2 | 1710.0 | steady after the early windows |
+| N2  | t1.p99_us     | 1,766,682 | 1,440,511 | very large fault; the level falls from onset into settled |
+| D6  | t1.p99_us     | 1351.6 | 1537.5 | every repeat has a 1.4 to 1.5 s stall window within its first two recorded windows; medians understate it |
+| D5  | t1.p99_us     | 3103.9 | 2802.4 | steady after the early windows |
+| D9  | t1.p99_us     | 1896.2 | 1927.8 | steady after the early windows |
+| D10 | t1.wr_p999_us | 43.26  | 46.34  | intermittent; per-repeat maxima 281 / 440 / 449 µs |
+| N4  | t1.p99_us     | 1058.5 | 1061.6 | no measurable movement |
 
-(baseline = windows 48–59 of the do-nothing finals episodes; settled = median of
-windows ≥ 60; per-repeat tables are in the repository's results branches.)
-
-D6's fault is the intermittent-stall case recorded in decision 27: per-repeat
-maxima are 144 ms, 41 ms and 53 ms against baseline medians near 2 ms, and the two
-halves of a faulted segment can differ by an order of magnitude. D10 shows the
-same shape at smaller size (max 440 µs vs a 48 µs baseline). Median-based readings
-understate both; the report quotes them alongside the maxima for that reason.
+D6's fault is the intermittent-stall case recorded in decision 27, and the
+finals recordings show it directly: each repeat's worst window (1.41 to 1.49 s)
+lands within its first two recorded windows. The 144 / 41 / 53 ms maxima quoted in
+decision 27 are that entry's earlier hand checks, not the finals recordings. D10
+shows the same shape at smaller size (449 µs vs a 43 µs baseline). Median-based
+readings understate both; the report quotes them alongside the maxima for that
+reason.
 
 ## 6. The false A/A verdict
 
@@ -125,12 +133,11 @@ block length 3, stride T/3, skip 8, same settings as #65):
 
 - `t1.p99_us`: from each testbed's N1 recording.
 - `t1.wr_p999_us` (D10): from the `n1-fio` no-fault recording on najam-1.
-- `t1.rps` (D12): from the `n1-kvhigh` recording, made with the same load rate
-  D12 qualified with (decision 29, item 1).
-- `t1.p50_us` (D11): on madhav-1 from its N1 and X1 recordings; built only if a
-  later D11 attempt qualifies (decision 29, item 2). Its measured false-positive
-  rate is about 0.9% per side (109 ratios per state at block length 3, stride
-  T/3, checked Dec 15).
+
+D11 (`t1.p50_us`) and D12 (`t1.rps`) were cut at the freeze and never ran in the
+finals (decision 28 amendment, #75); their calibration files were never built.
+The measured false-positive rates quoted below are from the finals' p99 files
+(#73), not from a D11 p50 file.
 
 A scenario whose state has no recording on its testbed does not run in the
 finals (decision 29, item 4). Each new file's false-positive rate is reported; if
@@ -139,17 +146,20 @@ runs (decision 29, item 5).
 
 ## 8. Condition 1 (false-positive rate)
 
-Calibrated on the N1 recording at block length 3 with the baseline-scaled ratio,
-with the onset excluded (decision 26, facts, item 4):
+Condition 1 is checked on the calibration files the finals actually used (#73):
+every state in `calibration-p99.json` and `calibration-wr_p999_us.json` carries
+109 ratios (interleaved_b3; 131 before_after_w6) from 680 measured windows, with
+false positives of 0.8 to 0.9% per side — inside decision 29's 3% bound.
 
-- rotated-fold false positives: 1.8%
-- A/A: 0 of 6
-- faulted vs faulted: 10.0% (D2) and 3.4% (TR1) on qualification segments that
-  include the onset; **2.8% on D2's settled windows** (after window 61)
-- at block length 6 the settled figure is 6.1%
+The pre-finals history on the D2/TR1 recordings (decision 26, facts, item 4;
+these predate the finals files and the earlier, noisier regime): rotated-fold
+false positives 1.8%; A/A 0 of 6; faulted vs faulted 10.0% (D2) and 3.4% (TR1)
+on qualification segments that include the onset; **2.8% on D2's settled windows**
+(after window 61); at block length 6 the settled figure is 6.1%.
 
-The 2.8% settled figure meets condition 1's 3% per-side bound narrowly. This
-margin is thin and is stated as such in the report (decision 26, item 6).
+The 2.8% settled figure was the one checked against condition 1's 3% per-side
+bound, and it met it narrowly. This margin is thin and is stated as such in the
+report (decision 26, item 6).
 
 ## 9. Power on the real fixes
 
@@ -184,6 +194,10 @@ after it (28 runs: D5, D9, D10 at 3 repeats, N4 at 5) ended `llm_error` / "credi
 balance is too low". The five non-LLM baselines are unaffected (70 held-out
 episodes). A credit-balance error is an infrastructure failure: the grader marks
 it `infra_failure` and it is listed for re-run, not graded. The re-runs use the
-same flags, the same code (d9d07f3 on najam-1) and the same calibration; credit is
-checked with a one-token request before a re-run starts. The report lists every
-failed attempt with its error and time, and grades only the re-runs.
+same flags, the same code (d9d07f3 on najam-1; madhav-1 reports against 1f49acb —
+d9d07f3 plus #78's grader.py change marking credit-balance errors as infra
+failures, nothing else grading-relevant) and the same calibration; credit is
+checked with a one-token request before a re-run starts. All 28 re-runs (D5, D9
+and D10 at 3 repeats and N4 at 5, for hyperion and one_shot_llm) are on
+`results/finals-najam1-rerun`. The report lists every failed attempt with its
+error and time, and grades only the re-runs.
