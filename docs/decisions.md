@@ -363,3 +363,21 @@ Decision:
 4. A scenario's state comes from its qualification's faulted runs by the stall index, as before. If D10 or D12 lands in a state its testbed has no recording for, it does not run in the finals unless a matching recording is made before the freeze, and the report says so.
 5. Each new file's false positive rate is reported. If it is above 3% per side (condition 1), Najam decides before the finals whether that scenario runs, and the report states it.
 Decided by / date: Najam, 2026-12-15
+
+## 31. The agent gets a healthy reference (post-freeze change)
+
+Question: should the agent (and one_shot_llm) be told what this testbed looks like with nothing wrong, and can that change go in after the held-out finals started?
+Why it matters: in 8 of the 9 najam-1 held-out fault episodes the agent reported cause "none". Every episode starts after the fault has begun, so the only reference it had (`baseline_means`) was the faulted state, and a degraded but steady level looked normal. No earlier decision chose to withhold healthy levels; it was a gap in the design. CPU placement faults (D2, TR1) leave direct evidence, which is why dev hid it, but D6 (memory, dev) already failed the same way.
+Facts (checked Dec 18 against the held-out episode logs and the no-fault recordings):
+1. Against the range of 12-window means in the healthy recordings (the same size as `baseline_means`): D5's starting t1 p99 was about 2.5 times the healthy mean, D9's about 1.8 times, and t1 steal was about 10 times healthy in both. These faults are plainly visible with a reference.
+2. D10's goal (t1 `wr_p999_us`) is noisy: healthy 12-window means range 31.6 to 45.3 µs, and D10's faulted qualification mean (44.6 µs) is inside that range. Two of the three held-out D10 baselines were just outside it (45.6, 47.9) and one far outside (84.4). The reference alone is not expected to fix D10.
+3. In N4 (correct answer: change nothing) a neighbor runs near 100% CPU, against about 0.2% in the reference, where the neighbors are idle. Without care the reference could cause false alarms there.
+4. There is no healthy recording under the kvlarge workload, so D6 has no reference until one is recorded.
+Decision:
+1. Najam overrides the freeze (section 2 of the team context) for this change. It is built and tested on a branch and integrated only if it meets the criteria in point 5.
+2. `testbeds/<testbed>/healthy.json` holds, per workload, each tenant's and the host's long-run mean, range of 12-window means and 10th to 90th percentile of single windows, built by `scripts/build_healthy.py` from a no-fault recording on that testbed (najam-1: N1 and N1F; madhav-1: N1). The episode brief and every `snapshot_metrics` result include it, with a note that the neighbors were idle and that a busy neighbor is not a fault by itself. one_shot_llm gets the same reference in its brief. The engineer prompt changes in two places only (working-method step 1 and the "change nothing" bullet), and a test pins the prompt as the measured v0 plus exactly those edits.
+3. najam-1 records N1L (`scenarios/calibration/n1-kvlarge.yaml`, 680 windows, decision 25 settings) so D6 has a reference.
+4. Test order, hyperion and one_shot_llm only (the other tuners never read the brief, so their episodes are unaffected): dev first (D2, TR1, N2, then D6 once N1L exists), then held-out (D5, D9, D10, N4) with the same repeats as the finals.
+5. Integration criteria, fixed before any v2 run: no regression (D2 and TR1 improve in every run; N2 and N4, where nothing should change, left alone at least as often as v1: 3/3 and 5/5), and a clear gain on held-out (hyperion's correct diagnoses on D5 and D9 above v1's 1 of 6). Najam decides on anything in between.
+6. Reporting: the frozen v1 results stay the held-out headline. v2's held-out results were designed after seeing held-out failures, so they are reported next to v1, labelled post-hoc, with this decision as the reason.
+Decided by / date: Najam, 2026-12-18 (point 5's criteria proposed by Claude; Najam to confirm before the first v2 run)

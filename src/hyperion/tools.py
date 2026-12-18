@@ -108,7 +108,7 @@ _SCREEN = _obj({
 TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "snapshot_metrics",
-        "description": "Measure one 5-second window now and return every tenant's and the host's metrics, with the episode baseline means.",
+        "description": "Measure one 5-second window now and return every tenant's and the host's metrics, with the episode baseline means and, when there is one, this testbed's healthy reference.",
         "input_schema": _obj({}),
     },
     {
@@ -394,7 +394,11 @@ class Toolbox:
             raise ToolError(f"snapshot_metrics failed: {first_line(exc)}. Try again, or use a probe.") from exc
         self.ep.history.append(w)
         window = w.model_dump(exclude_none=True, exclude={"latency_hist": True, "tenants": {"__all__": {"misses"}}})
-        return {"window": window, "baseline_means": self.ep.baseline_summary()}
+        out = {"window": window, "baseline_means": self.ep.baseline_summary()}
+        ref = getattr(self.ep, "healthy", None)
+        if ref:
+            out["healthy_reference"] = ref
+        return out
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
         self._target(args.tenant)

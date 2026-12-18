@@ -255,6 +255,7 @@ class OneShotLlm(SearchTuner):
             "host_cpus": self.task.host_cpus,
             "reserved_host_cpus": self.task.reserved_cpus,
             "baseline_means": self.baseline_summary(),
+            "healthy_reference": self.healthy or "none for this testbed and workload",
             "current_config": config,
             "catalog": [s.model_dump(exclude_none=True, exclude={"allow_reserved_cpu", "guest_cpus"}) for s in self.catalog.all()],
         }
