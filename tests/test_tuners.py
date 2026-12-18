@@ -397,6 +397,17 @@ def test_a_bad_request_is_a_miss_not_an_infrastructure_failure(tuner):
     assert g["diagnosis_correct"] is False and g["decision_correct"] is False
 
 
+@pytest.mark.parametrize("tuner", ["hyperion", "one_shot_llm"])
+def test_a_credit_balance_error_is_an_infrastructure_failure_not_a_miss(tuner):
+    sc = load_scenario(D2)
+    err = ("bad request: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', "
+           "'message': 'Your credit balance is too low to access the Anthropic API.'}}")
+    g = grade({"tuner": tuner, "status": "llm_error", "score": SCORED, "report": None, "error": err,
+               "llm_error_retryable": False, "llm_error_auth": False}, sc)
+    assert g["infra_failure"] is True
+    assert g["diagnosis_correct"] is None and g["decision_correct"] is None
+
+
 class FailingLlm:
     model = "failing"
     endpoint = "anthropic"

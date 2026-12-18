@@ -4,6 +4,7 @@ from typing import Any
 from hyperion.scenario import Scenario
 from hyperion.tuners import LLM_TUNERS
 
+BILLING_ERROR = "credit balance is too low"
 OUTCOME_FOR = {"improve": "improved", "no_change": "no_change", "worsen": "worse"}
 
 
@@ -11,6 +12,8 @@ def _infra_failure(result: dict[str, Any]) -> bool:
     if result.get("score") is None or result.get("status") == "error":
         return True
     if result.get("status") == "llm_error":
+        if BILLING_ERROR in str(result.get("error") or ""):
+            return True  # decision 30: the account ran out of credit, not the agent's request
         return bool(result.get("llm_error_retryable", True) or result.get("llm_error_auth", False))
     return False
 
