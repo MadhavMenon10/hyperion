@@ -1,0 +1,90 @@
+{
+ "episode_id": "D2-do_nothing-r0",
+ "scenario_id": "D2",
+ "testbed_id": "najam-1",
+ "tuner": "do_nothing",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1617.34,
+    "after": 1617.34
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -2.01,
+   "ci_low_pct": -2.01,
+   "ci_high_pct": -2.01,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1553.41,
+    "after": 1617.34,
+    "loss_pct": 4.12
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 382.3
+ }
+}

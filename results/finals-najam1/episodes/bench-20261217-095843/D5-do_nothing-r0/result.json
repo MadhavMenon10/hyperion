@@ -1,0 +1,81 @@
+{
+ "episode_id": "D5-do_nothing-r0",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "do_nothing",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2849.02,
+    "after": 2849.02
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 1.97,
+   "ci_low_pct": 1.97,
+   "ci_high_pct": 1.97,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2950.6,
+    "after": 2849.02,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 382.6
+ }
+}

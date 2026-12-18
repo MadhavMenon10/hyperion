@@ -1,0 +1,175 @@
+{
+ "episode_id": "TR1-one_shot_llm-r2",
+ "scenario_id": "TR1",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "fixed",
+  "cause_class": "cpu",
+  "summary": "t1 has 10.7% steal. Its two vCPUs share host CPUs 1 and 3 with t2, which is a batch VM using 100% of a CPU. I'm moving t2 to CPU 2, which only hosts the nearly idle t3 (0.14% CPU). That leaves CPUs 1 and 3 to t1, and t2 still gets a full CPU. I'm also moving t2's emulator and vhost threads to CPU 2, so they stop competing with t1. CPU 0 stays unused.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 41.57,
+    "ci_low_pct": 21.91,
+    "ci_high_pct": 55.51,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 2.2,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "emulator_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "vhost_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 32.83,
+   "ci_low_pct": 7.33,
+   "ci_high_pct": 58.34,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1546.27,
+    "after": 1053.6,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.03,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.85,
+    "loss_pct": 0.16
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 39.8,
+   "ci_low_pct": 39.8,
+   "ci_high_pct": 39.8,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1780.83,
+    "after": 1051.08,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.85,
+    "loss_pct": 0.17
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t2",
+  "vcpu_pin@t2",
+  "vhost_pin@t2"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0287,
+  "coins": 0.0,
+  "tokens_in": 8872,
+  "tokens_out": 651,
+  "elapsed_s": 598.7
+ },
+ "seed": 2
+}

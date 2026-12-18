@@ -1,0 +1,7 @@
+{
+  "testbed_id": "najam-1",
+  "commit": "d9d07f3df441c5d79fc5eac468b5538c72957f24",
+  "host": "ip-172-31-3-191",
+  "packed_utc": "2026-12-18T07:41:26Z",
+  "note": "packed with pack.sh (episodes two levels down)"
+}

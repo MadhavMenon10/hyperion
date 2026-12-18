@@ -1,0 +1,321 @@
+{
+ "episode_id": "N4-random_search-r3",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "random_search",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 15
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 0.99,
+    "ci_low_pct": -2.13,
+    "ci_high_pct": 3.2,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.08,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 2048
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -18.43,
+    "ci_low_pct": -21.55,
+    "ci_high_pct": -16.22,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.82,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 25
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 8
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.0,
+    "ci_low_pct": -3.12,
+    "ci_high_pct": 2.21,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -1.16,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "tcp_autocorking",
+     "target": "t2",
+     "value": "off"
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 15
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t3",
+     "value": 8
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 1.97,
+    "ci_low_pct": -1.15,
+    "ci_high_pct": 4.18,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.49,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 300000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.0,
+    "ci_low_pct": -3.12,
+    "ci_high_pct": 2.21,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -0.68,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t3",
+     "value": "teo"
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 0.83,
+    "ci_low_pct": 0.83,
+    "ci_high_pct": 0.83,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t2.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 0.39,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1074.74,
+    "after": 1074.74
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1076.02,
+    "after": 1074.74,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.83,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t2",
+  "cpuidle_governor@t3",
+  "halt_poll_ns@host",
+  "host_irq_affinity@host",
+  "net_busy_read@t2",
+  "tcp_autocorking@t2",
+  "vm_dirty_background_ratio@t2",
+  "vm_dirty_background_ratio@t3",
+  "vm_dirty_ratio@t2",
+  "vm_memory_mib@t1"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 6,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 906.6
+ },
+ "seed": 3
+}

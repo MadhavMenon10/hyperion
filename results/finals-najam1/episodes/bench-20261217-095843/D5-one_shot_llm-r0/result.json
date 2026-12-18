@@ -1,0 +1,84 @@
+{
+ "episode_id": "D5-one_shot_llm-r0",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "llm_error",
+ "error": "bad request: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011Ci77rHHA12EJeGAsUfmWu'}",
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2934.32,
+    "after": 2934.32
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.98
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -6.15,
+   "ci_low_pct": -6.15,
+   "ci_high_pct": -6.15,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2766.53,
+    "after": 2934.32,
+    "loss_pct": 6.07
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.98,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 382.6
+ },
+ "llm_error_retryable": false,
+ "llm_error_auth": false,
+ "seed": 0
+}

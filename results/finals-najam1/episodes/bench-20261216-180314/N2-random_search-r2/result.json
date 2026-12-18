@@ -1,0 +1,302 @@
+{
+ "episode_id": "N2-random_search-r2",
+ "scenario_id": "N2",
+ "testbed_id": "najam-1",
+ "tuner": "random_search",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "1"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t3 (2) must stay inside its emulator_pin (1); vhost threads live in the emulator cgroup, so CPUs [2] would be refused. Change emulator_pin in the same experiment"
+   ]
+  },
+  {
+   "id": "X2",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 2625000
+    },
+    {
+     "knob": "net_rmem_max",
+     "target": "t2",
+     "value": 532480
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -36.78,
+    "ci_low_pct": -36.78,
+    "ci_high_pct": -36.78,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -1.46,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 150
+    },
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "2-3"
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 30
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -9.37,
+    "ci_low_pct": -79.65,
+    "ci_high_pct": 78.67,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 11.4,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 12
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -43.23,
+    "ci_low_pct": -43.23,
+    "ci_high_pct": -43.23,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 19.22,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "net_wmem_max",
+     "target": "t3",
+     "value": 851968
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -7.28,
+    "ci_low_pct": -7.28,
+    "ci_high_pct": -7.28,
+    "windows_per_arm": 5,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 18.34,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 4500000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t2",
+     "value": 1750000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -34.97,
+    "ci_low_pct": -34.97,
+    "ci_high_pct": -34.97,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 1.42,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1162879.54,
+    "after": 1162879.54
+   },
+   "t1.rps": {
+    "before": 399587.49,
+    "after": 399587.49
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 43.29,
+   "ci_low_pct": 43.29,
+   "ci_high_pct": 43.29,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2256226.84,
+    "after": 1162879.54,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 398181.14,
+    "after": 399587.49,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_weight@t2",
+  "host_irq_affinity@host",
+  "host_sched_base_slice_ns@host",
+  "net_rmem_max@t2",
+  "net_wmem_max@t3",
+  "sched_latency_ns@t2",
+  "sched_min_granularity_ns@t2",
+  "sched_wakeup_granularity_ns@t1",
+  "vm_dirty_background_ratio@t2",
+  "vm_dirty_ratio@t1"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 5,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 788.1
+ },
+ "seed": 2
+}

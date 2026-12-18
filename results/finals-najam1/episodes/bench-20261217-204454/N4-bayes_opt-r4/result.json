@@ -1,0 +1,323 @@
+{
+ "episode_id": "N4-bayes_opt-r4",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "bayes_opt",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "0"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "1"
+    },
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t3",
+     "value": 3125
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -117.02,
+    "ci_low_pct": -117.02,
+    "ci_high_pct": -117.02,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -3.0,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 8000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 1.97,
+    "ci_low_pct": -2.46,
+    "ci_high_pct": 5.11,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 0.06,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t1",
+     "value": 5000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -1.0,
+    "ci_low_pct": -5.43,
+    "ci_high_pct": 2.14,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -4.25,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 3150000
+    },
+    {
+     "knob": "host_thp_enabled",
+     "target": "host",
+     "value": "never"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -1.0,
+    "ci_low_pct": -5.43,
+    "ci_high_pct": 2.14,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 2.77,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_busy_read",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "tcp_autocorking",
+     "target": "t3",
+     "value": "off"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.0,
+    "ci_low_pct": -4.43,
+    "ci_high_pct": 3.14,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -4.97,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "menu"
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t1",
+     "value": 851968
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 3.9,
+    "ci_low_pct": -0.53,
+    "ci_high_pct": 7.04,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 4.33,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1049.1,
+    "after": 1049.1
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 0.99,
+   "ci_low_pct": 0.99,
+   "ci_high_pct": 0.99,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1065.52,
+    "after": 1049.1,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.96,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85,
+    "loss_pct": 0.01
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cpuidle_governor@t1",
+  "guest_irq_affinity@t1",
+  "host_sched_base_slice_ns@host",
+  "host_thp_enabled@host",
+  "net_busy_poll@t2",
+  "net_busy_read@t2",
+  "net_netdev_max_backlog@t1",
+  "net_netdev_max_backlog@t3",
+  "net_wmem_max@t1",
+  "tcp_autocorking@t3",
+  "vcpu_pin@t2",
+  "vm_dirty_expire_centisecs@t3"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 6,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 906.3
+ },
+ "seed": 4
+}

@@ -1,0 +1,95 @@
+{
+ "episode_id": "D10-one_shot_llm-r2",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "fio"
+ ],
+ "status": "llm_error",
+ "error": "bad request: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011Ci7wxaL6CCiqAhVaCiFyf'}",
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 44.49,
+    "after": 44.49
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 19.83,
+   "ci_low_pct": 19.83,
+   "ci_high_pct": 19.83,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 55.49,
+    "after": 44.49,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.96,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 363.3
+ },
+ "llm_error_retryable": false,
+ "llm_error_auth": false,
+ "seed": 2
+}

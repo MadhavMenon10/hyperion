@@ -1,0 +1,345 @@
+{
+ "episode_id": "D2-random_search-r1",
+ "scenario_id": "D2",
+ "testbed_id": "najam-1",
+ "tuner": "random_search",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_dirty_expire_centisecs",
+     "target": "t2",
+     "value": 1250
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 3.9,
+    "ci_low_pct": -7.17,
+    "ci_high_pct": 11.75,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 0.52,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t3",
+     "value": 80
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 34.16,
+    "ci_low_pct": 23.09,
+    "ci_high_pct": 42.01,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 5.47,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "guest_irq_affinity",
+     "target": "t1",
+     "value": "0-1"
+    },
+    {
+     "knob": "ksm_pages_to_scan",
+     "target": "host",
+     "value": 50
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t2",
+     "value": 9000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.0,
+    "ci_low_pct": -11.07,
+    "ci_high_pct": 7.85,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 0.74,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 75
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 3072
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -154.81,
+    "ci_low_pct": -165.87,
+    "ci_high_pct": -146.96,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 3.06,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 20
+    },
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t2",
+     "value": 10
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -37.09,
+    "ci_low_pct": -37.09,
+    "ci_high_pct": -37.09,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 1.61,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t2",
+     "value": 5
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 2.94,
+    "ci_low_pct": -8.13,
+    "ci_high_pct": 10.79,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 9.89,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C2",
+   "knob": "guest_swappiness",
+   "target": "t3",
+   "old": 50,
+   "new": 80,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 33.5,
+   "ci_low_pct": 19.14,
+   "ci_high_pct": 47.86,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1597.09,
+    "after": 1061.8,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2499.94,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.85,
+    "loss_pct": 0.14
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 34.16,
+   "ci_low_pct": 34.16,
+   "ci_high_pct": 34.16,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1615.51,
+    "after": 1062.28,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.09,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.86,
+    "loss_pct": 0.13
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t1",
+  "guest_irq_affinity@t1",
+  "guest_swappiness@t1",
+  "guest_swappiness@t3",
+  "ksm_pages_to_scan@host",
+  "net_busy_poll@t1",
+  "sched_latency_ns@t2",
+  "vcpu_pin@t2",
+  "vm_dirty_background_ratio@t2",
+  "vm_dirty_expire_centisecs@t2",
+  "vm_dirty_ratio@t2",
+  "vm_memory_mib@t1"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 6,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 1026.6
+ },
+ "seed": 1
+}

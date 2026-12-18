@@ -1,0 +1,186 @@
+{
+ "episode_id": "D6-hyperion-r1",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no persistent fault and committed no changes. t1's p99 is about 1.2-1.4 ms in steady state (E1, E4, E18). The 7.4 ms baseline mean comes from a few sporadic spike windows (E4). t1 has no cgroup throttling (E6), and the neighbors t2 and t3 are nearly idle (E6, E18). I saw no memory, swap, network drop, or kernel log problems (E9, E10, E15). The only possible lead was that t1's emulator and vhost threads share its vCPU CPUs 1,3 (E13). Moving them to CPU 2 made p99 much worse and the guard stopped it (X1), so that hypothesis is refuted. The reviewer rejected the IRQ-affinity experiment (X2) because E7 shows no device-interrupt problem. Nothing measured points to a tunable cause.",
+  "evidence_ids": [
+   "E1",
+   "E4",
+   "E6",
+   "E9",
+   "E10",
+   "E13",
+   "E15",
+   "E18",
+   "X1"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Moving emulator+vhost of t1 to CPU 2 made p99 much worse (X1, guard stopped); refuted in that form.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X1"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "No persistent fault: t1 p99 is ~1.2-1.4 ms in steady state with sporadic transient spikes; no throttling, memory, network, or disk problem found.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E4",
+    "E6",
+    "E9",
+    "E10",
+    "E15",
+    "E18"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -2516.79,
+    "ci_low_pct": -2516.79,
+    "ci_high_pct": -2516.79,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 9.5,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1520.99,
+    "after": 1520.99
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 52.59,
+   "ci_low_pct": 52.59,
+   "ci_high_pct": 52.59,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 7423.09,
+    "after": 1520.99,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t1",
+  "vhost_pin@t1"
+ ],
+ "budget": {
+  "llm_calls": 13,
+  "tool_calls": 25,
+  "experiments": 1,
+  "usd": 0.1288,
+  "coins": 0.0,
+  "tokens_in": 140310,
+  "tokens_out": 5863,
+  "elapsed_s": 491.0
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

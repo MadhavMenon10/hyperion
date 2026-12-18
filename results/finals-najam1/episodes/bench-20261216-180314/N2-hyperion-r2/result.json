@@ -1,0 +1,313 @@
+{
+ "episode_id": "N2-hyperion-r2",
+ "scenario_id": "N2",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "I found no tuning change that lowers t1's p99. The probable cause is capacity: the fixed ~400k rps load saturates t1's 2 vCPUs. t1 runs at about 85% CPU with about 15% steal (E1). Its p99 is in the seconds, which looks like a standing queue. t1's vCPUs, emulator and vhost threads all share host CPUs 1 and 3, and those CPUs show 280-335 ms of run-queue wait (E2, E4, E10). t2 and t3 use under 0.5% CPU (E6). Device interrupts on t1's CPUs are minimal (E7), and there is no throttling (E6). Two experiments made t1 worse, and neither was committed. Moving the emulator and vhost threads to CPU 2 (X2) raised p99 by about 160% and left lasting residue. Cutting memcached from 4 to 2 threads (X6) raised p99 by about 38%. I did not test widening the vCPU pin onto CPU 2 or the IRQ-affinity change, because the reviewer rejected both. The reviewer judged the CPU 2 pin would repeat the placement that hurt in X2, and that the IRQ change had no supporting evidence. The system is back at its original configuration (E17).",
+  "evidence_ids": [
+   "E1",
+   "E4",
+   "E6",
+   "E7",
+   "E10",
+   "E17",
+   "E21",
+   "X2",
+   "X6"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Moving t1 emulator+vhost to CPU 2 worsened t1 (X2, -160%, guard-stopped); helper-thread contention hypothesis refuted in this form.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X2"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "memcached runs 4 worker threads on 2 vCPUs saturated (cpu 85%, high conn_yields), causing queueing/runqueue contention inside the guest; 2 threads would reduce contention.",
+   "cause_class": "application",
+   "status": "open",
+   "evidence_ids": [
+    "E5",
+    "E11",
+    "E4"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -159.68,
+    "ci_low_pct": -159.68,
+    "ci_high_pct": -159.68,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us",
+     "t1.rps"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 129.72,
+    "settled": false,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2,3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "memcached_threads",
+     "target": "t1",
+     "value": 2
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "restart-only knobs must go through schedule_restart"
+   ]
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "memcached_threads",
+     "target": "t1",
+     "value": 2
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "memcached_threads",
+     "target": "t1",
+     "value": 2
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -37.57,
+    "ci_low_pct": -37.57,
+    "ci_high_pct": -37.57,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 18.14,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2,3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "no_change"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1344504.94,
+    "after": 1344504.94
+   },
+   "t1.rps": {
+    "before": 400626.72,
+    "after": 400626.72
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 24.32,
+   "ci_low_pct": 24.32,
+   "ci_high_pct": 24.32,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1921219.52,
+    "after": 1344504.94,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 400525.82,
+    "after": 400626.72,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t1",
+  "vhost_pin@t1",
+  "memcached_threads@t1"
+ ],
+ "budget": {
+  "llm_calls": 25,
+  "tool_calls": 35,
+  "experiments": 2,
+  "usd": 0.2742,
+  "coins": 0.0,
+  "tokens_in": 298892,
+  "tokens_out": 14664,
+  "elapsed_s": 730.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

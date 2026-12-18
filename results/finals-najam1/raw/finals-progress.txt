@@ -1,0 +1,22 @@
+2026-12-16T18:03:14Z all-najam1 start
+2026-12-16T18:03:14Z dev-p99 start: scenarios/d2.yaml scenarios/tr1.yaml scenarios/n2.yaml scenarios/d6.yaml repeats=3 commit=d9d07f3
+2026-12-17T09:58:42Z dev-p99 done rc=0
+2026-12-17T09:58:42Z dev done; held-out starts (first held-out final run, decision 28)
+2026-12-17T09:58:42Z ho-p99 start: scenarios/d5.yaml scenarios/d9.yaml repeats=3 commit=d9d07f3
+2026-12-17T17:07:07Z ho-p99 done rc=0
+2026-12-17T17:07:07Z ho-fio start: scenarios/d10.yaml repeats=3 commit=d9d07f3
+2026-12-17T20:44:54Z ho-fio done rc=0
+2026-12-17T20:44:54Z ho-n4 start: scenarios/n4.yaml repeats=5 commit=d9d07f3
+2026-12-18T02:41:26Z ho-n4 done rc=0
+2026-12-18T02:41:26Z all done
+2026-12-18T02:41:26Z rerun: waiting for API credit
+2026-12-18T02:41:27Z rerun credit check 1: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T03:11:28Z rerun credit check 2: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T03:41:29Z rerun credit check 3: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T04:11:30Z rerun credit check 4: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T04:41:31Z rerun credit check 5: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T05:11:32Z rerun credit check 6: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T05:41:33Z rerun credit check 7: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T06:11:34Z rerun credit check 8: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T06:41:35Z rerun credit check 9: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
+2026-12-18T07:11:36Z rerun credit check 10: CREDIT_FAIL Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go
