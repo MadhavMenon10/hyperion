@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>hyperion dashboard</title>
 <style>
 :root{
@@ -163,17 +164,20 @@ const join=(...p)=>p.join("/").replace(/\/+/g,"/");
    autoindex shapes (python http.server, nginx, Apache). A future
    manifest.json in the set folder takes precedence. */
 async function listDirs(url){
+  const html=await fetchText(url.endsWith("/")?url:url+"/");
+  if(html){
+    const out=[]; const rx=/<a\s+[^>]*href="([^"]+)"/gi; let m;
+    while((m=rx.exec(html))){
+      let h=m[1].replace(/\/$/,"");
+      if(h.startsWith("?")||h.startsWith(".")||h.includes(":"))continue;
+      h=decodeURIComponent(h); if(h&&!out.includes(h))out.push(h);
+    }
+    if(out.length)return out;
+  }
+  /* no parseable autoindex — fall back to a manifest.json if one exists */
   const mani=await fetchJSON(join(url,"manifest.json"));
   if(mani&&Array.isArray(mani.benches))return mani.benches.map(b=>typeof b==="string"?b:b.path||b.name).filter(Boolean);
-  const html=await fetchText(url.endsWith("/")?url:url+"/");
-  if(!html)return [];
-  const out=[]; const rx=/<a\s+[^>]*href="([^"]+)"/gi; let m;
-  while((m=rx.exec(html))){
-    let h=m[1].replace(/\/$/,"");
-    if(h.startsWith("?")||h.startsWith(".")||h.includes(":"))continue;
-    h=decodeURIComponent(h); if(h&&!out.includes(h))out.push(h);
-  }
-  return out;
+  return [];
 }
 async function isBenchFolder(u){return !!(await fetchText(join(u,"results.jsonl")))}
 async function isSetFolder(u){
@@ -185,7 +189,6 @@ async function resolveToBenches(spec){
   for(let raw of spec.split(",").map(s=>s.trim()).filter(Boolean)){
     let u=raw.replace(/\/+$/,"");
     if(!/^(https?:|\/)/.test(u))u="/"+u;   /* repo-root-relative */
-    if(await isBenchFolder(u)){out.push(u);continue}
     const eps=await isSetFolder(u);
     if(eps){
       const kids=(await listDirs(eps)).filter(k=>/^bench-/.test(k));
@@ -193,6 +196,8 @@ async function resolveToBenches(spec){
       if(!kids.length)out._emptySet=u;
       continue;
     }
+    /* a bare bench folder (results.jsonl directly inside) */
+    if(await isBenchFolder(u)){out.push(u);continue}
     // maybe the user pointed at episodes/ directly
     const kids2=(await listDirs(u)).filter(k=>/^bench-/.test(k));
     for(const k of kids2){const b=join(u,k);if(await isBenchFolder(b))out.push(b)}
@@ -289,33 +294,58 @@ async function showIndex(){
   const arrow=k=>STATE.sort.k===k?(STATE.sort.d>0?" ▲":" ▼"):"";
   const head=(k,label,num)=>`<th class="${num?"num":""}" data-sort="${k}" style="cursor:pointer">${label}${arrow(k)}</th>`;
 
-  /* tuner summary cards (from summary.json of visible benches) */
-  let cards="";
-  const tmap={};
-  for(const b of STATE.benches){
-    if(STATE.benchFilter&&b.base!==STATE.benchFilter)continue;
-    const S=b.summary?.tuners||{};
-    for(const[t,v]of Object.entries(S)){
-      tmap[t]=tmap[t]||{...v,__n:0,__runs:(v.runs||0)};
-      const acc=tmap[t];
-      for(const k of ["diagnosis_accuracy","decision_accuracy","mean_goal_effect_pct","false_action_rate","unfair_runs","guard_reverts","residue_runs","usd","coins","unscored_runs","rerun_runs"])acc[k]=(acc[k]||0)+(v[k]||0);
-      acc.__n++;
-    }
+  /* tuner summary cards — run-weighted from the loaded rows, not the per-bench
+     summary.json averages. runs counts every row (scored shown separately);
+     accuracy denominators exclude llm_error / infra_failure rows (decision 30);
+     usd sums across all rows. A rerun set's rows replace same-run_id rows
+     from its base set when both are loaded. */
+  const setName=b=>(b.base.match(/results\/([^/]+)/)||[])[1]||b.base;
+  const rowsBySet=new Map();
+  for(const x of rows){
+    const s=setName(x.b);
+    if(!rowsBySet.has(s))rowsBySet.set(s,[]);
+    rowsBySet.get(s).push(x);
   }
-  cards=Object.entries(tmap).map(([t,v])=>{
-    const acc=k=>v.__n?(v[k]/v.__n):0;
-    const dacc=v.diagnosis_accuracy!=null?(v.diagnosis_accuracy*100).toFixed(0)+"%":"—";
-    const ddacc=v.decision_accuracy!=null?(v.decision_accuracy*100).toFixed(0)+"%":"—";
+  const rerunSets=[...rowsBySet.keys()].filter(s=>s.endsWith("-rerun"));
+  let effRows=[];
+  for(const [s,list] of rowsBySet){
+    if(rerunSets.includes(s))continue;              /* rerun rows get swapped in below */
+    const rids=new Set((rowsBySet.get(s+"-rerun")||[]).map(x=>x.r.run_id));
+    for(const x of list)if(!rids.has(x.r.run_id))effRows.push(x);
+  }
+  for(const s of rerunSets)effRows=effRows.concat(rowsBySet.get(s));
+  const tmap={};
+  for(const x of effRows){
+    if(STATE.benchFilter&&x.b.base!==STATE.benchFilter)continue;
+    const t=tunerOf(x.r);
+    tmap[t]=tmap[t]||{total:0,scored:0,llmErr:0,diagN:0,diagOk:0,decN:0,decOk:0,fx:0,unfair:0,guard:0,residue:0,usd:0,effects:[]};
+    const a=tmap[t];const g=x.r.grade||{};
+    a.total++;a.usd+=(g.usd||0);
+    if(g.status==="llm_error")a.llmErr++;
+    if(g.status==="reported")a.scored++;
+    if(g.status==="reported"&&!g.infra_failure){
+      if(g.diagnosis_correct!=null){a.diagN++;if(g.diagnosis_correct)a.diagOk++}
+      if(g.decision_correct!=null){a.decN++;if(g.decision_correct)a.decOk++}
+      if(g.false_action)a.fx++;
+      if(typeof g.goal_effect_pct==="number"&&Number.isFinite(g.goal_effect_pct))a.effects.push(g.goal_effect_pct);
+    }
+    if(g.fair===false)a.unfair++;
+    a.guard+=(g.guard_reverts||0);
+    if(g.left_residue)a.residue++;
+  }
+  const pct1=x=>x==null?"—":(x*100).toFixed(0)+"%";
+  const cards=Object.entries(tmap).map(([t,v])=>{
+    const mean=v.effects.length?v.effects.reduce((s,x)=>s+x,0)/v.effects.length:null;
     return `<div class="card tuner-card"><div class="bd">
       <div class="tuner-name">${esc(t)}</div>
-      <div class="kv"><span class="k">runs</span><span class="v">${v.runs}</span></div>
-      <div class="kv"><span class="k">diagnosis acc</span><span class="v">${dacc}</span></div>
-      <div class="kv"><span class="k">decision acc</span><span class="v">${ddacc}</span></div>
-      <div class="kv"><span class="k">mean goal effect</span><span class="v ${acc('mean_goal_effect_pct')<0?"bad":""}">${fmtPct(acc("mean_goal_effect_pct"))}</span></div>
-      <div class="kv"><span class="k">false-action rate</span><span class="v">${(acc("false_action_rate")*100).toFixed(1)}%</span></div>
-      <div class="kv"><span class="k">guard reverts</span><span class="v">${v.guard_reverts}</span></div>
-      <div class="kv"><span class="k">unfair / residue</span><span class="v">${v.unfair_runs} / ${v.residue_runs}</span></div>
-      <div class="kv"><span class="k">usd</span><span class="v">$${(v.usd||0).toFixed(3)}</span></div>
+      <div class="kv"><span class="k">runs</span><span class="v">${v.total}${v.scored<v.total?` (${v.scored} scored)`:""}</span></div>
+      <div class="kv"><span class="k">diagnosis acc</span><span class="v">${pct1(v.diagN?v.diagOk/v.diagN:null)}</span></div>
+      <div class="kv"><span class="k">decision acc</span><span class="v">${pct1(v.decN?v.decOk/v.decN:null)}</span></div>
+      <div class="kv"><span class="k">mean goal effect</span><span class="v ${mean!=null&&mean<0?"bad":""}">${mean==null?"—":fmtPct(mean)}</span></div>
+      <div class="kv"><span class="k">false actions</span><span class="v">${v.fx}</span></div>
+      <div class="kv"><span class="k">guard reverts</span><span class="v">${v.guard}</span></div>
+      <div class="kv"><span class="k">unfair / residue</span><span class="v">${v.unfair} / ${v.residue}</span></div>
+      <div class="kv"><span class="k">usd</span><span class="v">$${v.usd.toFixed(3)}</span></div>
     </div></div>`;
   }).join("");
 
