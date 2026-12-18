@@ -363,3 +363,18 @@ Decision:
 4. A scenario's state comes from its qualification's faulted runs by the stall index, as before. If D10 or D12 lands in a state its testbed has no recording for, it does not run in the finals unless a matching recording is made before the freeze, and the report says so.
 5. Each new file's false positive rate is reported. If it is above 3% per side (condition 1), Najam decides before the finals whether that scenario runs, and the report states it.
 Decided by / date: Najam, 2026-12-15
+
+## 30. Finals LLM episodes that failed on credit
+
+Question: the Anthropic Console organization ran out of prepaid credit during the finals. How are those episodes reported and re-run?
+Why it matters: every held-out LLM episode on najam-1 failed, so without a re-run there is no held-out result for the agent; and the grader scored these failures as wrong diagnoses.
+Facts:
+1. On najam-1 the credit ran out at 10:06 UTC Dec 17, right as the held-out finals started. All 24 dev LLM episodes before it completed. Every hyperion and one_shot_llm held-out episode after it (28: D5, D9 and D10 at 3 repeats, N4 at 5) ended with status `llm_error` and "Your credit balance is too low to access the Anthropic API". D5-hyperion-r0 ran 2 experiments before the error; the rest made no progress. The five non-LLM baselines are unaffected (70 held-out episodes).
+2. madhav-1 uses keys from the same organization, so its LLM episodes since about the same time are expected to have failed the same way.
+3. The API returns this as a 400 bad request, which the grader treats as the agent's own invalid request (a miss, not an infrastructure failure). So all 28 were graded as wrong diagnoses and wrong decisions.
+Decision:
+1. A credit-balance error is an infrastructure failure. The grader marks any `llm_error` whose error text says the credit balance is too low as `infra_failure`: it is listed for re-run, not graded. Other bad requests stay misses.
+2. Every failed episode is re-run once credit is restored, with the same flags, the same code (d9d07f3 on najam-1) and the same calibration, as `hyperion` and `one_shot_llm` only. On najam-1: D5, D9, D10 at 3 repeats and N4's failed repeats. On madhav-1: whichever LLM episodes failed.
+3. The report lists every failed attempt with its error and time, and grades only the re-runs in its place. D5-hyperion-r0's 2 experiments before the error are reported, not graded.
+4. Credit is checked before a re-run starts (a one-token request), so a re-run can't fail the same way unnoticed.
+Decided by / date: Najam, 2026-12-18
