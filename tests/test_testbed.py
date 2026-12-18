@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -839,3 +840,25 @@ def test_collector_carries_the_loadgen_miss_count(tmp_path):
 def test_collector_rejects_a_bad_miss_count(tmp_path):
     w = _collect_one(tmp_path, {"p50_us": 300, "p99_us": 800, "rps": 2500, "misses": -1})
     assert w.tenants["t1"].misses is None and w.tenants["t1"].p99_us is None
+
+
+def test_collect_results_packs_episodes_inside_bench_folders(tmp_path):
+    text = (ROOT / "scripts" / "testbed" / "collect_results.sh").read_text()
+    start = text.index("# bench --out puts each bench in its own folder")
+    snippet = text[start:text.index("\ndone\n", start) + len("\ndone\n")]
+    runs = tmp_path / "runs" / "bench-1"
+    for ep in ("D2-hyperion-r0", "D2-do_nothing-r0"):
+        (runs / ep).mkdir(parents=True)
+        (runs / ep / "result.json").write_text("{}")
+        (runs / ep / "audit.jsonl").write_text("x")
+    (runs / "D2-hyperion-r0" / "engineer_transcript.jsonl").write_text("t")
+    (runs / "results.jsonl").write_text("{}")
+    (runs / "summary.json").write_text("{}")
+    dest = tmp_path / "dest"
+    (dest / "episodes").mkdir(parents=True)
+    subprocess.run(["bash", "-c", "set -euo pipefail\n" + snippet],
+                   env={"PATH": "/usr/bin:/bin", "STATE_DIR": str(tmp_path), "dest": str(dest)}, check=True)
+    got = sorted(str(p.relative_to(dest / "episodes")) for p in (dest / "episodes").rglob("*") if p.is_file())
+    assert got == ["bench-1/D2-do_nothing-r0/audit.jsonl", "bench-1/D2-do_nothing-r0/result.json",
+                   "bench-1/D2-hyperion-r0/audit.jsonl", "bench-1/D2-hyperion-r0/engineer_transcript.jsonl",
+                   "bench-1/D2-hyperion-r0/result.json", "bench-1/results.jsonl", "bench-1/summary.json"]
