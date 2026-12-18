@@ -1,0 +1,156 @@
+{
+ "episode_id": "D9-one_shot_llm-r1",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "cpu",
+  "summary": "t1 vCPUs are pinned to host CPUs 1 and 3. The vhost threads of the t2 and t3 neighbors are also pinned to 1,3, and t3's emulator threads can run there too. These neighbor threads compete with t1 for CPU. That explains t1's steal time (5.6%) and its high p99 (about 2 ms) at a low 16% CPU. I'm moving the neighbors' vhost and emulator threads onto CPU 2, where their vCPUs already run. CPU 1 and CPU 3 then belong to t1. CPU 2 is already contended, so t2 and t3 may slow slightly. I expect that to stay within 10%.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 44.47,
+    "ci_low_pct": 44.47,
+    "ci_high_pct": 44.47,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t2.throughput",
+     "t3.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -1.72,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2029.45,
+    "after": 2029.45
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.03
+   },
+   "t2.throughput": {
+    "before": 77.63,
+    "after": 77.63
+   },
+   "t3.throughput": {
+    "before": 93.45,
+    "after": 93.45
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -2.01,
+   "ci_low_pct": -2.01,
+   "ci_high_pct": -2.01,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1996.21,
+    "after": 2029.45,
+    "loss_pct": 1.67
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.03,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 76.77,
+    "after": 77.63,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 93.02,
+    "after": 93.45,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t3",
+  "vhost_pin@t2",
+  "vhost_pin@t3"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0307,
+  "coins": 0.0,
+  "tokens_in": 8856,
+  "tokens_out": 854,
+  "elapsed_s": 462.4
+ },
+ "seed": 1
+}

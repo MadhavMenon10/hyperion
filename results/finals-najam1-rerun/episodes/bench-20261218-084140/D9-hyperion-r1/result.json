@@ -1,0 +1,230 @@
+{
+ "episode_id": "D9-hyperion-r1",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no tunable cause for t1's p99 of about 1.9 ms, so I changed nothing and ran no experiments. t1 has dedicated host CPUs 1 and 3 (E2). The heavy run-queue wait (810 ms) is on CPU 2, which only t2 and t3 share, and CPU 2's sibling is reserved CPU 0, not a t1 CPU (E4). t1 has no cgroup throttling (E5) and shows almost no device interrupts (E6). It has no packet loss or retransmits and no listen overflows (E10). Memory showed no swapping (E11). p99 is flat across 13 windows (E12). Steal on t1 is small at about 5% (E1). The reviewer rejected my proposed screen and my halt_poll_ns experiment because the evidence did not support them. I treated the CPU contention hypothesis as refuted, so I am not claiming a fix. One unexplained signal remains: t1's IPC is low at 0.40 (E8), and one thread-placement snapshot showed both t1 vCPUs on CPU 3 (E3). Neither is backed by wait or contention data.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E4",
+   "E5",
+   "E6",
+   "E10",
+   "E12"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 is on dedicated CPUs 1,3; contention (runq 810ms on CPU 2) is only between t2/t3, which don't share a core with t1. p99 is flat at ~1.9ms, no throttling, no IRQ/net/memory pressure. No supported cause.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "E2",
+    "E4",
+    "E5",
+    "E6",
+    "E10",
+    "E12"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 300000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": [
+   {
+    "id": "S1",
+    "status": "rejected",
+    "candidates": [
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t1",
+      "value": 150
+     },
+     {
+      "knob": "emulator_pin",
+      "target": "t1",
+      "value": "0"
+     },
+     {
+      "knob": "halt_poll_ns",
+      "target": "host",
+      "value": 100000
+     },
+     {
+      "knob": "host_irq_affinity",
+      "target": "host",
+      "value": "0"
+     },
+     {
+      "knob": "vcpu_pin",
+      "target": "t1",
+      "value": "1,3"
+     }
+    ],
+    "windows_used": 0,
+    "guard_trips": 0,
+    "residue_pct": null,
+    "settled": null,
+    "gate_reasons": [
+     "unknown hypothesis id: H1",
+     "emulator_pin: cpus [0] are reserved for the agent and load generator"
+    ],
+    "ranking": null,
+    "labels": null
+   },
+   {
+    "id": "S2",
+    "status": "rejected",
+    "candidates": [
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t1",
+      "value": 150
+     },
+     {
+      "knob": "halt_poll_ns",
+      "target": "host",
+      "value": 100000
+     },
+     {
+      "knob": "host_irq_affinity",
+      "target": "host",
+      "value": "0"
+     },
+     {
+      "knob": "guest_irq_affinity",
+      "target": "t1",
+      "value": "0"
+     },
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t3",
+      "value": 50
+     }
+    ],
+    "windows_used": 0,
+    "guard_trips": 0,
+    "residue_pct": null,
+    "settled": null,
+    "gate_reasons": [],
+    "ranking": null,
+    "labels": null
+   }
+  ]
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1925.79,
+    "after": 1925.79
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   },
+   "t2.throughput": {
+    "before": 76.24,
+    "after": 76.24
+   },
+   "t3.throughput": {
+    "before": 93.94,
+    "after": 93.94
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1909.37,
+    "after": 1925.79,
+    "loss_pct": 0.86
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 75.67,
+    "after": 76.24,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 93.72,
+    "after": 93.94,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 11,
+  "tool_calls": 20,
+  "experiments": 0,
+  "usd": 0.1286,
+  "coins": 0.0,
+  "tokens_in": 105613,
+  "tokens_out": 6545,
+  "elapsed_s": 431.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

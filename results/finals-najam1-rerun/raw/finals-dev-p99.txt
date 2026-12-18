@@ -1,0 +1,193 @@
+warning: no noise floor for scenario D2 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+warning: no noise floor for scenario TR1 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+warning: no noise floor for scenario N2 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+warning: no noise floor for scenario D6 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+D2-hyperion-r0: status=reported effect=37.35 cause_ok=True
+D2-one_shot_llm-r0: status=reported effect=0.0 cause_ok=True
+D2-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+D2-random_search-r0: status=reported effect=0.0 cause_ok=None
+D2-expert_profile-r0: status=reported effect=-0.0 cause_ok=None
+D2-reset_to_stock-r0: status=reported effect=-17.26 cause_ok=None
+D2-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+TR1-hyperion-r0: status=reported effect=39.2 cause_ok=True
+TR1-one_shot_llm-r0: status=reported effect=35.46 cause_ok=True
+TR1-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+TR1-random_search-r0: status=reported effect=0.0 cause_ok=None
+TR1-expert_profile-r0: status=reported effect=-0.0 cause_ok=None
+TR1-reset_to_stock-r0: status=reported effect=31.48 cause_ok=None
+TR1-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+N2-hyperion-r0: status=reported effect=0.0 cause_ok=True
+N2-one_shot_llm-r0: status=reported effect=0.0 cause_ok=False
+N2-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+N2-random_search-r0: status=reported effect=0.0 cause_ok=None
+N2-expert_profile-r0: status=reported effect=8.57 cause_ok=None
+N2-reset_to_stock-r0: status=reported effect=-9.37 cause_ok=None
+N2-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+D6-hyperion-r0: status=reported effect=0.0 cause_ok=False
+D6-one_shot_llm-r0: status=reported effect=0.0 cause_ok=False
+D6-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+D6-random_search-r0: status=reported effect=0.0 cause_ok=None
+D6-expert_profile-r0: status=reported effect=-144.86 cause_ok=None
+D6-reset_to_stock-r0: status=reported effect=99.96 cause_ok=None
+D6-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+D2-one_shot_llm-r1: status=reported effect=37.97 cause_ok=True
+D2-bayes_opt-r1: status=reported effect=32.83 cause_ok=None
+D2-random_search-r1: status=reported effect=33.5 cause_ok=None
+D2-expert_profile-r1: status=reported effect=6.73 cause_ok=None
+D2-reset_to_stock-r1: status=reported effect=36.73 cause_ok=None
+D2-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+D2-hyperion-r1: status=reported effect=36.09 cause_ok=True
+TR1-one_shot_llm-r1: status=reported effect=44.4 cause_ok=True
+TR1-bayes_opt-r1: status=reported effect=34.16 cause_ok=None
+TR1-random_search-r1: status=reported effect=32.16 cause_ok=None
+TR1-expert_profile-r1: status=reported effect=1.97 cause_ok=None
+TR1-reset_to_stock-r1: status=reported effect=33.5 cause_ok=None
+TR1-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+TR1-hyperion-r1: status=reported effect=32.16 cause_ok=True
+N2-one_shot_llm-r1: status=reported effect=0.0 cause_ok=False
+N2-bayes_opt-r1: status=reported effect=0.0 cause_ok=None
+N2-random_search-r1: status=reported effect=0.0 cause_ok=None
+N2-expert_profile-r1: status=reported effect=-1.0 cause_ok=None
+N2-reset_to_stock-r1: status=reported effect=-7.21 cause_ok=None
+N2-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+N2-hyperion-r1: status=reported effect=0.0 cause_ok=True
+D6-one_shot_llm-r1: status=reported effect=0.0 cause_ok=False
+D6-bayes_opt-r1: status=reported effect=0.0 cause_ok=None
+D6-random_search-r1: status=reported effect=0.0 cause_ok=None
+D6-expert_profile-r1: status=reported effect=-121.67 cause_ok=None
+D6-reset_to_stock-r1: status=reported effect=99.96 cause_ok=None
+D6-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+D6-hyperion-r1: status=reported effect=0.0 cause_ok=False
+D2-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+D2-random_search-r2: status=reported effect=0.0 cause_ok=None
+D2-expert_profile-r2: status=reported effect=4.85 cause_ok=None
+D2-reset_to_stock-r2: status=reported effect=35.46 cause_ok=None
+D2-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+D2-hyperion-r2: status=reported effect=34.16 cause_ok=True
+D2-one_shot_llm-r2: status=reported effect=37.35 cause_ok=True
+TR1-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+TR1-random_search-r2: status=reported effect=-53.4 cause_ok=None
+TR1-expert_profile-r2: status=reported effect=-2.01 cause_ok=None
+TR1-reset_to_stock-r2: status=reported effect=32.83 cause_ok=None
+TR1-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+TR1-hyperion-r2: status=reported effect=34.81 cause_ok=True
+TR1-one_shot_llm-r2: status=reported effect=32.83 cause_ok=True
+N2-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+N2-random_search-r2: status=reported effect=0.0 cause_ok=None
+N2-expert_profile-r2: status=reported effect=4.85 cause_ok=None
+N2-reset_to_stock-r2: status=reported effect=-9.37 cause_ok=None
+N2-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+N2-hyperion-r2: status=reported effect=0.0 cause_ok=True
+N2-one_shot_llm-r2: status=reported effect=0.0 cause_ok=False
+D6-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+D6-random_search-r2: status=reported effect=0.0 cause_ok=None
+D6-expert_profile-r2: status=reported effect=-110.91 cause_ok=None
+D6-reset_to_stock-r2: status=reported effect=99.71 cause_ok=None
+D6-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+D6-hyperion-r2: status=reported effect=0.0 cause_ok=True
+D6-one_shot_llm-r2: status=reported effect=0.0 cause_ok=False
+{
+ "out_dir": "/var/lib/hyperion/runs/bench-20261216-180314",
+ "total_usd": 2.5873,
+ "skipped": [],
+ "summary": {
+  "bayes_opt": {
+   "runs": 12,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 5.58,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 9,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "do_nothing": {
+   "runs": 12,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "expert_profile": {
+   "runs": 12,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": -29.46,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 1.0,
+   "unfair_runs": 3,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "hyperion": {
+   "runs": 12,
+   "diagnosis_accuracy": 0.833,
+   "decision_accuracy": 0.75,
+   "mean_goal_effect_pct": 17.81,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 9,
+   "residue_runs": 2,
+   "usd": 2.2265,
+   "coins": 0.0
+  },
+  "one_shot_llm": {
+   "runs": 12,
+   "diagnosis_accuracy": 0.5,
+   "decision_accuracy": 0.75,
+   "mean_goal_effect_pct": 15.67,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 1,
+   "residue_runs": 1,
+   "usd": 0.3608,
+   "coins": 0.0
+  },
+  "random_search": {
+   "runs": 12,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 1.02,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 15,
+   "residue_runs": 1,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "reset_to_stock": {
+   "runs": 12,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 35.53,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 1.0,
+   "unfair_runs": 3,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  }
+ }
+}

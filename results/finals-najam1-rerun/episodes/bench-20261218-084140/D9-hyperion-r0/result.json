@@ -1,0 +1,235 @@
+{
+ "episode_id": "D9-hyperion-r0",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1 is stable (p99 about 1.9 ms at a fixed 2500 rps, 15% CPU) and shows no clear interference. Its vCPUs and emulator are pinned to dedicated host CPUs 1 and 3 (E2, E3, E9). The only contention is t2 and t3 sharing CPU 2, where runqueue delay is highest (E4), and that doesn't touch t1's CPUs. t1 already uses the haltpoll governor and halt_poll_ns is 200000 (E8, E9). Raising halt_poll_ns to 300000 gave no change (X1, within noise). No other candidate knob has evidence behind it, so I committed nothing.",
+  "evidence_ids": [
+   "E2",
+   "E3",
+   "E4",
+   "E8",
+   "E9",
+   "X1"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Wakeup latency/helper interference hurts t1 p99: refuted \u2014 t1 has dedicated CPUs, already haltpoll, halt_poll 200000, emulator pinned to its own CPUs; raising halt_poll gave no change.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X1",
+    "E9",
+    "E4"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 300000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -1.0,
+    "ci_low_pct": -5.96,
+    "ci_high_pct": 2.52,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 2.22,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": [
+   {
+    "id": "S1",
+    "status": "rejected",
+    "candidates": [
+     {
+      "knob": "halt_poll_ns",
+      "target": "host",
+      "value": 100000
+     },
+     {
+      "knob": "cpuidle_governor",
+      "target": "t1",
+      "value": "haltpoll"
+     },
+     {
+      "knob": "emulator_pin",
+      "target": "t1",
+      "value": "0"
+     },
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t1",
+      "value": 200
+     },
+     {
+      "knob": "host_irq_affinity",
+      "target": "host",
+      "value": "0"
+     }
+    ],
+    "windows_used": 0,
+    "guard_trips": 0,
+    "residue_pct": null,
+    "settled": null,
+    "gate_reasons": [
+     "emulator_pin: cpus [0] are reserved for the agent and load generator"
+    ],
+    "ranking": null,
+    "labels": null
+   },
+   {
+    "id": "S2",
+    "status": "rejected",
+    "candidates": [
+     {
+      "knob": "halt_poll_ns",
+      "target": "host",
+      "value": 100000
+     },
+     {
+      "knob": "cpuidle_governor",
+      "target": "t1",
+      "value": "haltpoll"
+     },
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t1",
+      "value": 200
+     },
+     {
+      "knob": "host_irq_affinity",
+      "target": "host",
+      "value": "0"
+     }
+    ],
+    "windows_used": 0,
+    "guard_trips": 0,
+    "residue_pct": null,
+    "settled": null,
+    "gate_reasons": [],
+    "ranking": null,
+    "labels": null
+   }
+  ]
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1961.67,
+    "after": 1961.67
+   },
+   "t1.rps": {
+    "before": 2499.93,
+    "after": 2499.93
+   },
+   "t2.throughput": {
+    "before": 75.52,
+    "after": 75.52
+   },
+   "t3.throughput": {
+    "before": 93.86,
+    "after": 93.86
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1963.74,
+    "after": 1961.67,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.95,
+    "after": 2499.93,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 74.85,
+    "after": 75.52,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 93.67,
+    "after": 93.86,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "halt_poll_ns@host"
+ ],
+ "budget": {
+  "llm_calls": 12,
+  "tool_calls": 21,
+  "experiments": 1,
+  "usd": 0.1389,
+  "coins": 0.0,
+  "tokens_in": 124042,
+  "tokens_out": 7271,
+  "elapsed_s": 537.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

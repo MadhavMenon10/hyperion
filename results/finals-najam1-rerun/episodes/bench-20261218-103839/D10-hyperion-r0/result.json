@@ -1,0 +1,107 @@
+{
+ "episode_id": "D10-hyperion-r0",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's write latency is healthy and stable. wr_p999 is about 48 us (wr_p50 about 3 us) and has stayed at 37-60 us across recent windows, with one 85 us blip (E1, E4). Steal is 0.5%. Host runqueue delay is small on the CPUs t1 uses (E5). The disk shows only 6 writes/s and no writeback backlog (E2). t1 has CPUs 1 and 3 to itself, while t2 and t3 share CPU 2 (E3). I found no contention or other cause to fix, so I ran no experiments and changed nothing.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 54.42,
+    "after": 54.42
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -13.52,
+   "ci_low_pct": -13.52,
+   "ci_high_pct": -13.52,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 47.94,
+    "after": 54.42,
+    "loss_pct": 13.52
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 3,
+  "tool_calls": 6,
+  "experiments": 0,
+  "usd": 0.0302,
+  "coins": 0.0,
+  "tokens_in": 21832,
+  "tokens_out": 848,
+  "elapsed_s": 372.8
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

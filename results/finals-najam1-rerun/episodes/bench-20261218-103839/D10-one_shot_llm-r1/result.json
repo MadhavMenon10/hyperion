@@ -1,0 +1,162 @@
+{
+ "episode_id": "D10-one_shot_llm-r1",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "memory",
+  "summary": "t1's guest dirty-page limits are 0, which is below the valid minimum of 1. With both limits at 0, writers are throttled and writeback is forced almost immediately. That probably causes the write-latency tail. I'm setting modest non-zero values (background 5%, hard limit 10%) so writeback starts early and in small batches, and writers don't block. Only t1 changes, so t2 and t3 are unaffected. I did not touch CPU pinning, since t1 already has dedicated CPUs 1 and 3.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 10
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "wr_p999_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 99.63,
+    "ci_low_pct": 56.66,
+    "ci_high_pct": 157.25,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 69882.46,
+    "settled": false,
+    "statistic": "window_mean",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "vm_dirty_background_ratio",
+   "target": "t1",
+   "old": 0,
+   "new": 5,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "vm_dirty_ratio",
+   "target": "t1",
+   "old": 0,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 99.82,
+   "ci_low_pct": 21.54,
+   "ci_high_pct": 178.1,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 21207.45,
+    "after": 37.89,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 0.55,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 28.12,
+   "ci_low_pct": 28.12,
+   "ci_high_pct": 28.12,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 48.11,
+    "after": 34.58,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vm_dirty_background_ratio@t1",
+  "vm_dirty_ratio@t1"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0303,
+  "coins": 0.0,
+  "tokens_in": 8913,
+  "tokens_out": 797,
+  "elapsed_s": 641.0
+ },
+ "seed": 1
+}

@@ -1,0 +1,133 @@
+{
+ "episode_id": "D5-hyperion-r0",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no cause that tuning can fix, so I changed nothing and ran no experiments. t1 p99 is stable at about 2.2\u20133.3 ms around its 2754 us baseline, and rps holds at the fixed 2500 (E1, E12). t1 has dedicated CPUs 1 and 3. t2 and t3 share CPU 2, use under 0.3% CPU each, and are not throttled (E2, E3, E5). Interrupts are low and not concentrated on t1's CPUs (E6). I saw no network drops or listen overflows, no swap and no kernel errors (E11, E15, E16). The vCPU wake-up knobs are already tuned: halt_poll_ns is 200000 and the guest governor is haltpoll (E13, E14). The remaining oddities are t1's low IPC (0.52, E17) and heavy host KSM and compaction activity (E15). I found no catalog knob for either. My one proposed experiment, a cpu_weight change, was rejected by the reviewer as uninformative, so I did not retry it. I did not test the other catalog knobs.",
+  "evidence_ids": [
+   "E1",
+   "E3",
+   "E5",
+   "E6",
+   "E11",
+   "E12",
+   "E13",
+   "E14",
+   "E15",
+   "E17"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 p99 dominated by vCPU idle wake-up latency (low load, ~13% cpu, steal ~5%, runq delay on t1's CPUs); no clear contention from t2/t3 (dedicated cpus 1,3; tiny neighbor usage).",
+   "cause_class": "virtualization",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E4",
+    "E5",
+    "E6"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 200
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "no_change"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2883.52,
+    "after": 2883.52
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -2.01,
+   "ci_low_pct": -2.01,
+   "ci_high_pct": -2.01,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2754.94,
+    "after": 2883.52,
+    "loss_pct": 4.67
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 9,
+  "tool_calls": 21,
+  "experiments": 0,
+  "usd": 0.0996,
+  "coins": 0.0,
+  "tokens_in": 90245,
+  "tokens_out": 4662,
+  "elapsed_s": 437.4
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

@@ -1,0 +1,138 @@
+{
+ "episode_id": "D9-one_shot_llm-r0",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "cpu",
+  "summary": "t1's vCPUs sit on host CPUs 1 and 3. The vhost threads for t2 and t3 are pinned to 1,3 as well, and the emulator threads for t2 and t3 can run on 1-3. That puts the network-heavy neighbor's vhost work on t1's CPUs. It likely causes the steal time and tail latency. I'm moving t3's vhost thread and the t2 and t3 emulator threads onto CPU 2. CPU 2 is where their vCPUs already run, so t1's CPUs are left alone. This is my reading of the pinning and steal numbers. I haven't measured it. CPU 2 is already contended (steal near 40% for t2 and t3), so the neighbors may slow a little. I expect that to stay under 10%.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t2 (1,3) must stay inside its emulator_pin (2); vhost threads live in the emulator cgroup, so CPUs [1, 3] would be refused. Change emulator_pin in the same experiment"
+   ]
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2109.55,
+    "after": 2109.55
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 75.64,
+    "after": 75.64
+   },
+   "t3.throughput": {
+    "before": 93.84,
+    "after": 93.84
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -5.1,
+   "ci_low_pct": -5.1,
+   "ci_high_pct": -5.1,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1917.1,
+    "after": 2109.55,
+    "loss_pct": 10.04
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 75.77,
+    "after": 75.64,
+    "loss_pct": 0.16
+   },
+   "t3.throughput": {
+    "before": 93.92,
+    "after": 93.84,
+    "loss_pct": 0.09
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0315,
+  "coins": 0.0,
+  "tokens_in": 8856,
+  "tokens_out": 933,
+  "elapsed_s": 391.6
+ },
+ "seed": 0
+}

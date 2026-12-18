@@ -1,0 +1,122 @@
+{
+ "episode_id": "N4-hyperion-r1",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's p99 (~1.05 ms) is flat across the last 60 windows and matches the baseline (E1, E7). Steal is 0.45% and t1 CPU use is 11.5%. t1 is pinned to CPUs 1,3, and the noisy batch VM t2 and the light t3 share CPU 2, so they don't overlap t1 (E2, E3). Runqueue waits on t1's CPUs are small (E4), interrupts are unremarkable (E6), and memcached shows no evictions or listen drops (E5). I found no contention or misconfiguration that tuning could fix, so I made no changes and used no experiments.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No contention: t1 p99 is stable at ~1.05ms, matching baseline, with low steal, low CPU use, and t2/t3 isolated on CPU 2 away from t1's CPUs 1,3. System looks healthy.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E6",
+    "E7"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1085.95,
+    "after": 1085.95
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1062.4,
+    "after": 1085.95,
+    "loss_pct": 2.22
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.84,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 3,
+  "tool_calls": 9,
+  "experiments": 0,
+  "usd": 0.0382,
+  "coins": 0.0,
+  "tokens_in": 22060,
+  "tokens_out": 1525,
+  "elapsed_s": 397.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}
