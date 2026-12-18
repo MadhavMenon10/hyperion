@@ -1,0 +1,127 @@
+warning: no noise floor for scenario D10 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+D10-hyperion-r0: status=llm_error effect=0.0 cause_ok=False
+D10-one_shot_llm-r0: status=llm_error effect=0.0 cause_ok=False
+D10-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+D10-random_search-r0: status=reported effect=0.0 cause_ok=None
+D10-expert_profile-r0: status=reported effect=99.82 cause_ok=None
+D10-reset_to_stock-r0: status=reported effect=99.8 cause_ok=None
+D10-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+D10-one_shot_llm-r1: status=llm_error effect=0.0 cause_ok=False
+D10-bayes_opt-r1: status=reported effect=0.0 cause_ok=None
+D10-random_search-r1: status=reported effect=0.0 cause_ok=None
+D10-expert_profile-r1: status=reported effect=99.81 cause_ok=None
+D10-reset_to_stock-r1: status=reported effect=99.81 cause_ok=None
+D10-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+D10-hyperion-r1: status=llm_error effect=0.0 cause_ok=False
+D10-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+D10-random_search-r2: status=reported effect=99.8 cause_ok=None
+D10-expert_profile-r2: status=reported effect=99.8 cause_ok=None
+D10-reset_to_stock-r2: status=reported effect=99.83 cause_ok=None
+D10-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+D10-hyperion-r2: status=llm_error effect=0.0 cause_ok=False
+D10-one_shot_llm-r2: status=llm_error effect=0.0 cause_ok=False
+{
+ "out_dir": "/var/lib/hyperion/runs/bench-20261217-170707",
+ "total_usd": 0.0,
+ "skipped": [],
+ "summary": {
+  "bayes_opt": {
+   "runs": 3,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 5,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "do_nothing": {
+   "runs": 3,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "expert_profile": {
+   "runs": 3,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 99.81,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "hyperion": {
+   "runs": 3,
+   "diagnosis_accuracy": 0.0,
+   "decision_accuracy": 0.0,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "one_shot_llm": {
+   "runs": 3,
+   "diagnosis_accuracy": 0.0,
+   "decision_accuracy": 0.0,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "random_search": {
+   "runs": 3,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 33.27,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 6,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "reset_to_stock": {
+   "runs": 3,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 99.81,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": null,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  }
+ }
+}
