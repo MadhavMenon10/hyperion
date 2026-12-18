@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hyperion dashboard</title>
+<style>
+:root{
+  --bg:#ffffff; --ink:#111417; --mut:#5c6670; --faint:#8a939c;
+  --line:#e4e8ec; --line2:#eef1f4; --soft:#f6f8fa; --soft2:#fbfcfd;
+  --acc:#ff4d00; --acc-soft:rgba(255,77,0,.08);
+  --green:#0d8a3f; --green-soft:#e7f6ec;
+  --red:#d92d20;   --red-soft:#fdecea;
+  --amber:#b45309; --amber-soft:#fdf3e3;
+  --blue:#175cd3;  --blue-soft:#eaf1fd;
+  --violet:#6941c6;--violet-soft:#f1edfd;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);
+  background-image:radial-gradient(circle,#e9edf1 1px,transparent 1px);background-size:22px 22px}
+#topbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 16px;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#topbar .dot{width:9px;height:9px;border-radius:50%;background:var(--acc)}
+#topbar .ttl{font-weight:650;letter-spacing:-.02em}
+#topbar .ttl small{font-weight:500;color:var(--faint);margin-left:8px;letter-spacing:0}
+#topbar .grow{flex:1}
+.btn{font:500 12px/1 var(--sans);padding:7px 12px;border:1px solid var(--line);background:#fff;
+  border-radius:7px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:#c8cfd6;background:var(--soft2)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mut)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.sm{padding:5px 9px;font-size:11px;border-radius:6px}
+#pathbox{display:flex;align-items:center;gap:6px;flex:1;min-width:220px;max-width:760px}
+#path{font:12px var(--mono);padding:7px 10px;border:1px solid var(--line);border-radius:7px;
+  flex:1;background:var(--soft2);color:var(--ink);outline:none}
+#path:focus{border-color:var(--acc)}
+#chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line2);background:rgba(255,255,255,.75)}
+.chip{font:600 11px var(--sans);padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;color:var(--mut);cursor:pointer;user-select:none}
+.chip:hover{border-color:#c8cfd6}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.warn.on{background:var(--amber);border-color:var(--amber)}
+.chip.err.on{background:var(--red);border-color:var(--red)}
+.chip b{font-weight:700;opacity:.65;margin-left:4px}
+main{padding:16px;max-width:1500px;margin:0 auto}
+.hidden{display:none!important}
+.muted{color:var(--mut)} .faint{color:var(--faint)} .mono{font-family:var(--mono)}
+.good{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--amber)} .acc{color:var(--acc)}
+table{border-collapse:collapse;width:100%}
+th{font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--faint);
+  text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:#fff}
+td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top;font-size:13px}
+tr.runrow{cursor:pointer}
+tr.runrow:hover td{background:var(--soft2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font:600 10.5px/1 var(--mono);padding:3.5px 8px;border-radius:999px;white-space:nowrap}
+.pill.good{background:var(--green-soft);color:var(--green)}
+.pill.bad{background:var(--red-soft);color:var(--red)}
+.pill.warn{background:var(--amber-soft);color:var(--amber)}
+.pill.acc{background:var(--acc-soft);color:var(--acc)}
+.pill.info{background:var(--blue-soft);color:var(--blue)}
+.pill.mut{background:var(--soft);color:var(--mut)}
+.pill.violet{background:var(--violet-soft);color:var(--violet)}
+.card{background:#fff;border:1px solid var(--line);border-radius:11px}
+.card .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2)}
+.card .hd .t{font-weight:650;font-size:13.5px}
+.card .hd .grow{flex:1}
+.card .bd{padding:14px 16px}
+.grid{display:grid;gap:12px}
+.grid.tuners{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.tuner-card .bd{padding:10px 14px}
+.tuner-name{font:700 13px var(--mono);margin-bottom:6px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:2.5px 0;font-size:12px}
+.kv .k{color:var(--faint)} .kv .v{font-family:var(--mono);font-variant-numeric:tabular-nums}
+#epGrid{display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:14px;align-items:start}
+@media(max-width:1080px){#epGrid{grid-template-columns:1fr}}
+#epLeft .card{margin-bottom:14px}
+.score-hero{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.score-big{font:700 30px/1 var(--mono);letter-spacing:-.03em}
+.score-big.pos{color:var(--green)} .score-big.neg{color:var(--red)} .score-big.zero{color:var(--faint)}
+.hlist{display:flex;flex-direction:column;gap:8px}
+.hitem{border:1px solid var(--line);border-left:3px solid var(--faint);border-radius:8px;padding:9px 12px;background:var(--soft2)}
+.hitem.ok{border-left-color:var(--green)} .hitem.ko{border-left-color:var(--red)}
+.hitem .st{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.hitem.ok .st{color:var(--green)} .hitem.ko .st{color:var(--red)}
+.expcard{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.expcard>.ehd{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--soft);border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.expcard .grow{flex:1}
+.chiprow{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.mchip{font:600 11px var(--mono);padding:4px 9px;border-radius:7px;border:1px solid var(--line);
+  background:#fff;color:var(--mut);cursor:pointer}
+.mchip:hover{border-color:#c8cfd6}
+.mchip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+canvas.chart{width:100%;height:260px;display:block;border:1px solid var(--line);border-radius:9px;background:#fff}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--mut);padding:8px 2px 0}
+.legend .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.trace-row{display:flex;gap:8px;align-items:baseline;padding:4.5px 8px;border-radius:6px;font:12px var(--mono)}
+.trace-row:nth-child(odd){background:var(--soft2)}
+.trace-row .tw{color:var(--faint);white-space:nowrap}
+.trace-row .tk{font-weight:600;min-width:130px}
+.wbar{height:8px;border-radius:4px;background:var(--soft);position:relative;min-width:120px}
+.wbar>i{position:absolute;top:0;bottom:0;border-radius:4px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:22px 18px;text-align:center;color:var(--mut);background:var(--soft2)}
+#drop.over{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+#crumbs{display:flex;align-items:center;gap:6px;font:12px var(--mono);color:var(--mut);padding:10px 16px 0;flex-wrap:wrap}
+#crumbs a{color:var(--acc);text-decoration:none;cursor:pointer}
+#crumbs a:hover{text-decoration:underline}
+#statusbar{position:fixed;bottom:0;left:0;right:0;background:var(--ink);color:#fff;font:11.5px var(--mono);
+  padding:6px 14px;display:none;z-index:100;white-space:pre-wrap}
+.secttl{font:650 11px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin:18px 2px 8px}
+pre.raw{background:var(--soft2);border:1px solid var(--line);border-radius:9px;padding:12px;
+  font:11.5px/1.5 var(--mono);overflow:auto;max-height:420px}
+.knob{font:11px var(--mono);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
+details summary{cursor:pointer;font-weight:600;font-size:12.5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <span class="dot"></span>
+  <span class="ttl">hyperion<small>finals dashboard</small></span>
+  <span class="grow"></span>
+  <div id="pathbox">
+    <input id="path" spellcheck="false" placeholder="results/<set> URL — e.g. results/finals-najam1 (or comma-separated sets)">
+    <button class="btn primary" id="btnLoad">Load</button>
+  </div>
+  <button class="btn" id="btnIndex" title="back to run index">Index</button>
+  <button class="btn ghost" id="btnDemo">demo data</button>
+  <label class="btn ghost" for="fPicker" style="margin:0">open files…</label>
+  <input id="fPicker" type="file" multiple style="display:none">
+</header>
+<div id="crumbs" class="hidden"></div>
+<div id="drop">drop a run folder (result.json + audit.jsonl + backend.jsonl), a results.jsonl / summary.json, or a whole <span class="mono">results/&lt;set&gt;</span> folder here</div>
+<main id="view"></main>
+<div id="statusbar"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   hyperion finals dashboard — reads the real finals output:
+   - results/<set>/episodes/bench-<ts>/results.jsonl   (every run's grade)
+   - results/<set>/episodes/bench-<ts>/summary.json    (per-tuner aggregates)
+   - <run_dir>/result.json, audit.jsonl, backend.jsonl (per-episode detail)
+   Serve the repo root with any static server (python3 -m http.server)
+   and open with ?results=results/finals-najam1
+   ============================================================ */
+const $=s=>document.querySelector(s);
+const view=$("#view"), crumbsEl=$("#crumbs"), statusEl=$("#statusbar");
+const PALETTE=["#111417","#ff4d00","#175cd3","#0d8a3f","#6941c6","#b45309","#d92d20","#0e7490"];
+let STATE={mode:null,benches:[],rows:[],setNames:[],filters:{},benchFilter:null,sort:{k:"run",d:1},ep:null,backend:null,chartSel:new Set()};
+
+function status(t){statusEl.style.display=t?"block":"none";statusEl.textContent=t||""}
+async function fetchText(url){try{const r=await fetch(encodeURI(url));if(!r.ok)return null;return await r.text()}catch(e){return null}}
+async function fetchJSON(url){const t=await fetchText(url);return t?JSON.parse(t):null}
+const join=(...p)=>p.join("/").replace(/\/+/g,"/");
+
+/* ---------- directory enumeration ----------
+   Static servers don't expose listings as JSON, so parse the common
+   autoindex shapes (python http.server, nginx, Apache). A future
+   manifest.json in the set folder takes precedence. */
+async function listDirs(url){
+  const mani=await fetchJSON(join(url,"manifest.json"));
+  if(mani&&Array.isArray(mani.benches))return mani.benches.map(b=>typeof b==="string"?b:b.path||b.name).filter(Boolean);
+  const html=await fetchText(url.endsWith("/")?url:url+"/");
+  if(!html)return [];
+  const out=[]; const rx=/<a\s+[^>]*href="([^"]+)"/gi; let m;
+  while((m=rx.exec(html))){
+    let h=m[1].replace(/\/$/,"");
+    if(h.startsWith("?")||h.startsWith(".")||h.includes(":"))continue;
+    h=decodeURIComponent(h); if(h&&!out.includes(h))out.push(h);
+  }
+  return out;
+}
+async function isBenchFolder(u){return !!(await fetchText(join(u,"results.jsonl")))}
+async function isSetFolder(u){
+  const kids=await listDirs(u);
+  return kids.includes("episodes")?join(u,"episodes"):null;
+}
+async function resolveToBenches(spec){
+  const out=[];
+  for(let raw of spec.split(",").map(s=>s.trim()).filter(Boolean)){
+    let u=raw.replace(/\/+$/,"");
+    if(!/^(https?:|\/)/.test(u))u="/"+u;   /* repo-root-relative */
+    if(await isBenchFolder(u)){out.push(u);continue}
+    const eps=await isSetFolder(u);
+    if(eps){
+      const kids=(await listDirs(eps)).filter(k=>/^bench-/.test(k));
+      for(const k of kids){const b=join(eps,k);if(await isBenchFolder(b))out.push(b)}
+      if(!kids.length)out._emptySet=u;
+      continue;
+    }
+    // maybe the user pointed at episodes/ directly
+    const kids2=(await listDirs(u)).filter(k=>/^bench-/.test(k));
+    for(const k of kids2){const b=join(u,k);if(await isBenchFolder(b))out.push(b)}
+    if(!kids2.length)out._emptySet=u;
+  }
+  return out;
+}
+async function loadBench(base){
+  const txt=await fetchText(join(base,"results.jsonl")); if(!txt)return null;
+  const rows=txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);
+  const summary=await fetchJSON(join(base,"summary.json"));
+  const m=base.match(/bench-[^/]+/); 
+  return {base,benchId:m?m[0]:base.split("/").pop(),rows,summary};
+}
+
+/* ================= INDEX VIEW ================= */
+function fmtPct(x,d=1){if(x==null)return "—";return (x>0?"+":"")+Number(x).toFixed(d)+"%"}
+function fmtUsd(x){return x==null?"—":"$"+Number(x).toFixed(4)}
+function pill(txt,cls){return `<span class="pill ${cls}">${txt}</span>`}
+function runGradePills(g){
+  const out=[];
+  if(g.status!=="reported")out.push(pill(g.status,"bad"));
+  if(g.infra_failure)out.push(pill("infra","warn"));
+  if(g.false_action)out.push(pill("false action","bad"));
+  if(g.decision_correct===true)out.push(pill("decision ✓","good"));
+  if(g.decision_correct===false)out.push(pill("decision ✗","bad"));
+  if(g.fair===false)out.push(pill("unfair","warn"));
+  if(g.guard_reverts)out.push(pill("guard ×"+g.guard_reverts,"warn"));
+  if(g.left_residue)out.push(pill("residue","warn"));
+  return out.join(" ");
+}
+function scenarioOf(r){return r.grade?.scenario_id||r.result?.scenario_id||r.run_id?.split("-").slice(0,-2).join("-")||"?"}
+function tunerOf(r){return r.grade?.tuner||r.result?.tuner||"?"}
+function repOf(r){const m=r.run_id?.match(/-r(\d+)$/);return m?+m[1]:null}
+function effOf(r){const v=r.grade?.goal_effect_pct;return typeof v==="number"?v:null}
+
+async function showIndex(){
+  STATE.mode="index"; STATE.ep=null;
+  crumbsEl.classList.add("hidden");
+  const F=STATE.filters;
+  let rows=[];
+  for(const b of STATE.benches)for(const r of b.rows)rows.push({b,r});
+  const scen=[...new Set(rows.map(x=>scenarioOf(x.r)))].sort();
+  const tuns=[...new Set(rows.map(x=>tunerOf(x.r)))].sort();
+  const tbd=[...new Set(rows.map(x=>x.r.grade?.testbed_id||x.r.result?.testbed_id).filter(Boolean))];
+  const llmErr=rows.filter(x=>x.r.grade?.status==="llm_error").length;
+  const rep=rows.filter(x=>x.r.grade?.status==="reported").length;
+  const dOk=rows.filter(x=>x.r.grade?.decision_correct===true).length;
+  const dNo=rows.filter(x=>x.r.grade?.decision_correct===false).length;
+  const fa=rows.filter(x=>x.r.grade?.false_action).length;
+
+  /* chips */
+  const chips=[];
+  chips.push(`<span class="chip ${!STATE.benchFilter?"on":""}" data-bench="">${STATE.setNames.join(" + ")||"all benches"}<b>${rows.length}</b></span>`);
+  for(const b of STATE.benches)chips.push(`<span class="chip ${STATE.benchFilter===b.base?"on":""}" data-bench="${b.base}">${b.benchId}<b>${b.rows.length}</b></span>`);
+  $("#chips")&&$("#chips").remove();
+  const chEl=document.createElement("div");chEl.id="chips";
+  chEl.innerHTML=chips.join("")+`<span style="width:10px"></span>`+
+    scen.map(s=>`<span class="chip ${F.scen===s?"on":""}" data-scen="${s}">${s}</span>`).join("")+
+    `<span style="width:10px"></span>`+
+    tuns.map(t=>`<span class="chip ${F.tun===t?"on":""}" data-tun="${t}">${t}</span>`).join("")+
+    (llmErr?`<span style="width:10px"></span><span class="chip err ${F.onlyErr?"on":""}" data-err="1">llm_error<b>${llmErr}</b></span>`:"");
+  $("#topbar").after(chEl);
+  chEl.onclick=e=>{
+    const c=e.target.closest(".chip");if(!c)return;
+    if(c.dataset.scen!==undefined)F.scen=F.scen===c.dataset.scen?null:c.dataset.scen;
+    if(c.dataset.tun!==undefined)F.tun=F.tun===c.dataset.tun?null:c.dataset.tun;
+    if(c.dataset.err!==undefined)F.onlyErr=!F.onlyErr;
+    if(c.dataset.bench!==undefined)STATE.benchFilter=c.dataset.bench||null;
+    showIndex();
+  };
+
+  let list=rows.filter(x=>{
+    if(STATE.benchFilter&&x.b.base!==STATE.benchFilter)return false;
+    if(F.scen&&scenarioOf(x.r)!==F.scen)return false;
+    if(F.tun&&tunerOf(x.r)!==F.tun)return false;
+    if(F.onlyErr&&x.r.grade?.status!=="llm_error")return false;
+    return true;
+  });
+  const sk=STATE.sort.k,sd=STATE.sort.d;
+  list.sort((a,b)=>{
+    let va,vb;
+    if(sk==="run"){va=a.r.run_id;vb=b.r.run_id;return va<vb?-sd:va>vb?sd:0}
+    if(sk==="scen"){va=scenarioOf(a.r);vb=scenarioOf(b.r);return (va<vb?-1:va>vb?1:0)*sd}
+    if(sk==="tuner"){va=tunerOf(a.r);vb=tunerOf(b.r);return (va<vb?-1:va>vb?1:0)*sd}
+    if(sk==="status"){va=a.r.grade?.status;vb=b.r.grade?.status;return (va<vb?-1:va>vb?1:0)*sd}
+    if(sk==="effect"){va=effOf(a.r)??-Infinity;vb=effOf(b.r)??-Infinity;return (va-vb)*sd}
+    if(sk==="end"){va=a.r.grade?.end_state_effect_pct??-Infinity;vb=b.r.grade?.end_state_effect_pct??-Infinity;return (va-vb)*sd}
+    if(sk==="usd"){va=a.r.grade?.usd??-Infinity;vb=b.r.grade?.usd??-Infinity;return (va-vb)*sd}
+    if(sk==="llm"){va=a.r.grade?.llm_calls??-Infinity;vb=b.r.grade?.llm_calls??-Infinity;return (va-vb)*sd}
+    if(sk==="bench"){va=a.b.benchId;vb=b.b.benchId;return (va<vb?-1:va>vb?1:0)*sd}
+    return 0;
+  });
+  const arrow=k=>STATE.sort.k===k?(STATE.sort.d>0?" ▲":" ▼"):"";
+  const head=(k,label,num)=>`<th class="${num?"num":""}" data-sort="${k}" style="cursor:pointer">${label}${arrow(k)}</th>`;
+
+  /* tuner summary cards (from summary.json of visible benches) */
+  let cards="";
+  const tmap={};
+  for(const b of STATE.benches){
+    if(STATE.benchFilter&&b.base!==STATE.benchFilter)continue;
+    const S=b.summary?.tuners||{};
+    for(const[t,v]of Object.entries(S)){
+      tmap[t]=tmap[t]||{...v,__n:0,__runs:(v.runs||0)};
+      const acc=tmap[t];
+      for(const k of ["diagnosis_accuracy","decision_accuracy","mean_goal_effect_pct","false_action_rate","unfair_runs","guard_reverts","residue_runs","usd","coins","unscored_runs","rerun_runs"])acc[k]=(acc[k]||0)+(v[k]||0);
+      acc.__n++;
+    }
+  }
+  cards=Object.entries(tmap).map(([t,v])=>{
+    const acc=k=>v.__n?(v[k]/v.__n):0;
+    const dacc=v.diagnosis_accuracy!=null?(v.diagnosis_accuracy*100).toFixed(0)+"%":"—";
+    const ddacc=v.decision_accuracy!=null?(v.decision_accuracy*100).toFixed(0)+"%":"—";
+    return `<div class="card tuner-card"><div class="bd">
+      <div class="tuner-name">${esc(t)}</div>
+      <div class="kv"><span class="k">runs</span><span class="v">${v.runs}</span></div>
+      <div class="kv"><span class="k">diagnosis acc</span><span class="v">${dacc}</span></div>
+      <div class="kv"><span class="k">decision acc</span><span class="v">${ddacc}</span></div>
+      <div class="kv"><span class="k">mean goal effect</span><span class="v ${acc('mean_goal_effect_pct')<0?"bad":""}">${fmtPct(acc("mean_goal_effect_pct"))}</span></div>
+      <div class="kv"><span class="k">false-action rate</span><span class="v">${(acc("false_action_rate")*100).toFixed(1)}%</span></div>
+      <div class="kv"><span class="k">guard reverts</span><span class="v">${v.guard_reverts}</span></div>
+      <div class="kv"><span class="k">unfair / residue</span><span class="v">${v.unfair_runs} / ${v.residue_runs}</span></div>
+      <div class="kv"><span class="k">usd</span><span class="v">$${(v.usd||0).toFixed(3)}</span></div>
+    </div></div>`;
+  }).join("");
+
+  const totalUsd=rows.reduce((s,x)=>s+(x.r.grade?.usd||0),0);
+  const tableRows=list.map(({b,r})=>{
+    const g=r.grade||{},rp=r.result||{};
+    const err=rp.error?`<div class="mono faint" style="font-size:11px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(rp.error)}">${esc(rp.error)}</div>`:"";
+    return `<tr class="runrow" data-base="${b.base}" data-run="${r.run_id}">
+      <td class="mono faint" style="font-size:11px">${b.benchId.replace("bench-","b")}</td>
+      <td><b>${scenarioOf(r)}</b></td>
+      <td class="mono" style="font-size:12px">${tunerOf(r)}</td>
+      <td class="num">${repOf(r)??"—"}</td>
+      <td>${runGradePills(g)}${err}</td>
+      <td class="num mono">${g.goal_effect_pct!=null?fmtPct(g.goal_effect_pct):"—"}</td>
+      <td class="num mono">${g.end_state_effect_pct!=null?fmtPct(g.end_state_effect_pct):"—"}</td>
+      <td class="num mono">${g.llm_calls??"—"}</td>
+      <td class="num mono">${g.guard_reverts||""}</td>
+      <td class="num mono">${fmtUsd(g.usd)}</td></tr>`;
+  }).join("");
+
+  view.innerHTML=`
+    ${STATE._note?`<div class="card" style="margin-bottom:14px"><div class="bd">${STATE._note}</div></div>`:""}
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
+      ${stat("runs",rows.length)}${stat("reported",rep,"good")}${llmErr?stat("llm_error",llmErr,"bad"):""}${stat("decision ✓",dOk,"good")}${dNo?stat("decision ✗",dNo,"bad"):""}${fa?stat("false action",fa,"bad"):""}${stat("testbeds",tbd.length||"—")}${stat("total usd","$"+totalUsd.toFixed(3))}
+    </div>
+    ${cards?`<div class="secttl">tuner summary (from summary.json)</div><div class="grid tuners" style="margin-bottom:16px">${cards}</div>`:""}
+    <div class="secttl">runs — ${list.length} shown ${STATE.benchFilter||F.scen||F.tun||F.onlyErr?"(filtered)":""}</div>
+    <div class="card"><table id="runTable">
+      <thead><tr>${head("bench","bench")}${head("scen","scenario")}${head("tuner","tuner")}${head("rep","rep",1)}<th>flags</th>${head("effect","goal effect",1)}${head("end","end state",1)}${head("llm","llm calls",1)}<th class="num">guard</th>${head("usd","usd",1)}</tr></thead>
+      <tbody>${tableRows||`<tr><td colspan="10" class="muted" style="padding:22px;text-align:center">no runs match the current filters</td></tr>`}</tbody>
+    </table></div>`;
+  $("#runTable thead").onclick=e=>{
+    const th=e.target.closest("th[data-sort]");if(!th)return;
+    const k=th.dataset.sort;
+    if(STATE.sort.k===k)STATE.sort.d*=-1;else STATE.sort={k,d:1};
+    showIndex();
+  };
+  view.querySelectorAll("tr.runrow").forEach(tr=>tr.onclick=()=>showEpisode(tr.dataset.base,tr.dataset.run));
+  document.title="hyperion — "+(STATE.setNames.join("+")||"index");
+}
+function stat(k,v,cls){return `<div class="card"><div class="bd" style="padding:10px 14px"><div class="faint" style="font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.07em">${k}</div><div class="mono" style="font:700 20px var(--mono);${cls==="good"?"color:var(--green)":cls==="bad"?"color:var(--red)":""}">${v}</div></div></div>`}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+/* ================= EPISODE VIEW ================= */
+async function showEpisode(benchBase,runId){
+  status(`loading ${runId}…`);
+  const base=join(benchBase,runId);
+  const [result,auditTxt,backendTxt]=await Promise.all([
+    fetchJSON(join(base,"result.json")),
+    fetchText(join(base,"audit.jsonl")),
+    fetchText(join(base,"backend.jsonl")),
+  ]);
+  const audit=(auditTxt||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);
+  const backend=parseBackend(backendTxt);
+  STATE.mode="ep";STATE.ep={base,runId,result,audit,backend};
+  crumbsEl.classList.remove("hidden");
+  crumbsEl.innerHTML=`<a id="crumbIdx">index</a><span>›</span><span class="mono">${benchBase.match(/bench-[^/]+/)?.[0]||""}</span><span>›</span><span class="mono acc">${runId}</span>
+    <span style="flex:1"></span>
+    <a href="${encodeURI(join(base,"result.json"))}" target="_blank">result.json</a><span>·</span>
+    <a href="${encodeURI(join(base,"audit.jsonl"))}" target="_blank">audit.jsonl</a><span>·</span>
+    ${backend?`<a href="${encodeURI(join(base,"backend.jsonl"))}" target="_blank">backend.jsonl</a>`:`<span class="faint" title="re-run with --record-backend">no backend.jsonl</span>`}`;
+  $("#crumbIdx").onclick=showIndex;
+  renderEpisode();
+  status("");
+}
+function parseBackend(txt){
+  if(!txt)return null;
+  const ops=[];const windows=[];
+  for(const l of txt.split(/\r?\n/)){
+    if(!l.trim())continue;
+    let o;try{o=JSON.parse(l)}catch(e){continue}
+    if(o.op==="window"&&o.data)windows.push(o.data);
+    else ops.push(o);
+  }
+  return {windows,ops};
+}
+
+function renderEpisode(){
+  const {runId,result:r,audit,backend}=STATE.ep;
+  const g=()=>{};
+  if(!r){view.innerHTML=`<div class="card"><div class="bd">no result.json for <span class="mono">${runId}</span> (run may have died before writing it).</div></div>`;return}
+  const sc=r.score||{},goal=sc.goal_vs_baseline||{};
+  const decision=(r.report?.decision||"?").toLowerCase();
+  const dCls=decision.includes("keep")?"zero":decision.includes("revert")?"neg":"pos";
+  const dPill=decision.includes("keep")?pill("keep","mut"):decision.includes("revert")?pill("revert","bad"):pill("commit","good");
+  const expState=e=>e.status==="aborted"?pill("aborted","warn"):e.gate_reasons?.length?pill("gated","warn"):pill(e.status||"done","mut");
+  const vef=e=>{
+    const v=e.verdict||{},p=e.prediction||{};
+    const vd=v.outcome||v.decision||"?";
+    const pc=v.effect_pct!=null?fmtPct(v.effect_pct):"—";
+    const pp=p.effect_pct!=null?fmtPct(p.effect_pct):"—";
+    const row=(lbl,o)=>o&&Object.keys(o).length?`<div class="kv"><span class="k">${lbl}</span><span class="v" title="${esc(JSON.stringify(o))}">${fmtPct(o.effect_pct)} ${o.outcome||""}</span></div>`:"";
+    return `<div class="kv"><span class="k">predicted</span><span class="v">${pp}</span></div>
+            <div class="kv"><span class="k">verdict</span><span class="v">${vd} ${pc}</span></div>
+            ${row("goal",v.goal)}${row("goal_vs_baseline",v.goal_vs_baseline)}${row("watched",v.watched)}${row("residue",v.residue)}
+            ${v.ci_low_pct!=null?`<div class="kv"><span class="k">ci</span><span class="v">${fmtPct(v.ci_low_pct)} … ${fmtPct(v.ci_high_pct)}</span></div>`:""}`;
+  };
+  const exps=(r.experiments||[]).map(e=>{
+    const ch=(e.changes||[]).map(c=>`<span class="knob">${esc(c.knob)} ${esc(c.target)}: ${esc(String(c.old))}→${esc(String(c.new))}</span>`).join(" ");
+    const gate=(e.gate_reasons||[]).map(x=>pill(esc(x),"warn")).join(" ");
+    return `<div class="expcard"><div class="ehd">
+        <span class="mono acc">${esc(e.id)}</span>${expState(e)}<span class="grow"></span>${gate}</div>
+      <div class="bd" style="padding:10px 12px">${ch}
+        <div style="margin-top:8px">${vef(e)}</div></div></div>`;
+  }).join("")||`<div class="muted">no experiments recorded</div>`;
+
+  const hyps=(r.hypotheses||[]).map(h=>{
+    const st=h.status==="confirmed"?"ok":h.status==="rejected"?"ko":"";
+    return `<div class="hitem ${st}"><div style="display:flex;gap:8px;align-items:baseline"><span class="st">${esc(h.status)}</span><span class="grow"></span><span class="mono faint" style="font-size:11px">${esc(h.id||"")}</span></div><div>${esc(h.statement||"")}</div></div>`;
+  }).join("")||`<div class="muted">no hypotheses recorded</div>`;
+
+  const comm=(r.committed_changes||[]).map(c=>`<span class="knob" title="committed">✓ ${esc(c.knob)} ${esc(c.target)} → ${esc(String(c.new))}</span>`).join(" ")||`<span class="muted">none</span>`;
+  const rest=(r.restored_on_exit||[]).map(x=>`<span class="knob">↩ ${esc(x)}</span>`).join(" ")||`<span class="muted">nothing to restore</span>`;
+  const watched=sc.watched?Object.entries(sc.watched).map(([m,v])=>{
+    const st=v.outcome==="ok"||v.ok?"good":v.outcome?"warn":"mut";
+    return `<div class="kv"><span class="k mono" style="font-size:11px">${esc(m)}</span><span class="v">${pill(v.outcome||"—",st)} ${v.effect_pct!=null?fmtPct(v.effect_pct):""}</span></div>`;
+  }).join(""):"";
+  const b=r.budget||{};
+  const evCounts={};for(const a of audit||[])evCounts[a.event]=(evCounts[a.event]||0)+1;
+  const traceRows=(audit||[]).map(a=>{
+    const d=new Date((a.ts||0)*1000);const hh=String(d.getHours()).padStart(2,"0"),mm=String(d.getMinutes()).padStart(2,"0"),ss=String(d.getSeconds()).padStart(2,"0");
+    let det=a.event;
+    if(a.event==="baseline"){const m=a.data?.means||{};det+=" — "+Object.entries(m).map(([t,v])=>`${t}:${Object.entries(v).slice(0,2).map(([k,x])=>k+"="+(typeof x==="number"?x.toFixed(1):x)).join(",")}`).join(" | ")}
+    if(a.event==="hypothesis")det+=` — ${a.data?.status} ${esc((a.data?.statement||"").slice(0,90))}`;
+    if(a.event==="engineer_call")det+=` — ${(a.data?.tool_uses||[]).map(t=>t.name).join(", ")}`;
+    if(a.event==="verdict"||a.event==="review")det+=` — ${esc(JSON.stringify(a.data||{})).slice(0,110)}`;
+    if(a.event==="episode_end"&&a.data?.error)det+=` — <span class="bad">${esc(a.data.error)}</span>`;
+    return `<div class="trace-row"><span class="tw">${hh}:${mm}:${ss}</span><span class="tk">${a.event}</span><span class="mono faint" style="font-size:11px">${det.slice(a.event.length+13)||""}</span></div>`;
+  }).join("");
+
+  /* backend chart */
+  let chartHtml="";
+  if(backend&&backend.windows.length){
+    const metrics=collectMetrics(backend.windows);
+    if(!STATE.chartSel.size)STATE.chartSel=new Set(metrics.slice(0,Math.min(3,metrics.length)));
+    const chipsHtml=metrics.map(m=>`<span class="mchip ${STATE.chartSel.has(m)?"on":""}" data-m="${esc(m)}">${esc(m)}</span>`).join("");
+    chartHtml=`<div class="card"><div class="hd"><span class="t">backend windows — every window recorded</span><span class="grow"></span>${pill(backend.windows.length+" windows","info")}</div>
+      <div class="bd"><div class="chiprow" id="mChips">${chipsHtml}</div>
+      <canvas class="chart" id="wChart"></canvas>
+      <div class="legend" id="wLegend"></div>
+      <div class="chiprow" style="margin-top:6px">${backend.ops.filter(o=>o.op==="write").map(o=>`<span class="knob" title="write">✎ ${esc(o.target)} ${esc(o.knob)}→${esc(String(o.value))}</span>`).join("")}
+      ${backend.ops.filter(o=>o.op==="probe").map(o=>`<span class="knob" title="probe" style="border-style:dashed">◌ ${esc(o.probe||"probe")}</span>`).join(" ")}</div>
+      </div></div>`;
+  }else{
+    chartHtml=`<div class="card"><div class="bd muted">no backend recording for this run ${pill("re-run with --record-backend","mut")}</div></div>`;
+  }
+
+  view.innerHTML=`<div id="epGrid">
+    <div id="epLeft">
+      <div class="card"><div class="hd"><span class="mono" style="font-weight:700">${runId}</span><span class="grow"></span>${dPill}</div>
+        <div class="bd">
+          <div class="score-hero">
+            <div><div class="faint" style="font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.07em">goal effect (vs baseline)</div>
+            <div class="score-big ${dCls}">${fmtPct(goal.effect_pct)}</div></div>
+            ${goal.ci_low_pct!=null?`<div class="mono muted" style="font-size:12px">CI ${fmtPct(goal.ci_low_pct)} … ${fmtPct(goal.ci_high_pct)}</div>`:""}
+            ${goal.windows_per_arm!=null?`<div class="mono muted" style="font-size:12px">${goal.windows_per_arm} windows/arm · ${esc(goal.design||"")}</div>`:""}
+          </div>
+          <div style="margin-top:12px">${r.report?.summary?`<div class="muted" style="margin-bottom:8px">${esc(r.report.summary)}</div>`:""}
+          ${r.report?.cause_class?pill("cause: "+esc(r.report.cause_class),"info"):""}
+          ${goal.outcome?pill("outcome: "+esc(goal.outcome),"mut"):""}
+          ${sc.end_state?.effect_pct!=null?pill("end-state "+fmtPct(sc.end_state.effect_pct),"mut"):""}
+          ${(r.error||r.status!=="reported")?pill("status: "+esc(r.status),"bad"):""}
+          </div>
+          <div class="secttl">watched metrics</div>${watched||`<div class="muted">none</div>`}
+          <div class="secttl">budget</div>
+          <div class="kv"><span class="k">llm calls</span><span class="v">${b.llm_calls??"—"} (${fmtUsd(b.usd)})</span></div>
+          <div class="kv"><span class="k">tool calls</span><span class="v">${b.tool_calls??"—"}</span></div>
+          <div class="kv"><span class="k">experiments</span><span class="v">${b.experiments??"—"}</span></div>
+          <div class="kv"><span class="k">tokens in/out</span><span class="v">${b.tokens_in??"—"} / ${b.tokens_out??"—"}</span></div>
+          <div class="kv"><span class="k">elapsed</span><span class="v">${b.elapsed_s!=null?b.elapsed_s.toFixed(0)+"s":"—"}</span></div>
+          <div class="secttl">actions</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${comm}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${rest}</div>
+        </div>
+      </div>
+      <div class="card"><div class="hd"><span class="t">hypotheses</span></div><div class="bd"><div class="hlist">${hyps}</div></div></div>
+    </div>
+    <div>
+      ${chartHtml}
+      <div style="height:14px"></div>
+      <div class="card"><div class="hd"><span class="t">experiments</span><span class="grow"></span>${pill((r.experiments||[]).length+" total","mut")}</div>
+        <div class="bd">${exps}</div></div>
+      <div style="height:14px"></div>
+      <div class="card"><div class="hd"><span class="t">audit timeline</span><span class="grow"></span><span class="mono faint" style="font-size:11px">${Object.entries(evCounts).map(([k,v])=>k+" ×"+v).join(" · ")}</span></div>
+        <div class="bd" style="max-height:360px;overflow:auto">${traceRows||`<div class="muted">audit.jsonl empty</div>`}</div></div>
+    </div>
+  </div>`;
+  /* metric chips */
+  const mChips=view.querySelectorAll("#mChips .mchip");
+  mChips.forEach(c=>c.onclick=()=>{const m=c.dataset.m;STATE.chartSel.has(m)?STATE.chartSel.delete(m):STATE.chartSel.add(m);renderEpisode()});
+  if(backend&&backend.windows.length)drawBackendChart(backend);
+  document.title="hyperion — "+runId;
+}
+function collectMetrics(windows){
+  const keys=new Set();
+  for(const w of windows){
+    for(const[t,m]of Object.entries(w.tenants||{}))for(const k of Object.keys(m))if(typeof m[k]==="number")keys.add(t+"."+k);
+    for(const k of Object.keys(w.host||{}))if(typeof w.host[k]==="number")keys.add("host."+k);
+  }
+  return [...keys];
+}
+function drawBackendChart(backend){
+  const cv=$("#wChart");if(!cv)return;
+  const dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth,H=cv.clientHeight||260;
+  cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+  const wins=backend.windows;
+  const sel=[...STATE.chartSel].filter(m=>wins.some(w=>val(w,m)!=null));
+  if(!sel.length){ctx.fillStyle="#8a939c";ctx.font="12px sans-serif";ctx.fillText("pick a metric ↑",12,H/2);return}
+  const PAD={l:46,r:12,t:10,b:22};
+  const all=[];for(const w of wins)for(const m of sel){const v=val(w,m);if(v!=null&&isFinite(v))all.push(v)}
+  if(!all.length)return;
+  let lo=Math.min(...all),hi=Math.max(...all);if(lo===hi){lo-=1;hi+=1}
+  const pad=(hi-lo)*0.08;lo-=pad;hi+=pad;
+  const X=i=>PAD.l+(W-PAD.l-PAD.r)*(i/(wins.length-1||1));
+  const Y=v=>PAD.t+(H-PAD.t-PAD.b)*(1-(v-lo)/(hi-lo));
+  /* gridlines */
+  ctx.strokeStyle="#eef1f4";ctx.fillStyle="#8a939c";ctx.font="10px IBM Plex Mono,monospace";ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);ctx.beginPath();ctx.moveTo(PAD.l,y);ctx.lineTo(W-PAD.r,y);ctx.stroke();ctx.fillText(short(v),6,y+3)}
+  /* x labels */
+  const step=Math.ceil(wins.length/8);
+  ctx.textAlign="center";
+  for(let i=0;i<wins.length;i+=step)ctx.fillText(String(wins[i].window),X(i),H-8);
+  ctx.textAlign="left";
+  /* guard/revert markers from audit */
+  const marks=guardWindows(STATE.ep.audit);
+  for(const gw of marks){
+    if(gw.idx==null||gw.idx>=wins.length)continue;
+    const x=X(gw.idx);
+    ctx.fillStyle=gw.kind==="revert"?"rgba(217,45,32,.08)":"rgba(180,83,9,.08)";
+    ctx.fillRect(x-6,PAD.t,12,H-PAD.t-PAD.b);
+    ctx.fillStyle=gw.kind==="revert"?"#d92d20":"#b45309";
+    ctx.beginPath();ctx.moveTo(x,PAD.t);ctx.lineTo(x-4,PAD.t+7);ctx.lineTo(x+4,PAD.t+7);ctx.fill();
+  }
+  sel.forEach((m,si)=>{
+    ctx.strokeStyle=PALETTE[si%PALETTE.length];ctx.lineWidth=1.6;ctx.beginPath();
+    let started=false;
+    for(let i=0;i<wins.length;i++){const v=val(wins[i],m);if(v==null||!isFinite(v))continue;const x=X(i),y=Y(v);started?ctx.lineTo(x,y):ctx.moveTo(x,y);started=true}
+    ctx.stroke();
+  });
+  /* legend */
+  const lg=$("#wLegend");
+  lg.innerHTML=sel.map((m,si)=>`<span><i class="sw" style="background:${PALETTE[si%PALETTE.length]}"></i>${esc(m)}</span>`).join("")+
+    (marks.length?`<span><i class="sw" style="background:#d92d20"></i>guard revert</span><span><i class="sw" style="background:#b45309"></i>guard flag</span>`:"");
+}
+function guardWindows(audit){
+  if(!audit)return[];
+  let wIdx=0;const out=[];
+  /* walk audit in order; fresh_windows events advance window count; guard events mark */
+  const order=audit.filter(a=>["fresh_windows","guard_revert","guard_flag","write","experiment","baseline"].includes(a.event));
+  let seen=0;
+  for(const a of order){
+    if(a.event==="fresh_windows"){seen+=(a.data?.n ?? a.data?.windows ?? a.data?.count ?? 0)||0}
+    if(a.event==="guard_revert")out.push({kind:"revert",idx:seen-1});
+    if(a.event==="guard_flag")out.push({kind:"flag",idx:seen-1});
+  }
+  return out;
+}
+function val(w,path){
+  const parts=path.split(".");
+  let o=w;
+  if(parts[0]==="host")return w.host?.[parts[1]];
+  o=w.tenants?.[parts[0]];return o?.[parts[1]];
+}
+function short(v){const a=Math.abs(v);if(a>=1e6)return(v/1e6).toFixed(1)+"M";if(a>=1e3)return(v/1e3).toFixed(1)+"k";if(a>=10)return v.toFixed(0);return v.toFixed(2)}
+
+/* ================= LOADING ================= */
+async function loadFromPath(spec,push=true){
+  status("resolving "+spec+" …");
+  const benches=await resolveToBenches(spec);
+  if(!benches.length){
+    STATE={mode:"index",benches:[],rows:[],setNames:[spec],filters:{},sort:{k:"run",d:1},chartSel:new Set()};
+    STATE._note=`<b class="bad">Nothing found for “${esc(spec)}”.</b> <span class="muted">Expected a folder containing <span class="mono">episodes/bench-*/results.jsonl</span> (a results set), or a bench folder with <span class="mono">results.jsonl</span>. Serve the repo root over HTTP (e.g. <span class="mono">python3 -m http.server</span>) so the dashboard can enumerate folders.</span>`;
+    showIndex();status("");return;
+  }
+  status(`loading ${benches.length} bench folder(s)…`);
+  const loaded=[];
+  for(const b of benches){const x=await loadBench(b);if(x)loaded.push(x)}
+  STATE={mode:"index",benches:loaded,setNames:[...new Set(loaded.map(b=>b.base.split("/").filter(p=>p.startsWith("results"))[0]||b.base))],filters:{},benchFilter:null,sort:{k:"run",d:1},chartSel:new Set()};
+  if(push){const u=new URL(location.href);u.searchParams.set("results",spec);history.replaceState(null,"",u)}
+  showIndex();status("");
+}
+
+/* ---------- local file mode ---------- */
+const dz=$("#drop");
+["dragover","dragenter"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over")}));
+document.addEventListener("drop",async e=>{
+  const items=[...e.dataTransfer.items].filter(i=>i.kind==="file");
+  if(!items.length)return;
+  const files=[];
+  const walk=async item=>{
+    const f=item.getAsFileSystemHandle?await item.getAsFileSystemHandle():null;
+    if(!f)return;
+    if(f.kind==="file"){const file=await f.getFile();files.push({path:f.name,file})}
+    else if(f.kind==="directory"){for await(const [name,h]of f.values()){if(h.kind==="file"){const file=await h.getFile();files.push({path:f.name+"/"+name,file})}}}
+  };
+  for(const it of items)await walk(it);
+  await loadDropped(files);
+});
+$("#fPicker").onchange=async e=>{
+  const fs=[...e.target.files].map(f=>({path:f.webkitRelativePath||f.name,file:f}));
+  await loadDropped(fs);
+};
+async function loadDropped(files){
+  status("reading files…");
+  const byDir={};
+  for(const{path,file}of files){
+    const parts=path.split("/");
+    if(parts.length<2){byDir["."]=byDir["."]||{};byDir["."][parts[0]]=file;continue}
+    const dir=parts.slice(0,-1).join("/");const name=parts[parts.length-1];
+    byDir[dir]=byDir[dir]||{};byDir[dir][name]=file;
+  }
+  const runDirs=Object.entries(byDir).filter(([,m])=>m["result.json"]||m["audit.jsonl"]);
+  if(runDirs.length===1){
+    const[,m]=runDirs[0];
+    const result=m["result.json"]?JSON.parse(await m["result.json"].text()):null;
+    const auditTxt=m["audit.jsonl"]?await m["audit.jsonl"].text():"";
+    const backendTxt=m["backend.jsonl"]?await m["backend.jsonl"].text():null;
+    const audit=auditTxt.split(/\r?\n/).filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);
+    STATE={mode:"ep",ep:{base:"(local files)",runId:Object.keys(m).find(k=>k.endsWith(".json"))?.split("/").pop()||"local run",result,audit,backend:parseBackend(backendTxt)},chartSel:new Set()};
+    crumbsEl.classList.remove("hidden");
+    crumbsEl.innerHTML=`<a id="crumbIdx">local files</a>`;$("#crumbIdx").onclick=()=>showIndex();
+    renderEpisode();status("");return;
+  }
+  /* otherwise: bench files */
+  const bench=Object.entries(byDir).find(([,m])=>m["results.jsonl"]);
+  if(bench){
+    const rows=(await bench[1]["results.jsonl"].text()).split(/\r?\n/).filter(Boolean).map(l=>JSON.parse(l));
+    const summary=bench[1]["summary.json"]?JSON.parse(await bench[1]["summary.json"].text()):null;
+    STATE={mode:"index",benches:[{base:bench[0],benchId:"local",rows,summary}],setNames:["(local files)"],filters:{},benchFilter:null,sort:{k:"run",d:1},chartSel:new Set()};
+    showIndex();status("");return;
+  }
+  status("");alert("Couldn't find result.json/audit.jsonl or results.jsonl in the dropped files.");
+}
+
+/* ---------- demo ---------- */
+$("#btnDemo").onclick=()=>{
+  const demo=mkDemo();
+  STATE={mode:"index",benches:[demo],setNames:["demo"],filters:{},benchFilter:null,sort:{k:"run",d:1},chartSel:new Set()};
+  showIndex();status("");
+};
+function mkDemo(){
+  const rows=[];
+  const tuners=["hyperion","bayes_opt","one_shot_llm","expert_profile","do_nothing"];
+  const scens=["D2","D5","D9","D10","N2","N4"];
+  let seed=7;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+  for(const s of scens)for(const t of tuners)for(let r=0;r<2;r++){
+    const ok=rnd()>0.25;
+    rows.push({run_id:`${s}-${t}-r${r}`,grade:{scenario_id:s,tuner:t,testbed_id:"demo-1",status:"reported",diagnosed:ok,diagnosis_correct:ok,decision_correct:ok&&!["do_nothing","expert_profile"].includes(t),infra_failure:false,false_action:t==="expert_profile"&&rnd()>0.6,goal_effect_pct:t==="do_nothing"?0:+((rnd()-0.35)*70).toFixed(2),goal_outcome:ok?"improved":"no_change",end_state_effect_pct:null,fair:rnd()>0.12,guard_reverts:t==="bayes_opt"?Math.floor(rnd()*2):0,left_residue:false,prediction_accuracy:rnd(),usd:+(rnd()*0.15).toFixed(4),llm_calls:1+Math.floor(rnd()*9),repeat:r},result:{episode_id:`${s}-${t}-r${r}`,scenario_id:s,tuner:t,status:"reported",error:null}});
+  }
+  const summary={testbed_id:"demo-1",tuners:Object.fromEntries(tuners.map(t=>[t,{runs:12,diagnosis_accuracy:0.8,decision_accuracy:0.75,mean_goal_effect_pct:5,unscored_runs:0,rerun_runs:0,false_action_rate:0.1,unfair_runs:1,guard_reverts:3,residue_runs:0,usd:0.5,coins:0}]))};
+  return {base:"demo",benchId:"demo",rows,summary};
+}
+
+/* ---------- chrome ---------- */
+$("#btnLoad").onclick=()=>loadFromPath($("#path").value.trim());
+$("#path").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnLoad").click()});
+$("#btnIndex").onclick=()=>{if(STATE.mode==="ep")showIndex()};
+window.addEventListener("resize",()=>{if(STATE.mode==="ep"&&STATE.ep?.backend?.windows.length)drawBackendChart(STATE.ep.backend)});
+
+/* boot */
+(function boot(){
+  const q=new URLSearchParams(location.search);
+  const r=q.get("results")||q.get("set")||q.get("bench");
+  if(r){$("#path").value=r;loadFromPath(r,false);return}
+  /* friendly start card */
+  STATE={mode:"index",benches:[],setNames:[],filters:{},sort:{k:"run",d:1},chartSel:new Set()};
+  view.innerHTML=`<div style="max-width:640px;margin:8vh auto 0" class="card"><div class="bd" style="padding:26px">
+    <div style="font:700 22px var(--sans);letter-spacing:-.02em;margin-bottom:6px">Point me at a results set</div>
+    <div class="muted" style="margin-bottom:14px">Serve the repo root with <span class="mono">python3 -m http.server 8000</span>, then load a set:</div>
+    <div class="chiprow">${["results/finals-najam1","results/finals-najam1-rerun","results/rehearsal-najam1","results/session6-najam1"].map(s=>`<span class="mchip" data-load="${s}">${s}</span>`).join("")}</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">…or drop a run folder / results folder anywhere on this page. Comma-separate multiple sets to merge them.</div>
+  </div></div>`;
+  view.querySelectorAll("[data-load]").forEach(c=>c.onclick=()=>{$("#path").value=c.dataset.load;loadFromPath(c.dataset.load)});
+})();
+</script>
+</body>
+</html>
