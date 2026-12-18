@@ -7,7 +7,7 @@ from hyperion.models import Goal
 
 ROOT = Path(__file__).resolve().parents[1]
 P99 = Goal(tenant="t1", metric="p99_us", direction="minimize")
-COVERED = {"najam-1": ["D2", "TR1", "D9", "N4", "N2", "D5", "D6"], "madhav-1": ["X1", "N1", "N3", "D7"]}
+COVERED = {"najam-1": ["D2", "TR1", "D9", "N4", "N2", "D5", "D6"], "madhav-1": ["X1", "N1", "N3", "D7", "D1"]}
 
 
 @pytest.mark.parametrize("testbed", sorted(COVERED))
