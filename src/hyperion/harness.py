@@ -4,6 +4,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any, Literal
 
+from hyperion import healthy
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.budget import Governor, Limits
@@ -100,6 +101,7 @@ class Harness:
         self.testbed_id = testbed_id_of(backend)
         task = resolve_task(task, self.testbed_id)
         self.task = task
+        self.healthy = healthy.load(self.testbed_id, list(task.workloads))
         self.backend = backend
         self.catalog = catalog
         self.config = config or EpisodeConfig()
@@ -152,6 +154,7 @@ class Harness:
         self.audit.write(
             "baseline",
             means=self.baseline_summary(),
+            healthy_reference=self.healthy,
             watches=[vars(w) for w in self.watches],
             skip_windows=self.config.skip_windows,
             skip_source=self.config.skip_source,

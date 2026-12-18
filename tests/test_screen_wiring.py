@@ -45,6 +45,29 @@ RECORD_HYPOTHESIS_NOW = "Add a hypothesis by passing an empty hypothesis_id (its
 NEW_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps", "wr_p50_us", "wr_p99_us", "wr_p999_us")
 
 
+from hyperion.prompts import ENGINEER_BASE, WORKING_METHOD_STEPS
+
+SNAPSHOT_V0 = "metrics, with the episode baseline means."
+SNAPSHOT_NOW = "metrics, with the episode baseline means and, when there is one, this testbed's healthy reference."
+HEALTHY_EDITS = (
+    (
+        "Start with snapshot_metrics. Note which metrics look abnormal, for which tenant or the host, and how they compare with the goal.",
+        WORKING_METHOD_STEPS[0],
+    ),
+    (
+        "- The right answer is sometimes to change nothing: the system may be healthy, or the cause may be outside what tuning can fix. Saying so is a correct result.",
+        ENGINEER_BASE[ENGINEER_BASE.index("- The episode starts after"):ENGINEER_BASE.index("- Finish by calling")].rstrip("\n"),
+    ),
+)
+
+
+def v0_prompt_with_healthy_reference(v0: str) -> str:
+    for old, new in HEALTHY_EDITS:
+        assert v0.count(old) == 1, old
+        v0 = v0.replace(old, new)
+    return v0
+
+
 def _extend_metric_enums(node):
     if isinstance(node, dict):
         if node.get("type") == "string" and "enum" in node and {"cpu_pct", "p99_us"} & set(node["enum"]):
@@ -59,7 +82,8 @@ def _extend_metric_enums(node):
 def v0_tool_defs():
     text = (ROOT / "scripts" / "lumen" / "fixtures" / "tool_defs_v0.json").read_text(encoding="utf-8")
     assert RECORD_HYPOTHESIS_V0 in text
-    data = json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW))
+    assert SNAPSHOT_V0 in text
+    data = json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW).replace(SNAPSHOT_V0, SNAPSHOT_NOW))
     _extend_metric_enums(data)
     return data
 
@@ -598,7 +622,8 @@ def test_an_unknown_tool_error_lists_the_valid_tools(tmp_path):
 
 def test_the_screening_prompt_is_the_measured_v0_and_the_tools_differ_from_v0_only_in_the_merged_hypothesis_sentence(tmp_path):
     fixtures = ROOT / "scripts" / "lumen" / "fixtures"
-    assert engineer_system(True).encode() == (fixtures / "engineer_prompt_v0.txt").read_bytes()
+    v0 = (fixtures / "engineer_prompt_v0.txt").read_text(encoding="utf-8")
+    assert engineer_system(True) == v0_prompt_with_healthy_reference(v0)
     assert TOOL_DEFS == v0_tool_defs()
 
 
