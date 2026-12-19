@@ -47,7 +47,8 @@ def test_d5_and_d9_faults_sit_far_outside_the_reference_but_d10_does_not():
 def test_there_is_no_reference_for_scripted_backends_or_unknown_workloads():
     assert healthy.load("scripted", (), TESTBEDS) is None
     assert healthy.load(None, (), TESTBEDS) is None
-    assert healthy.load("najam-1", ("kvlarge",), TESTBEDS) is None
+    assert healthy.load("najam-1", ("kvhigh",), TESTBEDS) is None
+    assert healthy.load("najam-1", ("kvlarge",), TESTBEDS)["t1"]["p99_us"]["mean"] > 0
     assert healthy.load("madhav-1", ("fio",), TESTBEDS) is None
 
 
