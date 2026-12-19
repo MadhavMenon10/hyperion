@@ -1,0 +1,8 @@
+2026-12-19T20:29:50Z v3 start commit=804e58a
+2026-12-19T20:29:54Z credit check: CREDIT_OK
+2026-12-19T20:29:54Z healthy reference loads
+2026-12-19T20:29:54Z v3-ho-d7 start: scenarios/d7.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-19T21:33:26Z v3-ho-d7 done rc=0
+2026-12-19T21:33:26Z v3-ho-n3 start: scenarios/n3.yaml tuners=hyperion one_shot_llm repeats=5
+2026-12-19T23:03:07Z v3-ho-n3 done rc=0
+2026-12-19T23:03:07Z v3 all done

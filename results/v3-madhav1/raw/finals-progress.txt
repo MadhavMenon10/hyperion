@@ -1,0 +1,15 @@
+2026-12-18T05:03:46Z ho-p99 start: scenarios/d7.yaml repeats=3 commit=5d30d3f
+2026-12-18T08:39:49Z ho-p99 done rc=0
+2026-12-18T08:39:49Z ho-n3 start: scenarios/n3.yaml repeats=5 commit=5d30d3f
+2026-12-18T15:01:25Z ho-n3 done rc=0
+2026-12-18T15:01:25Z D11 skipped: not qualified or no p50 calibration
+2026-12-18T15:01:25Z held-out done
+2026-12-18T21:15:40Z rerun credit check: CREDIT_OK
+2026-12-18T21:15:40Z rerun D7: 2 failed repeats
+2026-12-18T21:15:40Z rerun-d7 start: tuners=hyperion one_shot_llm repeats=2 commit=1f49acb
+2026-12-18T21:54:59Z rerun-d7 done rc=0
+2026-12-18T21:55:00Z rerun N3: 0 failed repeats
+2026-12-18T21:55:00Z rerun done
+2026-12-18T21:55:00Z dev-p99 start: scenarios/x1.yaml scenarios/n1.yaml scenarios/d1.yaml repeats=3 commit=1f49acb
+2026-12-19T09:18:28Z dev-p99 done rc=0
+2026-12-19T09:18:28Z dev done

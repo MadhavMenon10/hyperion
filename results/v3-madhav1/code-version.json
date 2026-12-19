@@ -1,0 +1,7 @@
+{
+  "testbed_id": "madhav-1",
+  "commit": "804e58a6713e43a6d453170b28d5ccf59e345b67",
+  "host": "ip-172-31-9-182",
+  "packed_utc": "2026-12-19T23:21:08Z",
+  "note": "packed with pack.sh (episodes two levels down)"
+}

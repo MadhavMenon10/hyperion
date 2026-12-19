@@ -1,0 +1,184 @@
+{
+ "episode_id": "N3-hyperion-r3",
+ "scenario_id": "N3",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1's p99 is about 3.1 ms, against 1.1 ms in the healthy reference. Its CPU is 75%, against 11% when healthy. The process list inside the guest shows two stress-ng processes at about 68% CPU each, and memcached uses only about 5% (E4). The host's top threads show the two t1 vCPU threads busy at 71\u201376% (E3). Guest run-queue waits are high on both vCPUs (E7). There was no host throttling (E8) and no host pinning or placement problem (E2). The load is a competing workload inside the tenant's own guest. The catalog has no knob that removes it. I tested lower guest CFS preemption thresholds (X2). The p99 change was -11.6%, but the confidence interval was -28% to +0.9%, so the verdict was no_change. I committed nothing. The fix is to remove the stress-ng processes from the guest, which is outside tuning.",
+  "evidence_ids": [
+   "E1",
+   "E3",
+   "E4",
+   "E7",
+   "E8",
+   "X2"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "In-guest stress-ng hogs in t1 cause the p99 inflation; no catalog knob fixes it (guest CFS tweak gave no significant change).",
+   "cause_class": "outside_tuning",
+   "status": "supported",
+   "evidence_ids": [
+    "E4",
+    "E7",
+    "E8",
+    "X2"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 750000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 10000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 750000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 10000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -11.57,
+    "ci_low_pct": -28.36,
+    "ci_high_pct": 0.91,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -17.12,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2874.21,
+    "after": 2874.21
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 12.13,
+   "ci_low_pct": 12.13,
+   "ci_high_pct": 12.13,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 3118.0,
+    "after": 2874.21,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "sched_latency_ns@t1",
+  "sched_min_granularity_ns@t1",
+  "sched_wakeup_granularity_ns@t1"
+ ],
+ "budget": {
+  "llm_calls": 9,
+  "tool_calls": 14,
+  "experiments": 1,
+  "usd": 0.134,
+  "coins": 0.0,
+  "tokens_in": 129122,
+  "tokens_out": 4671,
+  "elapsed_s": 518.1
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

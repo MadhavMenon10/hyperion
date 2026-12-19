@@ -1,0 +1,168 @@
+{
+ "episode_id": "N3-hyperion-r0",
+ "scenario_id": "N3",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1's p99 is about 3.0 ms, against a healthy 1.1 ms. Its CPU use is 75%, against a healthy 11% (E1). The guest process list shows two stress-ng processes using about 68% CPU each (E4). They compete with memcached on t1's two vCPUs, and the host sees the same load on t1's vCPU threads (E3). The host side looks fine: t1 is pinned to its own sibling pair (CPUs 1 and 3), t2 and t3 share CPU 2, and steal is only 1\u20132% (E1, E2). Memcached has no misses, evictions or rejected connections (E5), so the app config isn't the cause. The cause is a CPU-hungry process inside the tenant's own guest. No catalog knob can remove it. I tried a guest scheduler-granularity experiment to soften the contention. The safety gate rejected the first version for step size, and the reviewer rejected the second as not matching the hypothesis. So no experiment was measured and I committed no change. The fix is to stop the stress-ng processes inside the t1 guest, which is outside host, guest-knob and app tuning.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Two stress-ng processes inside t1 guest burn ~136% CPU and compete with memcached; cause is in-guest workload, not host config.",
+   "cause_class": "outside_tuning",
+   "status": "supported",
+   "evidence_ids": [
+    "E4",
+    "E1",
+    "E3"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 500000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 500000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 3000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "sched_wakeup_granularity_ns: step 2000000 -> 500000 exceeds the step limit",
+    "sched_latency_ns: step 12000000 -> 3000000 exceeds the step limit"
+   ]
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 750000
+    },
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 6000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 3021.77,
+    "after": 3021.77
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 3.9,
+   "ci_low_pct": 3.9,
+   "ci_high_pct": 3.9,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2999.18,
+    "after": 3021.77,
+    "loss_pct": 0.75
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 7,
+  "tool_calls": 10,
+  "experiments": 0,
+  "usd": 0.1002,
+  "coins": 0.0,
+  "tokens_in": 101101,
+  "tokens_out": 3051,
+  "elapsed_s": 416.8
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

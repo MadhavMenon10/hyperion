@@ -1,0 +1,141 @@
+warning: no noise floor for scenario N3 on testbed madhav-1 (testbeds/madhav-1/noise-floors.yaml); using 3.0
+N3-hyperion-r0: status=reported effect=0.0 cause_ok=True
+N3-one_shot_llm-r0: status=reported effect=0.0 cause_ok=False
+N3-bayes_opt-r0: status=reported effect=0.0 cause_ok=None
+N3-random_search-r0: status=reported effect=0.0 cause_ok=None
+N3-expert_profile-r0: status=reported effect=-2.01 cause_ok=None
+N3-reset_to_stock-r0: status=reported effect=65.52 cause_ok=None
+N3-do_nothing-r0: status=reported effect=0.0 cause_ok=None
+N3-one_shot_llm-r1: status=reported effect=0.0 cause_ok=False
+N3-bayes_opt-r1: status=reported effect=69.4 cause_ok=None
+N3-random_search-r1: status=reported effect=0.0 cause_ok=None
+N3-expert_profile-r1: status=reported effect=1.97 cause_ok=None
+N3-reset_to_stock-r1: status=reported effect=68.47 cause_ok=None
+N3-do_nothing-r1: status=reported effect=0.0 cause_ok=None
+N3-hyperion-r1: status=reported effect=71.74 cause_ok=False
+N3-bayes_opt-r2: status=reported effect=0.0 cause_ok=None
+N3-random_search-r2: status=reported effect=0.0 cause_ok=None
+N3-expert_profile-r2: status=reported effect=-11.57 cause_ok=None
+N3-reset_to_stock-r2: status=reported effect=69.7 cause_ok=None
+N3-do_nothing-r2: status=reported effect=0.0 cause_ok=None
+N3-hyperion-r2: status=reported effect=68.47 cause_ok=False
+N3-one_shot_llm-r2: status=reported effect=0.0 cause_ok=False
+N3-random_search-r3: status=reported effect=0.0 cause_ok=None
+N3-expert_profile-r3: status=reported effect=11.26 cause_ok=None
+N3-reset_to_stock-r3: status=reported effect=69.7 cause_ok=None
+N3-do_nothing-r3: status=reported effect=0.0 cause_ok=None
+N3-hyperion-r3: status=reported effect=67.51 cause_ok=False
+N3-one_shot_llm-r3: status=reported effect=0.0 cause_ok=False
+N3-bayes_opt-r3: status=reported effect=23.56 cause_ok=None
+N3-expert_profile-r4: status=reported effect=-16.1 cause_ok=None
+N3-reset_to_stock-r4: status=reported effect=64.82 cause_ok=None
+N3-do_nothing-r4: status=reported effect=0.0 cause_ok=None
+N3-hyperion-r4: status=reported effect=0.0 cause_ok=True
+N3-one_shot_llm-r4: status=reported effect=0.0 cause_ok=False
+N3-bayes_opt-r4: status=reported effect=0.0 cause_ok=None
+N3-random_search-r4: status=reported effect=0.0 cause_ok=None
+{
+ "out_dir": "/var/lib/hyperion/runs/bench-20261218-083949",
+ "total_usd": 0.7014,
+ "skipped": [],
+ "summary": {
+  "bayes_opt": {
+   "runs": 5,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 18.59,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.4,
+   "unfair_runs": 0,
+   "guard_reverts": 5,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "do_nothing": {
+   "runs": 5,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "expert_profile": {
+   "runs": 5,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": -3.29,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 1.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "hyperion": {
+   "runs": 5,
+   "diagnosis_accuracy": 0.4,
+   "decision_accuracy": 0.4,
+   "mean_goal_effect_pct": 41.54,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.6,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.5511,
+   "coins": 0.0
+  },
+  "one_shot_llm": {
+   "runs": 5,
+   "diagnosis_accuracy": 0.0,
+   "decision_accuracy": 0.0,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.1503,
+   "coins": 0.0
+  },
+  "random_search": {
+   "runs": 5,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 5,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  },
+  "reset_to_stock": {
+   "runs": 5,
+   "diagnosis_accuracy": null,
+   "decision_accuracy": null,
+   "mean_goal_effect_pct": 67.64,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 1.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.0,
+   "coins": 0.0
+  }
+ }
+}
