@@ -15,6 +15,7 @@ from hyperion.backend.kvm import (
 from hyperion.backend.kvm import TestbedConfig as BedConfig
 from hyperion.backend.system import (
     GUEST_READ_ROOTS,
+    HOST_READ_ROOTS,
     HOST_WRITE_ROOTS,
     BackendError,
     CommandError,
@@ -399,6 +400,8 @@ def test_host_top_threads_ranks_threads_by_cpu_and_names_the_owning_vm():
     }
     be, _, fs = backend(files)
     calls = {"n": 0}
+    plain = fs.listdir
+    fs.listdir = lambda path: plain(check_path(path, HOST_READ_ROOTS))
 
     def sleep(_):
         calls["n"] += 1

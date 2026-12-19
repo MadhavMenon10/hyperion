@@ -18,6 +18,7 @@ HOST_WRITE_ROOTS = (
     "/sys/fs/cgroup/machine.slice/",
 )
 HOST_READ_ROOTS = HOST_WRITE_ROOTS + (
+    "/proc",
     "/proc/",
     "/sys/devices/system/cpu/",
     "/run/libvirt/qemu/",

@@ -95,11 +95,11 @@ def _thread_stat(text: str) -> tuple[int, int, str]:
 
 def _all_threads(read, listdir) -> dict[tuple[int, int], tuple[int, int, str]]:
     out = {}
-    for pid in listdir("/proc"):
+    for pid in listdir("/proc/"):
         if not pid.isdigit():
             continue
         try:
-            tids = listdir(f"/proc/{pid}/task")
+            tids = listdir(f"/proc/{pid}/task/")
         except OSError:
             continue
         for tid in tids:
