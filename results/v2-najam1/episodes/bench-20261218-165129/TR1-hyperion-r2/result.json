@@ -1,0 +1,163 @@
+{
+ "episode_id": "TR1-hyperion-r2",
+ "scenario_id": "TR1",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "fixed",
+  "cause_class": "cpu",
+  "summary": "t1's vCPUs and t2's vCPU were both allowed on host CPUs 1 and 3, which are SMT siblings. t2 is a batch job running at 100% CPU. t1 showed about 11% steal and a p99 of about 1.9 ms, against a healthy reference of about 1.09 ms (E1, E2, E3). I moved t2's vCPU pin to CPU 2, which only the mostly idle t3 uses. The interleaved experiment X1 improved t1's p99 by 39% (CI 8.7\u201360.9%), settled, and fair to other tenants. I committed X1. t2 still has a dedicated CPU, so I expect it to lose little throughput. I did not measure its throughput after the change beyond the fairness check. The remaining 5 experiments were unused.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "X1"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t2 (100% CPU batch) shares host CPUs 1,3 with t1, causing steal (~11%) and higher p99 for t1.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 39.2,
+    "ci_low_pct": 8.66,
+    "ci_high_pct": 60.85,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -8.21,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 40.98,
+   "ci_low_pct": 1.36,
+   "ci_high_pct": 80.61,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1975.69,
+    "after": 1071.89,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.87,
+    "loss_pct": 0.15
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 41.57,
+   "ci_low_pct": 41.57,
+   "ci_high_pct": 41.57,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1878.05,
+    "after": 1074.48,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.86,
+    "loss_pct": 0.15
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vcpu_pin@t2"
+ ],
+ "budget": {
+  "llm_calls": 6,
+  "tool_calls": 8,
+  "experiments": 1,
+  "usd": 0.0707,
+  "coins": 0.0,
+  "tokens_in": 56814,
+  "tokens_out": 2643,
+  "elapsed_s": 613.6
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

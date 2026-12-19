@@ -1,0 +1,307 @@
+{
+ "episode_id": "D5-hyperion-r0",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1 p99 is about 2.7 ms against a healthy 1.09 ms. Steal is about 5% against 0.44% healthy, and host CPU is 17.5% against 7.25% healthy (E1, E12). The neighbors t2 and t3 use about 0.2% CPU each, with no throttling and no memory, swap, disk or network anomalies (E5, E14, E15, E20). Halt polling and the guest haltpoll governor were already enabled (E17, E18). I refuted two causes by experiment: separating t1's stacked vCPUs with a repin to 2-3 (X2, no change) and raising t1's cgroup weight (X7, no change). Host IRQ steering was rejected by the reviewer for lack of evidence, so it is untested. I found no tenant-visible cause. The extra steal and host load look like contention from outside the VMs that these knobs don't reach. I committed no changes.",
+  "evidence_ids": [
+   "E1",
+   "E3",
+   "E4",
+   "E5",
+   "E12",
+   "E17",
+   "E18",
+   "X2",
+   "X7"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Repinning t1 to 2-3 (separating stacked vCPUs) does not improve p99",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X2"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "Wakeup polling already enabled (halt_poll 200000, guest haltpoll) so wakeup latency is not the cause",
+   "cause_class": "virtualization",
+   "status": "refuted",
+   "evidence_ids": [
+    "E17",
+    "E18"
+   ]
+  },
+  {
+   "id": "H3",
+   "statement": "Host device interrupts (allowed on all CPUs) land on t1's CPUs 1,3 and add jitter",
+   "cause_class": "interrupts",
+   "status": "open",
+   "evidence_ids": [
+    "E6",
+    "E17"
+   ]
+  },
+  {
+   "id": "H4",
+   "statement": "cgroup weight does not reduce t1 steal",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X7"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "2-3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 14.72,
+    "ci_low_pct": -11.74,
+    "ci_high_pct": 33.48,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -1.66,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 200000
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "haltpoll"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "unknown hypothesis id: H2"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 200000
+    },
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "haltpoll"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -7.21,
+    "ci_low_pct": -33.67,
+    "ci_high_pct": 11.55,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -1.52,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2682.57,
+    "after": 2682.57
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2698.08,
+    "after": 2682.57,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vcpu_pin@t1",
+  "cgroup_cpu_weight@t1"
+ ],
+ "budget": {
+  "llm_calls": 24,
+  "tool_calls": 37,
+  "experiments": 2,
+  "usd": 0.2749,
+  "coins": 0.0,
+  "tokens_in": 366213,
+  "tokens_out": 13948,
+  "elapsed_s": 693.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

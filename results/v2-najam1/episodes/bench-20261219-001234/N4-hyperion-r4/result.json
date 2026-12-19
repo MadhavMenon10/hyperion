@@ -1,0 +1,101 @@
+{
+ "episode_id": "N4-hyperion-r4",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no fault affecting t1, so I changed nothing. The baseline p99 is 1079 us, inside the healthy 12-window range of 1077-1098 us. p50 (596 us), p999 (1965 us), rps (2500) and steal (0.53%) also match the healthy reference. The host is busier than the reference (CPU 33% vs 7%, runq 3.3 vs 2.0). This comes from t2 running batch compute at full load, which is expected for a busy neighbor. It isn't hurting t1. I ran no experiments, and the only evidence I gathered was the single snapshot (E1).",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1074.46,
+    "after": 1074.46
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 99.83,
+    "after": 99.83
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1078.97,
+    "after": 1074.46,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.82,
+    "after": 99.83,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 2,
+  "tool_calls": 2,
+  "experiments": 0,
+  "usd": 0.0285,
+  "coins": 0.0,
+  "tokens_in": 16972,
+  "tokens_out": 456,
+  "elapsed_s": 387.8
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

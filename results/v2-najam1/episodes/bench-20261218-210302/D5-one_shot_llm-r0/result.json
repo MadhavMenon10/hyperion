@@ -1,0 +1,135 @@
+{
+ "episode_id": "D5-one_shot_llm-r0",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "fixed",
+  "cause_class": "memory",
+  "summary": "t1's p99 is 2.5x the healthy reference. Steal is about 10x higher (4.82% vs 0.44%) and host CPU is 17.7% vs 7.3%, while the neighbors are nearly idle. KSM is configured far above the catalog range (20000 pages every 10 ms), so ksmd is probably burning CPU on t1's pinned CPUs. Turning KSM off should remove the steal and the jitter.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "off"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 98.68,
+    "ci_low_pct": 74.64,
+    "ci_high_pct": 115.73,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 10.34,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "ksm_run",
+   "target": "host",
+   "old": "on",
+   "new": "off",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 98.41,
+   "ci_low_pct": 67.21,
+   "ci_high_pct": 129.6,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 19858.14,
+    "after": 1095.5,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2504.66,
+    "after": 2500.15,
+    "loss_pct": 0.18
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 59.97,
+   "ci_low_pct": 59.97,
+   "ci_high_pct": 59.97,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2744.85,
+    "after": 1088.55,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.95,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "ksm_run@host"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0328,
+  "coins": 0.0,
+  "tokens_in": 10248,
+  "tokens_out": 718,
+  "elapsed_s": 637.0
+ },
+ "seed": 0
+}

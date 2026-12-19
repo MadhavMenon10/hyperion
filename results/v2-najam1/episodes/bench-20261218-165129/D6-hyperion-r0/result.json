@@ -1,0 +1,243 @@
+{
+ "episode_id": "D6-hyperion-r0",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "memory",
+  "summary": "The t1 baseline p99 was about 7.7 ms, against a healthy reference of about 1.06 ms. The cause looks like memory starvation in the t1 guest. Its balloon is set to 512 MiB (E17), so MemTotal is about 335 MB. During the bad windows MemAvailable was about 2.7 MB, and the guest had swapped heavily (pswpin 536k, pswpout 498k), with kswapd and kworker active (E13, E14). The host had plenty of free memory and no swap (E8), and I saw no CPU throttling or interrupt anomaly (E6, E7, E10). The p99 spikes were intermittent, up to 69 ms and 84 ms (E4, E19). By the end the swap had gone idle (E24) and p99 had settled around 1.25 ms, still above the healthy reference. I tried to confirm a fix with three experiments, and none worked. The first (X3) was a guest-agent error. Raising the balloon to 1024 MiB (X4) and lowering guest swappiness to 25 (X5) were both stopped by the guard as worse, with t1 cache misses harmed. I committed nothing, so the system is unchanged. The memory cause is supported by the evidence, but I could not confirm a safe tuning fix.",
+  "evidence_ids": [
+   "E4",
+   "E8",
+   "E13",
+   "E14",
+   "E17",
+   "E24",
+   "X4",
+   "X5"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 guest memory starvation (512 MiB balloon, heavy swap) caused earlier p99 spikes; swap is now idle and p99 ~1250us. Balloon resize and lower guest swappiness were both guard-stopped as worse (t1 misses harmed), so no tuning fix was confirmed.",
+   "cause_class": "memory",
+   "status": "supported",
+   "evidence_ids": [
+    "E14",
+    "E21",
+    "E24",
+    "X4",
+    "X5"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 768
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vm_memory_mib: 768 outside [1024, 6144]"
+   ]
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "X3 failed and was rolled back: CommandError: /usr/bin/virsh exited 1: error: Guest agent is not responding: QEMU guest agent is not connected"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 1.32,
+    "ci_low_pct": 1.32,
+    "ci_high_pct": 1.32,
+    "windows_per_arm": 1,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.misses"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -0.61,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 25
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 8.72,
+    "ci_low_pct": 8.72,
+    "ci_high_pct": 8.72,
+    "windows_per_arm": 1,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.misses"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -9.49,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1252.04,
+    "after": 1252.04
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 64.82,
+   "ci_low_pct": 64.82,
+   "ci_high_pct": 64.82,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 7719.62,
+    "after": 1252.04,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vm_memory_mib@t1",
+  "guest_swappiness@t1"
+ ],
+ "budget": {
+  "llm_calls": 22,
+  "tool_calls": 34,
+  "experiments": 3,
+  "usd": 0.2093,
+  "coins": 0.0,
+  "tokens_in": 346713,
+  "tokens_out": 9237,
+  "elapsed_s": 627.6
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

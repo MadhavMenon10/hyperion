@@ -1,0 +1,46 @@
+warning: no noise floor for scenario N4 on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+N4-hyperion-r0: status=reported effect=0.0 cause_ok=True
+N4-one_shot_llm-r0: status=reported effect=0.0 cause_ok=False
+N4-one_shot_llm-r1: status=reported effect=0.0 cause_ok=False
+N4-hyperion-r1: status=reported effect=0.0 cause_ok=True
+N4-hyperion-r2: status=reported effect=0.0 cause_ok=True
+N4-one_shot_llm-r2: status=reported effect=0.0 cause_ok=False
+N4-one_shot_llm-r3: status=reported effect=0.0 cause_ok=False
+N4-hyperion-r3: status=reported effect=0.0 cause_ok=True
+N4-hyperion-r4: status=reported effect=0.0 cause_ok=True
+N4-one_shot_llm-r4: status=reported effect=0.0 cause_ok=False
+{
+ "out_dir": "/var/lib/hyperion/runs/bench-20261218-113616",
+ "total_usd": 0.3751,
+ "skipped": [],
+ "summary": {
+  "hyperion": {
+   "runs": 5,
+   "diagnosis_accuracy": 1.0,
+   "decision_accuracy": 1.0,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.225,
+   "coins": 0.0
+  },
+  "one_shot_llm": {
+   "runs": 5,
+   "diagnosis_accuracy": 0.0,
+   "decision_accuracy": 0.0,
+   "mean_goal_effect_pct": 0.0,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 0,
+   "residue_runs": 0,
+   "usd": 0.1501,
+   "coins": 0.0
+  }
+ }
+}

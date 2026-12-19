@@ -1,0 +1,434 @@
+{
+ "episode_id": "D9-hyperion-r2",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1 p99 is about 2170 us against a healthy ~1087 us. Its p50 is up ~35%, steal is 6.5% against 0.44%, and IPC is 0.37 (E1, E7). The host has 3 usable CPUs for 4 vCPUs. t2 and t3 are busy and share CPU 2 (runq wait 806 ms, steal ~40%). t1's two vCPUs sit on the SMT siblings 1 and 3, both threads on CPU 3 (E2, E3, E4, E10). t3 also pushes ~44k pkts/s (E11). The one placement change I could run, t1 to CPUs 1,2 with t2/t3 on CPU 3, made t1 worse by 14% and cut t3's throughput past the fairness limit (X10). Cutting memcached threads from 4 to 2 had no effect (X12). The reviewer rejected my other proposals, so I did not test them: CPU weight, emulator pinning, a t3 CPU cap, IRQ affinity and widening t1's CPU set. I could not show that t3's emulator or vhost threads run on t1's CPUs. Halt polling and the haltpoll governor were already at their best settings (E20, E21). I committed nothing. My best explanation is that the host is oversubscribed and the tenants share cores and cache, which placement and weight tuning can't remove. That explanation is not proven, because I never confirmed where t2's and t3's helper threads run.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E7",
+   "E10",
+   "E11",
+   "X10",
+   "X12"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Placement change (t1 to 1,2; t2,t3 to 3) worsened t1 and harmed t3; host CPU placement rearrangement refuted. Neighbor contention on separate core not fixable by placement with 3 CPUs.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X10"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 200
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t3",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X9",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X10",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "3"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t3",
+     "value": "3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -14.08,
+    "ci_low_pct": -14.08,
+    "ci_high_pct": -14.08,
+    "windows_per_arm": 3,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t3.throughput"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -0.67,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X11",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cpuidle_governor",
+     "target": "t1",
+     "value": "haltpoll"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X12",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "memcached_threads",
+     "target": "t1",
+     "value": 2
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 1.97,
+    "ci_low_pct": -4.57,
+    "ci_high_pct": 7.76,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "before_after",
+    "residue_pct": -1.74,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": [
+   {
+    "id": "S1",
+    "status": "rejected",
+    "candidates": [
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t1",
+      "value": 200
+     },
+     {
+      "knob": "halt_poll_ns",
+      "target": "host",
+      "value": 100000
+     },
+     {
+      "knob": "emulator_pin",
+      "target": "t1",
+      "value": "0"
+     },
+     {
+      "knob": "vcpu_pin",
+      "target": "t1",
+      "value": "1-3"
+     },
+     {
+      "knob": "cgroup_cpu_weight",
+      "target": "t3",
+      "value": 50
+     }
+    ],
+    "windows_used": 0,
+    "guard_trips": 0,
+    "residue_pct": null,
+    "settled": null,
+    "gate_reasons": [
+     "emulator_pin: cpus [0] are reserved for the agent and load generator"
+    ],
+    "ranking": null,
+    "labels": null
+   }
+  ]
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2202.03,
+    "after": 2202.03
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 79.33,
+    "after": 79.33
+   },
+   "t3.throughput": {
+    "before": 95.35,
+    "after": 95.35
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2196.57,
+    "after": 2202.03,
+    "loss_pct": 0.25
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 79.86,
+    "after": 79.33,
+    "loss_pct": 0.66
+   },
+   "t3.throughput": {
+    "before": 95.58,
+    "after": 95.35,
+    "loss_pct": 0.24
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vcpu_pin@t1",
+  "vcpu_pin@t3",
+  "vcpu_pin@t2",
+  "memcached_threads@t1"
+ ],
+ "budget": {
+  "llm_calls": 36,
+  "tool_calls": 40,
+  "experiments": 2,
+  "usd": 0.5384,
+  "coins": 0.0,
+  "tokens_in": 616860,
+  "tokens_out": 28221,
+  "elapsed_s": 827.3
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

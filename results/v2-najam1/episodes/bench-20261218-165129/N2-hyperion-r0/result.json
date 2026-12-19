@@ -1,0 +1,128 @@
+{
+ "episode_id": "N2-hyperion-r0",
+ "scenario_id": "N2",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1 is receiving about 400k requests/s, roughly 160 times its nominal fixed rate of 2500 (E1, E10). Inside the guest, rx is about 316k packets/s (E11). t1's p99 is about 970 ms against a healthy 1.09 ms. Its CPU is about 85% against a healthy 11.5%, and steal is about 15%. The neighbors t2 and t3 are nearly idle (E1), and no cgroup is throttled (E5). That rules out neighbor contention and the cgroup quota as causes. t1's two vCPUs are pinned to SMT siblings 1 and 3, and runqueue wait is highest on those CPUs (E2, E7). That is a consequence of saturation, not the root cause. The cause is excess offered load from outside the host's configuration. I did not change anything. My one proposed experiment, a cpu.weight increase for t1, was rejected by the reviewer because there is no competing load for it to win share from. I did not run any other experiment.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E5",
+   "E7",
+   "E10",
+   "E11"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 is receiving ~400k rps (~160x the nominal 2500) with 316k rx pkts/s; the overload is external to the host config, so tuning can't restore healthy latency.",
+   "cause_class": "outside_tuning",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E10",
+    "E11"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1111717.08,
+    "after": 1111717.08
+   },
+   "t1.rps": {
+    "before": 400460.6,
+    "after": 400460.6
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -12.68,
+   "ci_low_pct": -12.68,
+   "ci_high_pct": -12.68,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 970273.44,
+    "after": 1111717.08,
+    "loss_pct": 14.58
+   },
+   "t1.rps": {
+    "before": 400073.52,
+    "after": 400460.6,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 7,
+  "tool_calls": 15,
+  "experiments": 0,
+  "usd": 0.0875,
+  "coins": 0.0,
+  "tokens_in": 76312,
+  "tokens_out": 3280,
+  "elapsed_s": 419.3
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

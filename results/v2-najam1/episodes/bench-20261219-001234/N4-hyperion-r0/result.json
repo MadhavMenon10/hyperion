@@ -1,0 +1,102 @@
+{
+ "episode_id": "N4-hyperion-r0",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1 looks healthy, so I changed nothing. Its baseline p99 is 1060 us, p50 is 591 us and p999 is 2052 us. rps is 2500 and steal is 0.4%. All of these are within or better than the healthy reference ranges (p99 1077-1098 us, p50 590-598 us, p999 1503-2161 us). A single window (E1) showed p99 at 1100 us, which is inside the healthy single-window range. t2 is a busy batch neighbor, which differs from the idle-neighbor reference by design and is not a fault. Thread placement (E2) shows t1 pinned to CPUs 1 and 3, while t2 and t3 share CPU 2, so t1 has no CPU contention from them. No fault was found that tuning could fix.",
+  "evidence_ids": [
+   "E1",
+   "E2"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1065.67,
+    "after": 1065.67
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1060.33,
+    "after": 1065.67,
+    "loss_pct": 0.5
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.81,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 3,
+  "tool_calls": 3,
+  "experiments": 0,
+  "usd": 0.0323,
+  "coins": 0.0,
+  "tokens_in": 26640,
+  "tokens_out": 643,
+  "elapsed_s": 392.2
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

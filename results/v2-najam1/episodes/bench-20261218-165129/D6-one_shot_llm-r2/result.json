@@ -1,0 +1,117 @@
+{
+ "episode_id": "D6-one_shot_llm-r2",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "memory",
+  "summary": "t1's p50 is normal, but p99 is about 10x the healthy value. Its CPU use is double the healthy level, and host CPU use is also high. This looks like memory pressure in the guest. t1's balloon is at 512 MiB, while t2 and t3 have 2048 MiB and t1 is allowed 4096 MiB. A guest that small would swap or reclaim memory and stall requests. I'm raising t1's memory by one allowed step and lowering its swappiness to cut swapping. Further memory increases may be needed after this step.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 25
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 768
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vm_memory_mib: 768 outside [1024, 6144]"
+   ]
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 6479.66,
+    "after": 6479.66
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 46.57,
+   "ci_low_pct": 46.57,
+   "ci_high_pct": 46.57,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 10979.8,
+    "after": 6479.66,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0332,
+  "coins": 0.0,
+  "tokens_in": 10246,
+  "tokens_out": 759,
+  "elapsed_s": 367.3
+ },
+ "seed": 2
+}

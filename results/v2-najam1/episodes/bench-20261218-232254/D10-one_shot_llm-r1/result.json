@@ -1,0 +1,100 @@
+{
+ "episode_id": "D10-one_shot_llm-r1",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's write latency is essentially at the healthy level. wr_p999 is 49.5 us, against a healthy mean of 37.5 us and a single-window 10th to 90th percentile range of 29 to 48 us. It is only slightly above the 12-window-mean range of 31.6 to 45.3 us. wr_p50 and wr_p99 are in range, and steal, CPU, rps and write throughput match the reference. The neighbors are nearly idle, and the vCPU pinning gives t1 CPUs 1 and 3 on its own. Nothing points to a fault that tuning could fix.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 47.33,
+    "after": 47.33
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 4.3,
+   "ci_low_pct": 4.3,
+   "ci_high_pct": 4.3,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 49.46,
+    "after": 47.33,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0331,
+  "coins": 0.0,
+  "tokens_in": 10631,
+  "tokens_out": 654,
+  "elapsed_s": 368.5
+ },
+ "seed": 1
+}

@@ -1,0 +1,124 @@
+{
+ "episode_id": "D10-hyperion-r1",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no fault and changed nothing. t1's write p99.9 baseline is 55 \u00b5s against a healthy mean of 37 \u00b5s. Its single windows swing between 33 and 100 \u00b5s (E5), and a few windows in the healthy reference also go above 45 \u00b5s. The other t1 metrics (p50, p99, rps, steal, cpu) are inside the healthy range (E1). t1 is pinned to its own core on CPUs 1 and 3, away from t2 and t3 (E3). No cgroup throttling (E8) and no meaningful run-queue delay on CPUs 1 and 3 (E9). The host disk is idle and nothing odd shows in interrupts, memory or the kernel log (E2, E7, E10, E11). Without a cause to test, I kept the experiment budget unused.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E5",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No fault: t1 write p99.9 is noisy and only mildly above healthy mean, with no contention evidence.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E3",
+    "E5",
+    "E8",
+    "E9"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 56.08,
+    "after": 56.08
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.06,
+   "ci_low_pct": -1.06,
+   "ci_high_pct": -1.06,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 55.49,
+    "after": 56.08,
+    "loss_pct": 1.06
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 5,
+  "tool_calls": 13,
+  "experiments": 0,
+  "usd": 0.0588,
+  "coins": 0.0,
+  "tokens_in": 56477,
+  "tokens_out": 1754,
+  "elapsed_s": 383.5
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}
