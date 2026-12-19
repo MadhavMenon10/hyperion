@@ -248,7 +248,7 @@ def test_snapshot_evidence_replays(tmp_path):
     sc = load_scenario(D2)
     out = tmp_path / "snap.jsonl"
     summary = snapshot_evidence(scripted_backend(sc), load_catalog(), sc, out, windows=5)
-    assert summary["windows"] == 5 and summary["probes"] == 40 and summary["probe_errors"] == 0
+    assert summary["windows"] == 5 and summary["probes"] == 41 and summary["probe_errors"] == 0
     assert summary["skip_windows"] == 20 and summary["first_measured_window"] == 21
     replay = ReplayBackend(out)
     assert len(replay.windows) == 25

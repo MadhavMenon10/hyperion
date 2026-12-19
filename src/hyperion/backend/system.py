@@ -21,6 +21,7 @@ HOST_READ_ROOTS = HOST_WRITE_ROOTS + (
     "/proc/",
     "/sys/devices/system/cpu/",
     "/run/libvirt/qemu/",
+    "/sys/class/net/",
 )
 GUEST_WRITE_ROOTS = (
     "/sys/kernel/debug/sched/",

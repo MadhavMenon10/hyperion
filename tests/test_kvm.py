@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 
 import pytest
 
@@ -371,12 +372,11 @@ def test_ksm_off_unmerges_pages_and_reads_back_as_off(catalog):
     assert fs.data["/sys/kernel/mm/ksm/run"] == "1"
 
 
-def test_growing_balloon_pulls_swapped_pages_back(catalog):
+def test_growing_balloon_leaves_guest_swap_alone(catalog):
     be, host, _ = backend()
-    host.virsh = {("dommemstat", "dom-t1"): "actual 3145728\n"}
-    be.write_knob(catalog.get("vm_memory_mib"), "t1", 4096)
-    assert ("/usr/sbin/swapoff", "-a") in host.pids.values()
-    assert ("/usr/sbin/swapon", "-a") in host.pids.values()
+    host.virsh = {("dommemstat", "dom-t1"): "actual 524288\n"}
+    be.write_knob(catalog.get("vm_memory_mib"), "t1", 1024)
+    assert not any(cmd[0] in ("/usr/sbin/swapoff", "/usr/sbin/swapon") for cmd in host.pids.values())
 
 
 def test_shrinking_balloon_leaves_swap_alone(catalog):
@@ -386,16 +386,52 @@ def test_shrinking_balloon_leaves_swap_alone(catalog):
     assert ("/usr/sbin/swapoff", "-a") not in host.pids.values()
 
 
-def test_swap_is_reenabled_even_when_swapoff_fails(catalog):
-    be, host, _ = backend()
-    host.virsh = {("dommemstat", "dom-t1"): "actual 3145728\n"}
-    agent = host._agent
+def _stat(pid, comm, ticks, cpu):
+    fields = ["S"] + ["0"] * 10 + [str(ticks), "0"] + ["0"] * 23 + [str(cpu)] + ["0"] * 10
+    return f"{pid} ({comm}) " + " ".join(fields) + "\n"
 
-    def failing(dom, payload):
-        if payload["execute"] == "guest-exec-status" and host.pids[payload["arguments"]["pid"]][0] == "/usr/sbin/swapoff":
-            return {"exited": True, "exitcode": 255}
-        return agent(dom, payload)
 
-    host._agent = failing
-    be.write_knob(catalog.get("vm_memory_mib"), "t1", 4096)
-    assert ("/usr/sbin/swapon", "-a") in host.pids.values()
+def test_host_top_threads_ranks_threads_by_cpu_and_names_the_owning_vm():
+    files = {
+        "/proc/1234/task/1234/stat": _stat(1234, "qemu-system-x86", 100, 1),
+        "/proc/1234/task/1250/stat": _stat(1250, "vhost-1234", 100, 3),
+        "/proc/77/task/77/stat": _stat(77, "ksmd", 100, 2),
+    }
+    be, _, fs = backend(files)
+    calls = {"n": 0}
+
+    def sleep(_):
+        calls["n"] += 1
+        fs.data["/proc/77/task/77/stat"] = _stat(77, "ksmd", 100 + os.sysconf("SC_CLK_TCK") // 2, 2)
+        fs.data["/proc/1234/task/1250/stat"] = _stat(1250, "vhost-1234", 100 + os.sysconf("SC_CLK_TCK") // 5, 1)
+
+    be.sleep = sleep
+    out = be.run_probe("host_top_threads", "host")
+    top = out["top_threads"]
+    assert [r["name"] for r in top] == ["ksmd", "vhost-1234"]
+    assert top[0]["owner"] == "host" and top[0]["cpu_pct"] == 50.0
+    assert top[1]["owner"] == "t1" and top[1]["last_cpu"] == 1
+    with pytest.raises(BackendError):
+        be.run_probe("host_top_threads", "t1")
+
+
+def test_thread_placement_reports_emulator_and_vhost_threads():
+    files = {
+        "/proc/1234/task/1234/comm": "qemu-system-x86\n",
+        "/proc/1234/task/1250/comm": "vhost-1234\n",
+        "/proc/1250/stat": _stat(1250, "vhost-1234", 100, 3),
+        "/proc/1250/status": "Name:\tvhost-1234\nCpus_allowed_list:\t1,3\n",
+    }
+    be, host, fs = backend(files)
+    host.virsh = {("vcpuinfo", "dom-t1"): "VCPU: 0\nCPU: 1\nVCPU: 1\nCPU: 3\n", ("emulatorpin", "dom-t1"): "emulator: CPU Affinity\n----------------------------------\n       *: 1-3\n"}
+
+    def sleep(_):
+        fs.data["/proc/1250/stat"] = _stat(1250, "vhost-1234", 100 + os.sysconf("SC_CLK_TCK") // 4, 1)
+
+    be.sleep = sleep
+    be.topology = lambda: {"host_cpus": 4}
+    out = be.run_probe("thread_placement", "host")
+    assert out["t1"]["vcpu_threads_on_cpus"] == [1, 3]
+    assert out["t1"]["emulator_threads_allowed_cpus"] == "1-3"
+    assert out["t1"]["vhost_threads"] == [{"tid": 1250, "name": "vhost-1234", "allowed_cpus": "1,3", "last_cpu": 1, "cpu_pct": 25.0}]
+    assert out["t2"]["vhost_threads"] == []

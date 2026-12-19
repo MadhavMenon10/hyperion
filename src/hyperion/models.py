@@ -158,6 +158,7 @@ class TenantMetrics(Strict):
     steal_pct: float | None = None
     cpu_pct: float | None = None
     net_gbps: float | None = None
+    vnet_mbps: float | None = None
     batch_ops_s: float | None = None
     wr_mbps: float | None = None
     wr_p50_us: float | None = None

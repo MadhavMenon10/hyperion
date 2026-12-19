@@ -11,6 +11,12 @@ from hyperion.models import ChangeSet
 from hyperion.prompts import reviewer_system
 from hyperion.state import EpisodeState, Screen
 
+
+def available_probes() -> dict[str, str]:
+    from hyperion.tools import PROBES
+
+    return {name: f"({scope}) {text}" for name, (scope, text) in sorted(PROBES.items())}
+
 REVIEW_TOOL = {
     "name": "submit_review",
     "description": "Submit your decision on the proposed experiment.",
@@ -62,6 +68,7 @@ class Reviewer:
             ],
             "catalog": [self.catalog.get(c.knob).model_dump() for c in change_set.changes if self.catalog.get(c.knob)],
             "evidence": state.evidence_view(change_set.evidence_ids),
+            "available_probes": available_probes(),
         }
 
     def screen_packet(self, screen: Screen, state: EpisodeState) -> dict[str, Any]:
@@ -88,6 +95,7 @@ class Reviewer:
             "runs": len(screen.rows),
             "most_changes_in_one_run": max((sum(row) for row in screen.rows), default=0),
             "catalog": [spec.model_dump() for c in screen.candidates if (spec := self.catalog.get(c.knob))],
+            "available_probes": available_probes(),
             "evidence": state.evidence_view(screen.evidence_ids),
         }
 

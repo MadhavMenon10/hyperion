@@ -15,7 +15,7 @@ AGENT = "hyperion"
 RATE_RULES = ("point", "lower_bound")
 COMPARISON_RULES = ("interval", "point")
 LATENCY = ("p50_us", "p99_us", "p999_us", "wr_p99_us", "wr_p999_us")
-THROUGHPUT = ("rps", "throughput", "batch_ops_s", "net_gbps", "wr_mbps")
+THROUGHPUT = ("rps", "throughput", "batch_ops_s", "net_gbps", "vnet_mbps", "wr_mbps")
 
 
 def goal_type(scenario: Scenario) -> str:
