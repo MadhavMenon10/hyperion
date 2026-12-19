@@ -48,7 +48,7 @@ def summarize(windows: list[dict[str, Any]], block: int = BLOCK) -> dict[str, An
             vals = sorted(series)
             out[name][metric] = {
                 "mean": round(fmean(series), 2),
-                "range_of_12_window_means": [round(min(means), 2), round(max(means), 2)],
+                f"range_of_{BLOCK}_window_means": [round(min(means), 2), round(max(means), 2)],
                 "single_window_range": [round(_quantile(vals, 0.1), 2), round(_quantile(vals, 0.9), 2)],
             }
     return out
@@ -79,3 +79,28 @@ def load(testbed_id: str | None, workloads: list[str] | tuple[str, ...], directo
     if prof is None:
         return None
     return {"note": NOTE.format(windows=prof["windows"]), **prof["metrics"]}
+
+
+def outside(means: dict[str, Any], reference: dict[str, Any] | None, goal_tenant: str | None = None) -> list[dict[str, Any]]:
+    if not reference:
+        return []
+    flags = []
+    for name, row in means.items():
+        ref_row = reference.get(name)
+        if not isinstance(ref_row, dict):
+            continue
+        for metric, value in row.items():
+            ref = ref_row.get(metric)
+            if not isinstance(ref, dict) or not isinstance(value, int | float):
+                continue
+            lo, hi = ref[f"range_of_{BLOCK}_window_means"]
+            if lo <= value <= hi:
+                continue
+            flags.append({
+                "metric": f"{name}.{metric}",
+                "baseline_mean": value,
+                "healthy_mean": ref["mean"],
+                f"healthy_range_of_{BLOCK}_window_means": [lo, hi],
+                "times_healthy_mean": round(value / ref["mean"], 2) if ref["mean"] else None,
+            })
+    return sorted(flags, key=lambda f: (f["metric"].split(".")[0] != goal_tenant, f["metric"]))

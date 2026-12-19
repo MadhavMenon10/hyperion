@@ -8,7 +8,7 @@ from hyperion import healthy
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
 from hyperion.budget import Governor, Limits
-from hyperion.catalog import Catalog
+from hyperion.catalog import Catalog, apply_order
 from hyperion.guard import baseline_means, harm_pct, watches_for
 from hyperion.llm import LlmError
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
@@ -29,6 +29,7 @@ SUMMARY_METRICS = (
     "runq",
     "ipc",
     "net_gbps",
+    "vnet_mbps",
     "batch_ops_s",
     "wr_mbps",
     "wr_p50_us",
@@ -118,6 +119,11 @@ class Harness:
         self.error: str | None = None
         self.llm_failure: dict[str, bool] = {}
 
+    def healthy_flags(self) -> list[dict[str, Any]] | str:
+        if not self.healthy:
+            return "no healthy reference for this testbed and workload"
+        return healthy.outside(self.baseline_summary(), self.healthy, self.task.goal.tenant)
+
     def baseline_summary(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for name in [*sorted(self.task.tenants), "host"]:
@@ -171,11 +177,12 @@ class Harness:
             ch = self.state.changes[cid]
             if self.state.current.get((ch.knob, ch.target)) != ch.old:
                 raise CommitRefused(f"{ch.knob} on {ch.target} changed since {exp.id} was measured; test it again")
-        for cid in exp.change_ids:
+        by_key = {(self.state.changes[cid].knob, self.state.changes[cid].target): cid for cid in exp.change_ids}
+        for key, cid in apply_order(by_key):
             ch = self.state.changes[cid]
             self.backend.write_knob(self.catalog.get(ch.knob), ch.target, ch.new)
             ch.committed = True
-            self.state.current[(ch.knob, ch.target)] = ch.new
+            self.state.current[key] = ch.new
         if exp.verdict.design == "before_after":
             self.runner.restart_targets(exp)
         exp.status = "committed"
@@ -184,7 +191,7 @@ class Harness:
     def apply_static(self, values: dict[tuple[str, str], Any]) -> list[str]:
         applied = []
         restarts: dict[str, str] = {}
-        for (knob, target), value in sorted(values.items()):
+        for (knob, target), value in apply_order(values):
             spec = self.catalog.get(knob)
             try:
                 old = self.runner.current_value(knob, target)
@@ -268,7 +275,7 @@ class Harness:
         return segments, samples["old"], samples["new"]
 
     def _write_all(self, values, restarts: dict[str, str]) -> None:
-        for (knob, target), value in sorted(values.items()):
+        for (knob, target), value in apply_order(values):
             self.backend.write_knob(self.catalog.get(knob), target, value)
         for target, kind in sorted(restarts.items()):
             self.backend.restart(target, kind)
@@ -291,7 +298,7 @@ class Harness:
         failed = []
         restarts: dict[str, str] = {}
         touched = {(c.knob, c.target) for c in self.state.changes.values()}
-        for (knob, target), value in self.state.baseline.items():
+        for (knob, target), value in apply_order(self.state.baseline):
             if (knob, target) in touched or self.state.current.get((knob, target)) != value:
                 spec = self.catalog.get(knob)
                 try:

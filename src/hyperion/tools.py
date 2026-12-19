@@ -48,14 +48,15 @@ PROBES = {
     "memory_stats": ("both", "Free memory, huge pages, compaction stalls, KSM counters."),
     "swap_stats": ("both", "Swap use and swap-in and swap-out rates."),
     "cgroup_cpu_stats": ("host", "Per-VM cgroup CPU usage and throttling counts."),
-    "thread_placement": ("host", "Which host CPUs each VM's vCPU, emulator and vhost threads ran on, with CPU sibling pairs."),
+    "thread_placement": ("host", "Per VM: the host CPUs its vCPU threads ran on, the CPUs its emulator threads may use, and each vhost (network helper) thread's allowed CPUs, last CPU and CPU use; with CPU sibling pairs."),
+    "host_top_threads": ("host", "The host threads using the most CPU over the probe interval, including kernel threads, with the VM that owns each one."),
     "network_stats": ("both", "Packets, drops, socket backlog overflows and retransmits."),
     "disk_stats": ("both", "IO throughput, latency, queue depth and dirty page counts."),
     "process_list": ("vm", "Top processes inside a guest by CPU use."),
     "app_stats": ("vm", "Statistics reported by the application in the guest, such as memcached stats."),
     "kernel_log": ("both", "Recent kernel log lines."),
 }
-TRUSTED_HOST_PROBES = {"perf_counters", "runqueue_delay", "interrupts_per_cpu", "memory_stats", "swap_stats", "cgroup_cpu_stats", "thread_placement", "network_stats", "disk_stats"}
+TRUSTED_HOST_PROBES = {"perf_counters", "runqueue_delay", "interrupts_per_cpu", "memory_stats", "swap_stats", "cgroup_cpu_stats", "thread_placement", "host_top_threads", "network_stats", "disk_stats"}
 ALL_METRICS = sorted(set(TENANT_METRICS) | set(HOST_METRICS))
 MAX_SERIES = 60
 MAX_RESULT_CHARS = 20000
@@ -108,7 +109,7 @@ _SCREEN = _obj({
 TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "snapshot_metrics",
-        "description": "Measure one 5-second window now and return every tenant's and the host's metrics, with the episode baseline means and, when there is one, this testbed's healthy reference.",
+        "description": "Measure one 5-second window now and return every tenant's and the host's metrics, with the episode baseline means and, when there is one, this testbed's healthy reference. misses counts memcached requests that found no value, so the cache lost data.",
         "input_schema": _obj({}),
     },
     {
@@ -393,11 +394,12 @@ class Toolbox:
         except BackendError as exc:
             raise ToolError(f"snapshot_metrics failed: {first_line(exc)}. Try again, or use a probe.") from exc
         self.ep.history.append(w)
-        window = w.model_dump(exclude_none=True, exclude={"latency_hist": True, "tenants": {"__all__": {"misses"}}})
-        out = {"window": window, "baseline_means": self.ep.baseline_summary()}
+        window = w.model_dump(exclude_none=True, exclude={"latency_hist": True})
+        out: dict[str, Any] = {"window": window, "baseline_means": self.ep.baseline_summary()}
         ref = getattr(self.ep, "healthy", None)
         if ref:
             out["healthy_reference"] = ref
+            out["outside_healthy_range"] = self.ep.healthy_flags()
         return out
 
     def _t_query_timeseries(self, args: TimeseriesIn) -> dict[str, Any]:
@@ -523,7 +525,7 @@ class Toolbox:
             verdict = self.ep.runner.run(exp, restart=restart)
         except RunnerError as exc:
             exp.gate_reasons = [str(exc)]
-            raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
+            raise ToolError(f"{exc}." + ("" if "rollback also failed" in str(exc) else " The system is back on its previous settings.")) from exc
         exp.verdict = verdict
         exp.status = "guard_reverted" if verdict.design == "guard_stopped" else "measured"
         self.ep.audit.write("verdict", experiment=exp.id, verdict=verdict.model_dump())
@@ -583,7 +585,7 @@ class Toolbox:
             outcome = runner.run_screen(screen, ScreenDesign(seed=seed, rows=rows))
         except RunnerError as exc:
             screen.gate_reasons = [str(exc)]
-            raise ToolError(f"{exc}. The system is back on its previous settings.") from exc
+            raise ToolError(f"{exc}." + ("" if "rollback also failed" in str(exc) else " The system is back on its previous settings.")) from exc
         screen.status = "stopped_by_guard" if outcome.status == "stopped_by_guard" else "measured"
         screen.result = outcome.result
         screen.windows_used = outcome.windows_used

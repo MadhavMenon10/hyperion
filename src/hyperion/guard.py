@@ -10,6 +10,7 @@ ACTIVE_FLOOR = 5.0
 LATENCY_METRICS = ("p50_us", "p99_us", "p999_us", "wr_p99_us", "wr_p999_us")
 WORKLOAD_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps")
 WINDOWS_IN_A_ROW = 2
+NET_ACTIVE_FLOOR_MBPS = 50.0
 
 
 @dataclass(frozen=True)
@@ -37,11 +38,16 @@ def watches_for(task: Task, baseline: list[WindowMetrics]) -> list[Watch]:
         if name == task.goal.tenant:
             continue
         picked = None
-        candidates = WORKLOAD_METRICS + ("throughput", "rps")
+        candidates = WORKLOAD_METRICS + ("vnet_mbps", "throughput", "rps")
         for metric in candidates:
             values = [v for m in baseline if (v := metric_value(m, name, metric)) is not None]
             if baseline and len(values) == len(baseline):
                 med = median(values)
+                if metric == "vnet_mbps":
+                    if med >= NET_ACTIVE_FLOOR_MBPS:
+                        picked = Watch(name, metric, "maximize")
+                        break
+                    continue
                 # The cpu_pct proxy keeps Decision 15's idle floor; real workload
                 # metrics count as active at any recorded value above zero.
                 active = med >= ACTIVE_FLOOR if metric == "throughput" else med > 0.0
@@ -80,9 +86,11 @@ def check_window(
     max_harm_pct: float,
     streak: dict[Watch, tuple[int, int]] | None = None,
     in_a_row: int = 1,
+    miss_floor: dict[str, float] | None = None,
 ) -> list[str]:
     runs = {} if streak is None else streak
-    harmed = [f"{name}.misses" for name, t in sorted(window.tenants.items()) if t.misses]
+    floor = miss_floor or {}
+    harmed = [f"{name}.misses" for name, t in sorted(window.tenants.items()) if t.misses and t.misses > floor.get(name, 0.0)]
     for w, base in means.items():
         value = metric_value(window, w.tenant, w.metric)
         if value is None or harm_pct(value, base, w.direction) <= max_harm_pct:
@@ -94,3 +102,12 @@ def check_window(
         if count >= in_a_row:
             harmed.append(f"{w.tenant}.{w.metric}")
     return harmed
+
+
+def miss_floor(control: list[WindowMetrics]) -> dict[str, float]:
+    floor: dict[str, float] = {}
+    for w in control:
+        for name, t in w.tenants.items():
+            if t.misses:
+                floor[name] = max(floor.get(name, 0.0), float(t.misses))
+    return floor

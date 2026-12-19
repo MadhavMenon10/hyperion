@@ -54,3 +54,15 @@ def _check_spec(spec: KnobSpec) -> None:
             raise ValueError(f"{spec.name}: int knobs need a step limit")
     if spec.kind == "enum" and not spec.choices:
         raise ValueError(f"{spec.name}: enum knobs need choices")
+
+
+APPLY_FIRST = ("emulator_pin",)
+APPLY_LAST = ("vhost_pin",)
+
+
+def apply_order(values):
+    def rank(item):
+        (knob, target), _ = item
+        return (0 if knob in APPLY_FIRST else 2 if knob in APPLY_LAST else 1, knob, target)
+
+    return sorted(values.items(), key=rank)

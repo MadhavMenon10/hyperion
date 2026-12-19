@@ -146,6 +146,20 @@ def check_vhost_within_emulator(changes: list[Change], current_values: dict[tupl
     return reasons
 
 
+def unknown_hypothesis(hid: str, state: EpisodeState) -> str:
+    known = ", ".join(sorted(state.hypotheses)) or "none yet"
+    return f"unknown hypothesis id: {hid}. Recorded ids: {known}. Call record_hypothesis first and use the id it returns"
+
+
+def no_op_changes(changes: list[Change], current_values: dict[tuple[str, str], KnobValue]) -> list[str]:
+    reasons = []
+    for c in changes:
+        current = current_values.get((c.knob, c.target))
+        if current is not None and str(current) == str(c.value):
+            reasons.append(f"{c.knob} on {c.target} is already {current}, so this change would do nothing")
+    return reasons
+
+
 def check_change_set(
     change_set: ChangeSet,
     catalog: Catalog,
@@ -161,12 +175,13 @@ def check_change_set(
     if missing:
         reasons.append(state.unknown_evidence_message(missing))
     if change_set.hypothesis_id not in state.hypotheses:
-        reasons.append(f"unknown hypothesis id: {change_set.hypothesis_id}")
+        reasons.append(unknown_hypothesis(change_set.hypothesis_id, state))
     pred = change_set.prediction
     if pred.tenant != "host" and pred.tenant not in task.tenants:
         reasons.append(f"prediction names unknown tenant {pred.tenant}")
     safety, restart_kinds = check_changes_safety(change_set.changes, catalog, state, current_values)
     reasons.extend(safety)
+    reasons.extend(no_op_changes(change_set.changes, current_values))
     if restart_kinds and not allow_restart:
         reasons.append("restart-only knobs must go through schedule_restart")
     if not restart_kinds and allow_restart:
@@ -199,13 +214,14 @@ def check_screen(
         reasons.append(state.unknown_evidence_message(missing))
     for hid in dict.fromkeys(hypothesis_ids):
         if hid not in state.hypotheses:
-            reasons.append(f"unknown hypothesis id: {hid}")
+            reasons.append(unknown_hypothesis(hid, state))
     keys = [(c.knob, c.target) for c in candidates]
     for key in dict.fromkeys(k for k in keys if keys.count(k) > 1):
         reasons.append(f"{key[0]}: listed twice for {key[1]}")
     for c in candidates:
         found, restart_kinds = check_changes_safety([c], catalog, state, current_values, max_changes=None)
         reasons.extend(found)
+        reasons.extend(no_op_changes([c], current_values))
         if restart_kinds:
             reasons.append(f"{c.knob}: {RESTART_ONLY_REFUSAL}")
     if reasons:

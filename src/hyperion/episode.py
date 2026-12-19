@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from hyperion.backend import Backend
+from hyperion.backend.system import BackendError
 from hyperion.budget import BudgetExceeded, estimate_tokens
 from hyperion.catalog import Catalog
 from hyperion.harness import EpisodeConfig, Harness
@@ -11,6 +12,7 @@ from hyperion.models import Task
 from hyperion.prompts import ENGINEER_NUDGE, engineer_system
 from hyperion.reviewer import Reviewer
 from hyperion.tools import Toolbox
+from hyperion.untrusted import clean_text
 
 __all__ = ["Episode", "EpisodeConfig"]
 
@@ -40,6 +42,23 @@ class Episode(Harness):
         self.messages: list[dict[str, Any]] = []
         self.system = engineer_system(self.config.screening)
 
+    def _current_config(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        runner = self.runner
+        if runner is None:
+            return out
+        for spec in self.catalog.all():
+            if spec.restart != "none" or spec.layer not in self.task.allowed_layers:
+                continue
+            for target in ["host"] if spec.target == "host" else sorted(self.task.tenants):
+                try:
+                    out[f"{spec.name}@{target}"] = runner.current_value(spec.name, target)
+                except KeyError:
+                    continue
+                except (BackendError, OSError, ValueError) as exc:
+                    out[f"{spec.name}@{target}"] = f"unavailable: {clean_text(str(exc))}"
+        return out
+
     def _opening(self) -> str:
         brief = {
             "task": self.task.description,
@@ -58,6 +77,8 @@ class Episode(Harness):
             },
             "baseline_means": self.baseline_summary(),
             "healthy_reference": self.healthy or "none for this testbed and workload",
+            "outside_healthy_range": self.healthy_flags(),
+            "current_config": self._current_config(),
         }
         return "New episode.\n" + json.dumps(brief, indent=1)
 

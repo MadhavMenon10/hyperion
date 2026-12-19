@@ -1,3 +1,4 @@
+import os
 import re
 from typing import Any
 
@@ -83,7 +84,44 @@ def _diskstats(text: str) -> dict[str, list[int]]:
 
 
 VM_ONLY = {"process_list", "app_stats"}
-HOST_ONLY = {"cgroup_cpu_stats", "thread_placement"}
+HOST_ONLY = {"cgroup_cpu_stats", "thread_placement", "host_top_threads"}
+TOP_THREADS = 15
+
+
+def _thread_stat(text: str) -> tuple[int, int, str]:
+    rest = text[text.rindex(")") + 2:].split()
+    return int(rest[11]) + int(rest[12]), int(rest[36]), text[text.index("(") + 1:text.rindex(")")]
+
+
+def _all_threads(read, listdir) -> dict[tuple[int, int], tuple[int, int, str]]:
+    out = {}
+    for pid in listdir("/proc/"):
+        if not pid.isdigit():
+            continue
+        try:
+            tids = listdir(f"/proc/{pid}/task/")
+        except OSError:
+            continue
+        for tid in tids:
+            if not tid.isdigit():
+                continue
+            try:
+                out[(int(pid), int(tid))] = _thread_stat(read(f"/proc/{pid}/task/{tid}/stat"))
+            except (OSError, ValueError, IndexError):
+                continue
+    return out
+
+
+def _exists(read, path: str) -> bool:
+    try:
+        read(path)
+    except OSError:
+        return False
+    return True
+
+
+def _cpu_pct(before: int, after: int, interval: float) -> float:
+    return round((after - before) / os.sysconf("SC_CLK_TCK") / interval * 100, 1)
 
 
 def run_probe(be, probe: str, target: str) -> dict[str, Any]:
@@ -166,12 +204,53 @@ def run_probe(be, probe: str, target: str) -> dict[str, Any]:
         return out
     if probe == "thread_placement":
         out = {}
+        helpers: dict[str, list[int]] = {}
         for t in sorted(be.config.domains):
             info = be.runner.run([be.config.virsh, "vcpuinfo", be.config.domains[t]])
             on = [int(x) for x in re.findall(r"^CPU:\s+(\d+)", info, re.M)]
             out[t] = {"vcpu_threads_on_cpus": on}
+            try:
+                m = re.search(r"\*:\s*([\d,\-]+)", be._virsh("emulatorpin", be.config.domains[t], "--live"))
+                out[t]["emulator_threads_allowed_cpus"] = m.group(1) if m else "unknown"
+            except (BackendError, OSError) as exc:
+                out[t]["emulator_threads_allowed_cpus"] = f"unavailable: {exc}"
+            try:
+                helpers[t] = be._vhost_pids(t)
+            except (BackendError, OSError, ValueError):
+                helpers[t] = []
+        first = {tid: read(f"/proc/{tid}/stat") for tids in helpers.values() for tid in tids if _exists(read, f"/proc/{tid}/stat")}
+        be.sleep(interval)
+        for t, tids in helpers.items():
+            vhost_rows: list[dict[str, Any]] = []
+            for tid in tids:
+                if tid not in first or not _exists(read, f"/proc/{tid}/stat"):
+                    continue
+                t0, _, comm = _thread_stat(first[tid])
+                t1, last, _ = _thread_stat(read(f"/proc/{tid}/stat"))
+                allowed = next((line.split(":", 1)[1].strip() for line in read(f"/proc/{tid}/status").splitlines() if line.startswith("Cpus_allowed_list:")), "unknown")
+                vhost_rows.append({"tid": tid, "name": comm, "allowed_cpus": allowed, "last_cpu": last, "cpu_pct": _cpu_pct(t0, t1, interval)})
+            out[t]["vhost_threads"] = vhost_rows
         out["topology"] = be.topology()
         return out
+    if probe == "host_top_threads":
+        owners = {}
+        for t in sorted(be.config.domains):
+            try:
+                owners[be._qemu_pid(t)] = t
+            except (BackendError, OSError, ValueError):
+                continue
+        first_seen = _all_threads(read, be.files.listdir)
+        be.sleep(interval)
+        second_seen = _all_threads(read, be.files.listdir)
+        top_rows: list[dict[str, Any]] = []
+        for key, (ticks, last, comm) in second_seen.items():
+            if key not in first_seen:
+                continue
+            pct = _cpu_pct(first_seen[key][0], ticks, interval)
+            if pct > 0:
+                top_rows.append({"name": comm, "pid": key[0], "tid": key[1], "owner": owners.get(key[0], "host"), "cpu_pct": pct, "last_cpu": last})
+        top_rows.sort(key=lambda r: -float(r["cpu_pct"]))
+        return {"interval_s": interval, "top_threads": top_rows[:TOP_THREADS]}
     if probe == "network_stats":
         a, b = (_netdev(t) for t in twice("/proc/net/dev"))
         rates = {i: {"rx_pkts_s": (v[0] - a.get(i, v)[0]) / interval, "rx_drop": v[1] - a.get(i, v)[1], "tx_pkts_s": (v[2] - a.get(i, v)[2]) / interval, "tx_drop": v[3] - a.get(i, v)[3]} for i, v in b.items() if i != "lo"}
