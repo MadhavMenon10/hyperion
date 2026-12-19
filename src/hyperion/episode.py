@@ -57,6 +57,7 @@ class Episode(Harness):
                 "noise_floor_pct": self.task.noise_floor_pct,
             },
             "baseline_means": self.baseline_summary(),
+            "healthy_reference": self.healthy or "none for this testbed and workload",
         }
         return "New episode.\n" + json.dumps(brief, indent=1)
 
