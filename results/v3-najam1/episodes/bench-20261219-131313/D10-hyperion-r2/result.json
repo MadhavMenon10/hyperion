@@ -1,0 +1,125 @@
+{
+ "episode_id": "D10-hyperion-r2",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no fault that tuning can fix, so I changed nothing and ran no experiments. t1's baseline wr_p999 is 54.9 \u00b5s. That is slightly above the healthy 12-window range of 31.6\u201345.3 \u00b5s, but it is small in absolute terms. t1's goal metric is mostly normal, and its p99.9 request latency is below the healthy mean. The one bad window (146 \u00b5s wr_p999, 2.5% steal) coincided with a brief burst of t2/t3 activity (E1, E10). t1's vCPUs and vhost thread sit on their pinned CPUs 1 and 3, and t2/t3 share CPU 2 (E2, E5). Interrupts are spread normally (E6), runqueue waits on t1's CPUs are modest (E7), and guest disk activity is light with no writeback backlog (E4). Host memory shows no swap, though it does show some compaction stalls (E9). Nothing in the evidence points to a specific cause, so a blind knob change would be a guess.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E9",
+   "E10"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No actionable fault: t1 write p99.9 deviation is small, and the single-window spike coincides with brief t2/t3 activity. Placement, interrupts, disk and runqueue show nothing abnormal.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E5",
+    "E6",
+    "E7",
+    "E10"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 70.47,
+    "after": 70.47
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -28.43,
+   "ci_low_pct": -28.43,
+   "ci_high_pct": -28.43,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 54.87,
+    "after": 70.47,
+    "loss_pct": 28.43
+   },
+   "t1.rps": {
+    "before": 2499.96,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 7,
+  "tool_calls": 13,
+  "experiments": 0,
+  "usd": 0.0771,
+  "coins": 0.0,
+  "tokens_in": 104914,
+  "tokens_out": 2247,
+  "elapsed_s": 393.7
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

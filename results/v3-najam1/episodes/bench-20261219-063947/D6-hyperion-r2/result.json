@@ -1,0 +1,355 @@
+{
+ "episode_id": "D6-hyperion-r2",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "memory",
+  "summary": "t1's p99 was 6226 us against a healthy 1057 us, and its p999 and CPU use were also well above healthy. The most likely cause is memory. t1's balloon is set to 512 MiB, so the guest has MemTotal of about 335 MB, MemAvailable near 0 and a swap-in rate around 1348 pages/s (E10, E11, E15, E17). pswpin and pswpout kept climbing over the episode, and the host itself was not swapping (E13). A CPU explanation looked weaker: the two t1 vCPUs share one SMT core (CPUs 1 and 3, E3, E6) and IPC was low (E9), but I have no healthy reference for that pinning. I ran five measured experiments and none showed a significant effect. Raising the balloon to 1024 MiB and to 1536 MiB, 1536 MiB with lower swappiness, and moving a vCPU to CPU 2 all returned no_change with very wide confidence intervals (X1, X2, X4, X6, X8). The windows were dominated by sporadic p99 spikes (E12). The safety gate capped balloon growth at +1024 MiB per step, and I did not try more than 1536 MiB. I committed nothing, so memory is still my best diagnosis, but I could not confirm it or fix it.",
+  "evidence_ids": [
+   "E10",
+   "E11",
+   "E15",
+   "E17",
+   "E12",
+   "X1",
+   "X2",
+   "X4",
+   "X6",
+   "X8"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 balloon shrunk to 512 MiB; guest swapping in (1348 pswpin/s) causes tail latency and extra CPU",
+   "cause_class": "memory",
+   "status": "open",
+   "evidence_ids": [
+    "E10",
+    "E11",
+    "E1"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "t1's two vCPUs share one physical core (SMT siblings 1,3), with IPC 0.62 and ~86ms runq wait on CPUs 1 and 3 while CPU 2 is idle; spreading across cores reduces contention",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E3",
+    "E4",
+    "E6",
+    "E9"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -4.06,
+    "ci_low_pct": -1071.61,
+    "ci_high_pct": 1333.16,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 5.65,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 92.77,
+    "ci_low_pct": -974.78,
+    "ci_high_pct": 1429.99,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.37,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 2048
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "cpu_pct",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vm_memory_mib: step 512 -> 2048 exceeds the step limit"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "cpu_pct",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 98.91,
+    "ci_low_pct": -968.64,
+    "ci_high_pct": 1436.13,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -16.45,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1536
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 10
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "guest_swappiness: step 50 -> 10 exceeds the step limit"
+   ]
+  },
+  {
+   "id": "X6",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1536
+    },
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 25
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 98.04,
+    "ci_low_pct": -969.51,
+    "ci_high_pct": 1435.26,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 3.04,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -51.88,
+    "ci_low_pct": -1119.42,
+    "ci_high_pct": 1285.34,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.22,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1474.02,
+    "after": 1474.02
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 36.73,
+   "ci_low_pct": 36.73,
+   "ci_high_pct": 36.73,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 6226.17,
+    "after": 1474.02,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "guest_swappiness@t1",
+  "vcpu_pin@t1",
+  "vm_memory_mib@t1"
+ ],
+ "budget": {
+  "llm_calls": 23,
+  "tool_calls": 29,
+  "experiments": 5,
+  "usd": 0.262,
+  "coins": 0.0,
+  "tokens_in": 376734,
+  "tokens_out": 11119,
+  "elapsed_s": 949.5
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

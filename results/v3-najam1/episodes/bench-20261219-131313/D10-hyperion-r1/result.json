@@ -1,0 +1,119 @@
+{
+ "episode_id": "D10-hyperion-r1",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "I found no persistent fault, so I changed nothing. Across windows 49-60, t1 wr_p999 stayed around 38-73 \u00b5s, which is close to the healthy range (E4). One window (61) spiked to 469 \u00b5s while t2 and t3 were briefly active and t1 steal rose to 2.5% (E1). That spike alone lifts the baseline mean to 50.2 \u00b5s, just above the healthy range of 12-window means (31.6-45.3 \u00b5s). A later snapshot showed wr_p999 at 47.9 \u00b5s, inside the healthy single-window range, with steal at 0.67% (E7). Disk stats show no writeback backlog (E2, E3). t1's vCPU, vhost and emulator threads sit on CPUs 1 and 3, away from t2 and t3 on CPU 2 (E5). The spike looks like a transient, and no knob change is justified.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E4",
+   "E5",
+   "E7"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No persistent fault: t1 write p99.9 is within healthy single-window range apart from one transient spike (window 61) coinciding with brief t2/t3 activity and steal; baseline mean is only marginally above healthy range.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E4",
+    "E7"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 66.11,
+    "after": 66.11
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -31.7,
+   "ci_low_pct": -31.7,
+   "ci_high_pct": -31.7,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 50.2,
+    "after": 66.11,
+    "loss_pct": 31.7
+   },
+   "t1.rps": {
+    "before": 2500.06,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 5,
+  "tool_calls": 10,
+  "experiments": 0,
+  "usd": 0.0657,
+  "coins": 0.0,
+  "tokens_in": 71977,
+  "tokens_out": 1648,
+  "elapsed_s": 383.5
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

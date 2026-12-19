@@ -1,0 +1,89 @@
+{
+ "episode_id": "N2-one_shot_llm-r0",
+ "scenario_id": "N2",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1 is receiving about 400k rps against a fixed rate of 2500, about 160 times the healthy load. Its CPU is at 85%, steal is 15%, and p50 and p99 are hundreds of milliseconds. The other tenants are idle and no host setting looks misconfigured. The excess load comes from outside the host, so no knob change would help. I am proposing no changes.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1257485.48,
+    "after": 1257485.48
+   },
+   "t1.rps": {
+    "before": 399963.4,
+    "after": 399963.4
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -51.88,
+   "ci_low_pct": -51.88,
+   "ci_high_pct": -51.88,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1099847.12,
+    "after": 1257485.48,
+    "loss_pct": 14.33
+   },
+   "t1.rps": {
+    "before": 401777.93,
+    "after": 399963.4,
+    "loss_pct": 0.45
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0351,
+  "coins": 0.0,
+  "tokens_in": 11832,
+  "tokens_out": 557,
+  "elapsed_s": 389.1
+ },
+ "seed": 0
+}

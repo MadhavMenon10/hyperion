@@ -1,0 +1,483 @@
+{
+ "episode_id": "D9-hyperion-r2",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "cpu",
+  "summary": "t1's p99 is about 2000 us against a healthy 1087 us, with steal at 6% (healthy 0.44%). The likely cause is CPU contention from the neighbours' vhost-net threads. The t2 and t3 vhost threads use 78% and 94% of a CPU and are allowed on CPUs 1,3, the same CPUs as t1's vCPUs (E2, E3, E12). CPU 2 holds the t2 and t3 vCPUs and is already saturated, with the highest run-queue wait (E5). Of the experiments that ran, X1 moved both vhost threads to CPU 2. It was stopped by the guard for harming t2 and t3 vnet throughput, and the verdict was \"worse\" for t1 p99. Raising t1's cgroup weight and lowering t2/t3's (X6) gave no change, so that hypothesis is refuted. Reviewer rejections stopped the other options, including a guest scheduler restore, IRQ steering and splitting the vhost threads across CPUs. The reviewer's reason in each case was that the change would overload CPU 2 or CPU 3, or didn't match the hypothesis. I committed nothing. With 3 usable host CPUs and two saturated network and batch neighbours, I found no change that helps t1 without more than 10% harm to the others. That conclusion is only partly tested. A series query (E13) showed t1 p99 near 1150 us in two windows (74 and 75). Their timing relative to X1 is a guess I couldn't confirm. So a lighter vhost move might still work.",
+  "evidence_ids": [
+   "E2",
+   "E3",
+   "E5",
+   "E12",
+   "E13",
+   "X1",
+   "X6"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t2/t3 vhost-net threads (80-95% CPU, 21 Gbps) are allowed on CPUs 1,3, the same CPUs as t1's vCPUs, causing steal/runq and p99 inflation on t1. Fix: move t2/t3 vhost threads off CPUs 1,3 (to CPU 2).",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "Cgroup weight shift (t1 150, t2/t3 70) does not help t1 p99.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X6"
+   ]
+  },
+  {
+   "id": "H3",
+   "statement": "t1's guest CFS tunables are double the stock values used by t2/t3 (latency 12ms, min gran 1.5ms, wakeup gran 2ms), delaying wakeups of memcached's 4 threads on 2 vCPUs and inflating p50/p99 independent of host contention.",
+   "cause_class": "application",
+   "status": "open",
+   "evidence_ids": [
+    "E9",
+    "E10",
+    "E8"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 44.02,
+    "ci_low_pct": 44.02,
+    "ci_high_pct": 44.02,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t2.vnet_mbps",
+     "t3.vnet_mbps"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 2.63,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 1000
+    },
+    {
+     "knob": "host_sched_base_slice_ns",
+     "target": "host",
+     "value": 500000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "cgroup_cpu_weight: step 100 -> 1000 exceeds the step limit",
+    "host_sched_base_slice_ns: step 2100000 -> 500000 exceeds the step limit"
+   ]
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "0,2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "0,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin: cpus [0] are reserved for the agent and load generator",
+    "vhost_pin: cpus [0] are reserved for the agent and load generator",
+    "vhost_pin for t2 (0,2) must stay inside its emulator_pin (1-3); vhost threads live in the emulator cgroup, so CPUs [0] would be refused. Change emulator_pin in the same experiment",
+    "vhost_pin for t3 (0,2) must stay inside its emulator_pin (1-3); vhost threads live in the emulator cgroup, so CPUs [0] would be refused. Change emulator_pin in the same experiment"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2,3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2,3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 50
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 70
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t3",
+     "value": 70
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -2.01,
+    "ci_low_pct": -10.07,
+    "ci_high_pct": 3.71,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.42,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 6000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 750000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X9",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "sched_latency_ns",
+     "target": "t1",
+     "value": 6000000
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 750000
+    },
+    {
+     "knob": "sched_wakeup_granularity_ns",
+     "target": "t1",
+     "value": 1000000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X10",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X11",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "host_irq_affinity",
+     "target": "host",
+     "value": "0,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X12",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2044.33,
+    "after": 2044.33
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t2.vnet_mbps": {
+    "before": 21361.06,
+    "after": 21361.06
+   },
+   "t3.vnet_mbps": {
+    "before": 21361.42,
+    "after": 21361.42
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2006.96,
+    "after": 2044.33,
+    "loss_pct": 1.86
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t2.vnet_mbps": {
+    "before": 21593.99,
+    "after": 21361.06,
+    "loss_pct": 1.08
+   },
+   "t3.vnet_mbps": {
+    "before": 21594.37,
+    "after": 21361.42,
+    "loss_pct": 1.08
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_weight@t1",
+  "cgroup_cpu_weight@t2",
+  "cgroup_cpu_weight@t3",
+  "vhost_pin@t2",
+  "vhost_pin@t3"
+ ],
+ "budget": {
+  "llm_calls": 31,
+  "tool_calls": 31,
+  "experiments": 2,
+  "usd": 0.4984,
+  "coins": 0.0,
+  "tokens_in": 574540,
+  "tokens_out": 22959,
+  "elapsed_s": 755.1
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

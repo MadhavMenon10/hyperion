@@ -1,0 +1,118 @@
+{
+ "episode_id": "N4-hyperion-r1",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's baseline p99 is 1073.8 us, inside the healthy range (1076.79 to 1098.19 for 12-window means, and slightly better). Its p50, rps and steal are also normal. The tenant-level deviations listed were negligible (cpu_pct 1.02x, p50 1.01x). The host-level deviations come from t2 running batch compute by design. t2 is pinned to CPU 2 and t1 to CPUs 1 and 3, so they don't share a CPU (E3, E4). The 12-window p99 series was flat at about 1050 to 1105 us, apart from one transient spike to 2906 us in window 61 (E2). A later snapshot showed p99 back at 1175 us with steal at 0.47% (E5). I found no persistent fault, so I made no changes and used no experiments.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No fault: t1 p99 is within healthy range; the neighbor t2 load is isolated on CPU 2 and the single p99 spike in window 61 was transient.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3",
+    "E5"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1084.75,
+    "after": 1084.75
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1073.8,
+    "after": 1084.75,
+    "loss_pct": 1.02
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 4,
+  "tool_calls": 7,
+  "experiments": 0,
+  "usd": 0.0587,
+  "coins": 0.0,
+  "tokens_in": 56547,
+  "tokens_out": 1117,
+  "elapsed_s": 402.8
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

@@ -1,0 +1,98 @@
+{
+ "episode_id": "N4-one_shot_llm-r1",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1 is healthy. Its p99 is 1078.57 \u00b5s, inside the healthy 12-window range of 1076.79\u20131098.19. Its p50, p999, rps, steal and CPU are also in range. The metrics outside the healthy range are the host CPU and run queue, which are explained by t2's CPU-bound batch load. t2 is pinned to host CPU 2, while t1 is pinned to CPUs 1 and 3, so the two don't contend. Nothing needs to change.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1080.82,
+    "after": 1080.82
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1078.57,
+    "after": 1080.82,
+    "loss_pct": 0.21
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.84,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0316,
+  "coins": 0.0,
+  "tokens_in": 11211,
+  "tokens_out": 360,
+  "elapsed_s": 387.8
+ },
+ "seed": 1
+}

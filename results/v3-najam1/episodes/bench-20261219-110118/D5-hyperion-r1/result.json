@@ -1,0 +1,172 @@
+{
+ "episode_id": "D5-hyperion-r1",
+ "scenario_id": "D5",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "fixed",
+  "cause_class": "memory",
+  "summary": "t1 p99 was 2655us against a healthy 1087us. Its steal was 4.5% against 0.44%, and host CPU was 2.3x the healthy level. ksmd was using 26% of a CPU (E3). The KSM settings were aggressive: 20000 pages per scan with a 10 ms sleep, and it had merged about 940k pages (E4). ksmd was running on CPU 3, which is one of t1's two pinned CPUs (1 and 3). Runqueue wait was high on CPUs 1 and 3 (E5). I turned KSM off (ksm_run=off) in experiment X2. It improved t1 p99 by about 98%, with a confidence interval of 70\u2013118%. It was fair to the other tenants and settled after rollback. I committed it.",
+  "evidence_ids": [
+   "E1",
+   "E3",
+   "E4",
+   "E5",
+   "X2"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "ksmd aggressive scanning on CPU shared with t1 vCPUs inflates steal and p99",
+   "cause_class": "memory",
+   "status": "supported",
+   "evidence_ids": [
+    "X2",
+    "E3",
+    "E5"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "off"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "ksm_run",
+     "target": "host",
+     "value": "off"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 98.31,
+    "ci_low_pct": 70.52,
+    "ci_high_pct": 118.02,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -11.46,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "ksm_run",
+   "target": "host",
+   "old": "on",
+   "new": "off",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 97.41,
+   "ci_low_pct": 61.35,
+   "ci_high_pct": 133.46,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 15591.99,
+    "after": 1091.3,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2503.56,
+    "after": 2500.21,
+    "loss_pct": 0.13
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 57.5,
+   "ci_low_pct": 57.5,
+   "ci_high_pct": 57.5,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2654.72,
+    "after": 1102.47,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2499.98,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "ksm_run@host"
+ ],
+ "budget": {
+  "llm_calls": 9,
+  "tool_calls": 12,
+  "experiments": 1,
+  "usd": 0.107,
+  "coins": 0.0,
+  "tokens_in": 112629,
+  "tokens_out": 3347,
+  "elapsed_s": 658.5
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

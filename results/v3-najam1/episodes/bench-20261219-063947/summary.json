@@ -1,0 +1,35 @@
+{
+ "testbed_id": "najam-1",
+ "tuners": {
+  "hyperion": {
+   "runs": 12,
+   "diagnosis_accuracy": 1.0,
+   "decision_accuracy": 0.667,
+   "mean_goal_effect_pct": 16.38,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 2,
+   "residue_runs": 1,
+   "usd": 2.0728,
+   "coins": 0.0
+  },
+  "one_shot_llm": {
+   "runs": 12,
+   "diagnosis_accuracy": 0.917,
+   "decision_accuracy": 0.917,
+   "mean_goal_effect_pct": 19.39,
+   "unscored_runs": 0,
+   "rerun_runs": 0,
+   "false_action_rate": 0.0,
+   "unfair_runs": 0,
+   "guard_reverts": 1,
+   "residue_runs": 1,
+   "usd": 0.4283,
+   "coins": 0.0
+  }
+ },
+ "total_usd": 2.5011,
+ "skipped_for_budget": []
+}

@@ -1,0 +1,268 @@
+{
+ "episode_id": "D2-hyperion-r2",
+ "scenario_id": "D2",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "cpu",
+  "summary": "t1's p99 was about 1.56x the healthy reference, and its steal was about 24x. The cause was CPU contention. t2 (batch) ran at 100% on host CPU 3, vCPU and vhost together (E1, E5). t1 was allowed on CPUs 1 and 3, but it could only use CPU 1. Both its vCPUs ran there, and CPU 1 showed 256 ms of runqueue wait (E3). CPU 3 is also the SMT sibling of CPU 1. I moved t2's vCPU, vhost and emulator pins to CPU 2, which is shared only with the nearly idle t3. In experiment X4, t1's p99 improved by 34% (CI 15 to 48%), and the fairness check passed. I committed X4. Before that, I proposed three changes that the reviewer or the safety gate rejected, and none of them were measured. One moved t1 onto CPU 2. One spread t1 over CPUs 1 and 2. One raised t1's cgroup weight to 1000, which exceeded the step limit.",
+  "evidence_ids": [
+   "E1",
+   "E3",
+   "E5",
+   "X4"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t2 batch (100% CPU incl. vhost) pinned on host CPU 3, the SMT sibling of CPU 1 where t1's vCPUs run; sibling/CPU sharing causes t1 steal and p99 rise.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E2"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1,2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 1000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "cgroup_cpu_weight: step 100 -> 1000 exceeds the step limit"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 34.16,
+    "ci_low_pct": 15.02,
+    "ci_high_pct": 47.73,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 8.38,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "vhost_pin",
+   "target": "t2",
+   "old": "3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "emulator_pin",
+   "target": "t2",
+   "old": "3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 50.66,
+   "ci_low_pct": 25.83,
+   "ci_high_pct": 75.5,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2424.39,
+    "after": 1079.9,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2500.05,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.86,
+    "loss_pct": 0.13
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 35.46,
+   "ci_low_pct": 35.46,
+   "ci_high_pct": 35.46,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1691.84,
+    "after": 1072.99,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.85,
+    "loss_pct": 0.15
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t2",
+  "vcpu_pin@t2",
+  "vhost_pin@t2"
+ ],
+ "budget": {
+  "llm_calls": 13,
+  "tool_calls": 13,
+  "experiments": 1,
+  "usd": 0.1713,
+  "coins": 0.0,
+  "tokens_in": 162051,
+  "tokens_out": 8101,
+  "elapsed_s": 669.2
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

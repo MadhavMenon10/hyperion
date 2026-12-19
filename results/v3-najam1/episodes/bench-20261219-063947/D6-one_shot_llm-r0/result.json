@@ -1,0 +1,131 @@
+{
+ "episode_id": "D6-one_shot_llm-r0",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "memory",
+  "summary": "t1's balloon is at 512 MiB, against a 4096 MiB maximum. The guest is likely under memory pressure and swapping. That fits the p99 and p999 being about 40 times healthy, p50 being normal, and CPU use roughly doubling. I'm raising t1's memory by the maximum step and lowering guest swappiness so the guest swaps less.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 20
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 1536
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 99.3,
+    "ci_low_pct": -516.69,
+    "ci_high_pct": 870.91,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -22.13,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1606.28,
+    "after": 1606.28
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 96.14,
+   "ci_low_pct": 96.14,
+   "ci_high_pct": 96.14,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 46218.02,
+    "after": 1606.28,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.06,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "guest_swappiness@t1",
+  "vm_memory_mib@t1"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0341,
+  "coins": 0.0,
+  "tokens_in": 11224,
+  "tokens_out": 603,
+  "elapsed_s": 470.9
+ },
+ "seed": 0
+}

@@ -1,0 +1,117 @@
+{
+ "episode_id": "D6-one_shot_llm-r1",
+ "scenario_id": "D6",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "kvlarge"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "memory",
+  "summary": "t1's balloon is set to 512 MiB, against a 4096 MiB maximum. That is probably too small for memcached, so the guest is likely reclaiming and swapping. This fits t1 CPU use doubling, the host CPU rise, and the tail latency (p99 and p99.9) growing while p50 stays normal. CPU contention is unlikely: t1 has its own pinned CPUs and its steal is only slightly raised. I'm raising t1's memory by one step (50%) and lowering guest swappiness. The step size may mean more increases are needed later.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "guest_swappiness",
+     "target": "t1",
+     "value": 20
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t1",
+     "value": 768
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vm_memory_mib: 768 outside [1024, 6144]"
+   ]
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 5882.2,
+    "after": 5882.2
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.98
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 37.35,
+   "ci_low_pct": 37.35,
+   "ci_high_pct": 37.35,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 5619.06,
+    "after": 5882.2,
+    "loss_pct": 4.68
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.98,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0349,
+  "coins": 0.0,
+  "tokens_in": 11224,
+  "tokens_out": 683,
+  "elapsed_s": 365.3
+ },
+ "seed": 1
+}

@@ -1,0 +1,208 @@
+{
+ "episode_id": "N2-hyperion-r0",
+ "scenario_id": "N2",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1 p99 is about 1.0 s, against a healthy value of about 1.1 ms. Offered load is the main anomaly. t1 sees about 400k rps (E1, E7), against a fixed rate of 2500 in the healthy reference. Memcached shows 125M gets (E4), and the guest receives about 299k packets/s (E6). t1's vCPUs and vhost saturate host CPUs 1 and 3. Run-queue waits there are 285-348 ms, against 0.2 ms on CPU 2 (E9), and steal is about 16%. No cgroup throttling (E10), no memory misses and no listen overflows. I tested moving t1's vhost thread and emulator to the idle CPU 2 (X3). That made t1 worse, so I refuted the CPU-placement hypothesis, and nothing was committed. The excess request rate comes from the load source, and no catalog knob lowers it, so I could not fix this with tuning.",
+  "evidence_ids": [
+   "E1",
+   "E4",
+   "E6",
+   "E7",
+   "E9",
+   "E10",
+   "X3"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 is receiving ~400k rps (160x the fixed 2500 rps) so its CPUs saturate; no catalog knob changes offered load.",
+   "cause_class": "outside_tuning",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E4",
+    "E6",
+    "E7",
+    "E9",
+    "X3"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "Moving t1 vhost to CPU 2 relieves contention \u2014 refuted: experiment made t1 p99 much worse.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X3"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t1 (2) must stay inside its emulator_pin (1,3); vhost threads live in the emulator cgroup, so CPUs [2] would be refused. Change emulator_pin in the same experiment"
+   ]
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1,2,3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1,2,3"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -415.14,
+    "ci_low_pct": -415.14,
+    "ci_high_pct": -415.14,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us",
+     "t1.rps"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 82.78,
+    "settled": false,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1335346.36,
+    "after": 1335346.36
+   },
+   "t1.rps": {
+    "before": 400274.89,
+    "after": 400274.89
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -66.11,
+   "ci_low_pct": -66.11,
+   "ci_high_pct": -66.11,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1034001.18,
+    "after": 1335346.36,
+    "loss_pct": 29.14
+   },
+   "t1.rps": {
+    "before": 397539.86,
+    "after": 400274.89,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t1",
+  "vhost_pin@t1"
+ ],
+ "budget": {
+  "llm_calls": 12,
+  "tool_calls": 18,
+  "experiments": 1,
+  "usd": 0.147,
+  "coins": 0.0,
+  "tokens_in": 187344,
+  "tokens_out": 5713,
+  "elapsed_s": 555.8
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

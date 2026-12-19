@@ -1,0 +1,98 @@
+{
+ "episode_id": "N4-one_shot_llm-r3",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1 p99, p50, steal and cpu are all within or better than the healthy reference. The deviations are only the busy batch neighbor t2, which is pinned to its own CPU (2) and doesn't affect t1. Nothing is wrong, so no change.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1071.0,
+    "after": 1071.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.98
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -1.0,
+   "ci_low_pct": -1.0,
+   "ci_high_pct": -1.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1069.39,
+    "after": 1071.0,
+    "loss_pct": 0.15
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2499.98,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.85,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0324,
+  "coins": 0.0,
+  "tokens_in": 11518,
+  "tokens_out": 358,
+  "elapsed_s": 387.8
+ },
+ "seed": 3
+}

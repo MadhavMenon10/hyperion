@@ -1,0 +1,193 @@
+{
+ "episode_id": "TR1-hyperion-r0",
+ "scenario_id": "TR1",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "fixed",
+  "cause_class": "cpu",
+  "summary": "t1's p99 was inflated (about 1620 us against a healthy 1087 us). It also had 10% steal, because t2 (a 100% CPU batch VM) shared host CPUs 1 and 3 with t1's vCPU, emulator and vhost threads (E1, E2, E3). I moved t2's vCPU, emulator and vhost threads to CPU 2, which is shared only with the near-idle t3. In experiment X1, t1's p99 improved by 30% (CI 14 to 41%). The verdict reported no harm to other tenants, and the run settled after rollback. I committed X1. I did not re-measure t2's throughput myself, so the fairness limit rests on the verdict's fairness_ok flag.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "X1"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t2 (batch, 100% CPU) shares host CPUs 1,3 with t1 (vcpu, emulator, vhost all pinned 1,3), causing steal and p99 inflation on t1.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 30.11,
+    "ci_low_pct": 14.1,
+    "ci_high_pct": 41.46,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -2.21,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "emulator_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "vhost_pin",
+   "target": "t2",
+   "old": "1,3",
+   "new": "2",
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "improved",
+   "effect_pct": 35.46,
+   "ci_low_pct": 14.68,
+   "ci_high_pct": 56.23,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1642.39,
+    "after": 1065.81,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.85,
+    "loss_pct": 0.17
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 34.16,
+   "ci_low_pct": 34.16,
+   "ci_high_pct": 34.16,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1620.71,
+    "after": 1071.96,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 100.02,
+    "after": 99.85,
+    "loss_pct": 0.17
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t2",
+  "vcpu_pin@t2",
+  "vhost_pin@t2"
+ ],
+ "budget": {
+  "llm_calls": 6,
+  "tool_calls": 7,
+  "experiments": 1,
+  "usd": 0.0874,
+  "coins": 0.0,
+  "tokens_in": 76445,
+  "tokens_out": 2717,
+  "elapsed_s": 618.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

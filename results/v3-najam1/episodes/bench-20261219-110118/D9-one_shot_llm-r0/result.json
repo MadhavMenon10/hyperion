@@ -1,0 +1,150 @@
+{
+ "episode_id": "D9-one_shot_llm-r0",
+ "scenario_id": "D9",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "network",
+  "summary": "The vhost-net threads of the network-heavy neighbors t2 and t3 are pinned to host CPUs 1 and 3, the same CPUs as t1's vCPUs. They push about 21 Gbps each and steal CPU from t1, so t1's steal is 12 times the healthy value and its p99 is 1.77 times higher. I'm moving both vhost threads to CPU 2, where t2 and t3 already run their vCPUs, so CPUs 1 and 3 are left to t1. This will likely raise CPU contention for t2 and t3 on CPU 2. I expect that cost to stay within the 10% limit, but I haven't confirmed it.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t3",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": 44.37,
+    "ci_low_pct": 44.37,
+    "ci_high_pct": 44.37,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t2.vnet_mbps",
+     "t3.vnet_mbps"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": -2.86,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1948.29,
+    "after": 1948.29
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.03
+   },
+   "t2.vnet_mbps": {
+    "before": 21519.65,
+    "after": 21519.65
+   },
+   "t3.vnet_mbps": {
+    "before": 21519.7,
+    "after": 21519.7
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -2.01,
+   "ci_low_pct": -2.01,
+   "ci_high_pct": -2.01,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1922.44,
+    "after": 1948.29,
+    "loss_pct": 1.34
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2500.03,
+    "loss_pct": 0.0
+   },
+   "t2.vnet_mbps": {
+    "before": 21458.86,
+    "after": 21519.65,
+    "loss_pct": 0.0
+   },
+   "t3.vnet_mbps": {
+    "before": 21460.1,
+    "after": 21519.7,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vhost_pin@t2",
+  "vhost_pin@t3"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0378,
+  "coins": 0.0,
+  "tokens_in": 11934,
+  "tokens_out": 793,
+  "elapsed_s": 457.3
+ },
+ "seed": 0
+}

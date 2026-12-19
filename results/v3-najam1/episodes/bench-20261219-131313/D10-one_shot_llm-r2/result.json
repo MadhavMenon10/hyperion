@@ -1,0 +1,100 @@
+{
+ "episode_id": "D10-one_shot_llm-r2",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's write latency is essentially healthy. wr_p50 is 2.75 us and wr_p99 is 13.4 us, both normal. wr_p999 is 47.9 us. That is only slightly above the healthy 12-window range of 31.6 to 45.3 us, and it is inside the single-window range of 29 to 48.4 us. CPU, steal, throughput and the other tenants all match the healthy reference. t1 has dedicated pinned CPUs. I see no sign of a fault, so I'm making no changes.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 54.67,
+    "after": 54.67
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -14.12,
+   "ci_low_pct": -14.12,
+   "ci_high_pct": -14.12,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 47.9,
+    "after": 54.67,
+    "loss_pct": 14.12
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0349,
+  "coins": 0.0,
+  "tokens_in": 11403,
+  "tokens_out": 640,
+  "elapsed_s": 368.5
+ },
+ "seed": 2
+}

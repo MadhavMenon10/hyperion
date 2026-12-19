@@ -1,0 +1,12 @@
+2026-12-19T06:39:43Z v3 start commit=88718e5 branch=najam/v3
+2026-12-19T06:39:46Z credit check: CREDIT_OK
+2026-12-19T06:39:46Z healthy reference loads
+2026-12-19T06:39:46Z v3-dev start: scenarios/d2.yaml scenarios/tr1.yaml scenarios/n2.yaml scenarios/d6.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-19T11:01:18Z v3-dev done rc=0
+2026-12-19T11:01:18Z v3-ho-p99 start: scenarios/d5.yaml scenarios/d9.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-19T13:13:13Z v3-ho-p99 done rc=0
+2026-12-19T13:13:13Z v3-ho-fio start: scenarios/d10.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-19T14:12:14Z v3-ho-fio done rc=0
+2026-12-19T14:12:14Z v3-ho-n4 start: scenarios/n4.yaml tuners=hyperion one_shot_llm repeats=5
+2026-12-19T15:25:53Z v3-ho-n4 done rc=0
+2026-12-19T15:25:53Z v3 all done

@@ -1,0 +1,105 @@
+{
+ "episode_id": "N4-hyperion-r4",
+ "scenario_id": "N4",
+ "testbed_id": "najam-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's baseline p99 is 1078 us, inside the healthy range of 1077-1098 us. Its p50, rps, steal and cpu are also at healthy levels. The 2830 us p99 in window 61 was a single transient spike. The p99 series over the previous 12 windows was steady at about 1040-1110 us (E2). Window 63 was back near normal at 1200 us, with steal at 0.51% (E5). The host-level deviations come from t2's batch load, which runs 100% on CPU 2 by design. t1's vCPUs, vhost and emulator threads are pinned to CPUs 1 and 3, which are separate from t2 and t3's CPU 2 (E3, E4). I found no contention or fault that a knob change would fix, so I made no changes.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1070.55,
+    "after": 1070.55
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t2.throughput": {
+    "before": 99.84,
+    "after": 99.84
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1078.03,
+    "after": 1070.55,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.85,
+    "after": 99.84,
+    "loss_pct": 0.01
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 4,
+  "tool_calls": 6,
+  "experiments": 0,
+  "usd": 0.0562,
+  "coins": 0.0,
+  "tokens_in": 55875,
+  "tokens_out": 927,
+  "elapsed_s": 397.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

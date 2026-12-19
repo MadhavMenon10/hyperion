@@ -1,0 +1,162 @@
+{
+ "episode_id": "D10-one_shot_llm-r0",
+ "scenario_id": "D10",
+ "testbed_id": "najam-1",
+ "tuner": "one_shot_llm",
+ "workloads": [
+  "fio"
+ ],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "improved",
+  "cause_class": "disk",
+  "summary": "t1's guest dirty ratios are 0. That is below the valid minimum of 1 and differs from the stock 10/20 that t2 and t3 use. It plausibly forces writeback to run constantly, and t1's write p99.9 is 1.38x the healthy mean (51.87 vs 37.46 \u00b5s), just above the healthy range of 12-window means. I'm moving both ratios toward the stock values, within the per-step limits. Nothing else looks abnormal: t1's read-side latency and CPU steal are in the healthy range.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "committed",
+   "changes": [
+    {
+     "knob": "vm_dirty_background_ratio",
+     "target": "t1",
+     "value": 5
+    },
+    {
+     "knob": "vm_dirty_ratio",
+     "target": "t1",
+     "value": 10
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "wr_p999_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "improved",
+    "effect_pct": 99.64,
+    "ci_low_pct": 45.18,
+    "ci_high_pct": 172.66,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 54127.48,
+    "settled": false,
+    "statistic": "window_mean",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "vm_dirty_background_ratio",
+   "target": "t1",
+   "old": 0,
+   "new": 5,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "vm_dirty_ratio",
+   "target": "t1",
+   "old": 0,
+   "new": 10,
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 99.79,
+   "ci_low_pct": 0.59,
+   "ci_high_pct": 199.0,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.wr_p999_us": {
+    "before": 18802.28,
+    "after": 38.73,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.04,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 0.52,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 29.49,
+   "ci_low_pct": 29.49,
+   "ci_high_pct": 29.49,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.wr_p999_us": {
+    "before": 51.87,
+    "after": 36.58,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   },
+   "t1.wr_mbps": {
+    "before": 4.0,
+    "after": 4.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vm_dirty_background_ratio@t1",
+  "vm_dirty_ratio@t1"
+ ],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 1,
+  "usd": 0.0351,
+  "coins": 0.0,
+  "tokens_in": 11200,
+  "tokens_out": 708,
+  "elapsed_s": 641.0
+ },
+ "seed": 0
+}
