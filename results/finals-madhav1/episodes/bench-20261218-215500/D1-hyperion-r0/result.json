@@ -1,0 +1,212 @@
+{
+ "episode_id": "D1-hyperion-r0",
+ "scenario_id": "D1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "cpu",
+  "summary": "t1 has a cgroup CPU cap of 12% of its vCPUs (cpu.max 24000/100000), close to its own usage of about 12%. It was throttled 2361 times and then 2951 times, for 32 to 38 s in total (E4, E8, E12). Its p99 is about 11 ms against a p50 of 0.6 ms. Raising the cap to 18% (the largest allowed step) looks like it helps. In the time series, one block of 6 windows in each of X1 and X2 shows p99 near 1.0 to 1.1 ms. The other windows range from about 5 to 28 ms (E9, E11). Each of the three experiments (X1 to X3) reported about 80 to 92% effect, but the confidence intervals were very wide, from about -80% to +260%. The verdicts were \"no_change\", so I could not commit anything, and no change is left in place. The host has no other contention. Runqueue delay is modest, t2 and t3 sit on CPU 2, and the interrupts are ordinary timer interrupts (E5, E7). My conclusion is that the quota throttling is the likely cause, but it is not statistically confirmed. A larger cap, applied in several steps, is the fix I would apply.",
+  "evidence_ids": [
+   "E4",
+   "E8",
+   "E9",
+   "E11",
+   "E12",
+   "X1",
+   "X2",
+   "X3"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 cgroup CPU quota (24% of a CPU) throttles t1 (2361 throttles, 32s throttled), causing p99 tail latency.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E4",
+    "E5"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 18
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 92.25,
+    "ci_low_pct": -81.03,
+    "ci_high_pct": 264.74,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -84.9,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 18
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 80.83,
+    "ci_low_pct": -92.45,
+    "ci_high_pct": 253.32,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -17.51,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 18
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 90.35,
+    "ci_low_pct": -82.92,
+    "ci_high_pct": 262.84,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -55.74,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 15246.01,
+    "after": 15246.01
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -37.49,
+   "ci_low_pct": -37.49,
+   "ci_high_pct": -37.49,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 10992.81,
+    "after": 15246.01,
+    "loss_pct": 38.69
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t1",
+  "cgroup_cpu_weight@t1"
+ ],
+ "budget": {
+  "llm_calls": 14,
+  "tool_calls": 19,
+  "experiments": 3,
+  "usd": 0.1356,
+  "coins": 0.0,
+  "tokens_in": 129805,
+  "tokens_out": 6848,
+  "elapsed_s": 709.4
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

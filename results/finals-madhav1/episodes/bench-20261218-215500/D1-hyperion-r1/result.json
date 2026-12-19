@@ -1,0 +1,163 @@
+{
+ "episode_id": "D1-hyperion-r1",
+ "scenario_id": "D1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1 had p99 of about 13-19 ms and steal of about 9% in the baseline windows (E1, E9, E10). From window 72 on, p99 dropped to about 1.1 ms and steal to under 1% (E9, E10, E11). The quota was still 12% (E12), so the recovery was not caused by any knob change. I hypothesised that the 12% cgroup cpu.max was throttling t1 (E5), but the one experiment I ran (X1, quota 12 to 32) returned no_change with a CI spanning zero. The drop therefore appears to be a transient condition that cleared by itself, and I could not tie it to a tunable cause. A repeat experiment was rejected by the reviewer. I committed no changes. t1's throttle counter was still rising during the recovered period (E13), so the 12% quota may be worth revisiting if the tail latency comes back.",
+  "evidence_ids": [
+   "E5",
+   "E9",
+   "E10",
+   "E11",
+   "E12",
+   "E13",
+   "X1"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "Quota throttling is the cause of t1's high p99. Refuted: p99 fell from ~15 ms to ~1.1 ms with the quota still at 12%, and the quota change in X1 showed no significant effect.",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X1",
+    "E9",
+    "E11",
+    "E12"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 32
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 90.35,
+    "ci_low_pct": -21.92,
+    "ci_high_pct": 202.11,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -88.86,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 32
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 4201.1,
+    "after": 4201.1
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 64.82,
+   "ci_low_pct": 64.82,
+   "ci_high_pct": 64.82,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 19124.92,
+    "after": 4201.1,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t1"
+ ],
+ "budget": {
+  "llm_calls": 12,
+  "tool_calls": 19,
+  "experiments": 1,
+  "usd": 0.1056,
+  "coins": 0.0,
+  "tokens_in": 111479,
+  "tokens_out": 4882,
+  "elapsed_s": 518.3
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

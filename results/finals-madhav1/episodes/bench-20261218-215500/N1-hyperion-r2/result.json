@@ -1,0 +1,100 @@
+{
+ "episode_id": "N1-hyperion-r2",
+ "scenario_id": "N1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's p99 is stable at about 1.1 ms (E11) and matches the baseline mean of 1092 us (E1). t1 steal is 0.44% and its rate holds at 2500 rps. I found no cgroup throttling (E8), no host memory pressure or swap (E9), no packet drops, retransmits or listen overflows (E10), and no interrupt skew (E7). Runqueue waits are small (E5). t2 and t3 are nearly idle, and t1 has its own pinned CPUs 1 and 3 (E2, E3). I found no cause to act on, so I ran no experiments and changed nothing.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E5",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "E11"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1089.32,
+    "after": 1089.32
+   },
+   "t1.rps": {
+    "before": 2500.02,
+    "after": 2500.02
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 0.99,
+   "ci_low_pct": 0.99,
+   "ci_high_pct": 0.99,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1091.78,
+    "after": 1089.32,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.97,
+    "after": 2500.02,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 5,
+  "tool_calls": 13,
+  "experiments": 0,
+  "usd": 0.0457,
+  "coins": 0.0,
+  "tokens_in": 42097,
+  "tokens_out": 1693,
+  "elapsed_s": 402.5
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

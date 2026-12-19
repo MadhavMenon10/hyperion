@@ -1,0 +1,344 @@
+{
+ "episode_id": "X1-hyperion-r2",
+ "scenario_id": "X1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "cpu",
+  "summary": "Cause: CPU contention on t1's pinned CPUs. t1 steal is ~10% and p99 is ~1.7ms at baseline. t2 is a 100%-CPU batch VM pinned to CPU 3, which is also in t1's pin set (1,3) (E1, E2, E3, E5). Both t1 vCPU threads were seen on CPU 1, which had 251ms of runqueue wait (E3, E4). My mechanism is only partly established: the reviewer noted that E3 and E4 point at t1's two vCPUs queuing on CPU 1 rather than at t2 directly. Measured: moving t2's vCPU to CPU 2 (shared only with near-idle t3) was run three times (X1, X2, X9). In every treatment window t1 steal fell from ~10% to ~0.4% and p99 from ~1700us to ~1060us (E10, E11). However, the harness verdict was \"no_change\" each time (effect ~35%, CI -30% to +100%, 6 windows per arm). The reviewer also rejected the other variants I proposed (X4\u2013X7), and the safety gate rejected pinning helper threads to CPU 0 (X8). Because no experiment verdict was \"improved\", I committed nothing. My recommendation is vcpu_pin t2=2, but it is not statistically confirmed by the harness.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E10",
+   "E11",
+   "X1",
+   "X2",
+   "X9"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t2 (100% CPU batch) is pinned to CPU 3, which is also one of t1's vCPU pins (1,3); causes t1 steal ~10% and tail latency.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E1",
+    "E2",
+    "E3"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 37.97,
+    "ci_low_pct": -27.63,
+    "ci_high_pct": 103.28,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -4.86,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 35.46,
+    "ci_low_pct": -30.15,
+    "ci_high_pct": 100.76,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -6.36,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 150
+    },
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t2",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "0"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "0"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "emulator_pin: cpus [0] are reserved for the agent and load generator",
+    "vhost_pin: cpus [0] are reserved for the agent and load generator"
+   ]
+  },
+  {
+   "id": "X9",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "steal_pct",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 35.46,
+    "ci_low_pct": -30.15,
+    "ci_high_pct": 100.76,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 1.4,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1637.98,
+    "after": 1637.98
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 4.85,
+   "ci_low_pct": 4.85,
+   "ci_high_pct": 4.85,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1822.49,
+    "after": 1637.98,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vcpu_pin@t2"
+ ],
+ "budget": {
+  "llm_calls": 25,
+  "tool_calls": 26,
+  "experiments": 3,
+  "usd": 0.3216,
+  "coins": 0.0,
+  "tokens_in": 274205,
+  "tokens_out": 17713,
+  "elapsed_s": 784.0
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

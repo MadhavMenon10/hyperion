@@ -1,0 +1,314 @@
+{
+ "episode_id": "N3-bayes_opt-r0",
+ "scenario_id": "N3",
+ "testbed_id": "madhav-1",
+ "tuner": "bayes_opt",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t3",
+     "value": 5000
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 650000
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "1-3"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -6.15,
+    "ci_low_pct": -34.11,
+    "ci_high_pct": 14.62,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -12.67,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "net_busy_poll",
+     "target": "t1",
+     "value": 25
+    },
+    {
+     "knob": "sched_min_granularity_ns",
+     "target": "t1",
+     "value": 500000
+    },
+    {
+     "knob": "vm_memory_mib",
+     "target": "t3",
+     "value": 1024
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -25.99,
+    "ci_low_pct": -25.99,
+    "ci_high_pct": -25.99,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 4.94,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "host_swappiness",
+     "target": "host",
+     "value": 20
+    },
+    {
+     "knob": "net_wmem_max",
+     "target": "t2",
+     "value": 851968
+    },
+    {
+     "knob": "sched_migration_cost_ns",
+     "target": "t2",
+     "value": 150000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -5.1,
+    "ci_low_pct": -33.06,
+    "ci_high_pct": 15.67,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 0.77,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X4",
+   "status": "guard_reverted",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_max_pct",
+     "target": "t1",
+     "value": 50
+    },
+    {
+     "knob": "net_netdev_max_backlog",
+     "target": "t2",
+     "value": 5000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "worse",
+    "effect_pct": -1484.03,
+    "ci_low_pct": -1484.03,
+    "ci_high_pct": -1484.03,
+    "windows_per_arm": 2,
+    "fairness_ok": false,
+    "harmed_tenants": [
+     "t1.p99_us"
+    ],
+    "design": "guard_stopped",
+    "residue_pct": 3.51,
+    "settled": true,
+    "statistic": "window_mean",
+    "calibration": "default"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "net_busy_poll",
+     "target": "t2",
+     "value": 50
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": -2.01,
+    "ci_low_pct": -29.97,
+    "ci_high_pct": 18.76,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -5.17,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "1-2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t1 (2) must stay inside its emulator_pin (1,3); vhost threads live in the emulator cgroup, so CPUs [2] would be refused. Change emulator_pin in the same experiment"
+   ]
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2963.73,
+    "after": 2963.73
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 1.97,
+   "ci_low_pct": 1.97,
+   "ci_high_pct": 1.97,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2981.1,
+    "after": 2963.73,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "cgroup_cpu_max_pct@t1",
+  "host_swappiness@host",
+  "net_busy_poll@t1",
+  "net_busy_poll@t2",
+  "net_netdev_max_backlog@t2",
+  "net_netdev_max_backlog@t3",
+  "net_wmem_max@t2",
+  "sched_migration_cost_ns@t2",
+  "sched_min_granularity_ns@t1",
+  "vcpu_pin@t2",
+  "vm_memory_mib@t3"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 5,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 794.9
+ },
+ "seed": 0
+}

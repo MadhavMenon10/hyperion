@@ -1,0 +1,138 @@
+{
+ "episode_id": "N3-hyperion-r0",
+ "scenario_id": "N3",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "cannot_fix",
+  "cause_class": "outside_tuning",
+  "summary": "t1's p99 of about 2.9 ms comes from inside the guest. Two stress-ng processes use about 68% CPU each in t1 (E10), while memcached uses only 5.5%. They compete with memcached for t1's two vCPUs, which explains the 75% guest CPU at a fixed 2500 rps (E1). t2 and t3 are nearly idle (E1, E7), with no cgroup throttling (E7). Host interrupts show nothing unusual on t1's CPUs (E6). I could not confirm any host-side cause. The only host-side candidate was t1's vCPU, emulator and vhost threads all sharing SMT siblings 1 and 3 (E2, E9). My one proposed fix, repinning a t1 vCPU to CPU 2, was rejected by the reviewer. CPU 2 already runs t2 and t3 and is the sibling of reserved CPU 0, so the move would likely hurt. No experiment was run and nothing was changed. The catalog has no knob that controls processes inside the guest, so the antagonist workload would need to be stopped or rescheduled by the tenant.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E6",
+   "E7",
+   "E9",
+   "E10"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "A stress-ng process inside t1 guest uses ~136% of vCPU, competing with memcached; cause is an in-guest antagonist, likely outside tuning.",
+   "cause_class": "outside_tuning",
+   "status": "open",
+   "evidence_ids": [
+    "E10",
+    "E8"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "t1 vCPUs, emulator and vhost all share SMT sibling pair 1,3; separating onto different cores reduces contention (IPC 0.36).",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E2",
+    "E8",
+    "E9"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1,2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 2920.45,
+    "after": 2920.45
+   },
+   "t1.rps": {
+    "before": 2499.99,
+    "after": 2499.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -2.01,
+   "ci_low_pct": -2.01,
+   "ci_high_pct": -2.01,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 2937.84,
+    "after": 2920.45,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2499.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 10,
+  "tool_calls": 19,
+  "experiments": 0,
+  "usd": 0.0933,
+  "coins": 0.0,
+  "tokens_in": 101376,
+  "tokens_out": 4286,
+  "elapsed_s": 416.9
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

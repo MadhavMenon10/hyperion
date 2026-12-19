@@ -1,0 +1,89 @@
+{
+ "episode_id": "N1-one_shot_llm-r1",
+ "scenario_id": "N1",
+ "testbed_id": "madhav-1",
+ "tuner": "one_shot_llm",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "No clear bottleneck. t1 has dedicated CPUs 1 and 3 and steal is 0.44%. t1 CPU use is 11%, and the t2 and t3 neighbors are nearly idle on CPU 2. The p99 is only about 1.8 times the p50, which is a mild tail. Any change would risk harming other tenants for little expected gain.",
+  "evidence_ids": [
+   "E1"
+  ]
+ },
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1091.26,
+    "after": 1091.26
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -0.0,
+   "ci_low_pct": -0.0,
+   "ci_high_pct": -0.0,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1086.17,
+    "after": 1091.26,
+    "loss_pct": 0.47
+   },
+   "t1.rps": {
+    "before": 2500.04,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0283,
+  "coins": 0.0,
+  "tokens_in": 8848,
+  "tokens_out": 615,
+  "elapsed_s": 387.5
+ },
+ "seed": 1
+}

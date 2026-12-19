@@ -1,0 +1,437 @@
+{
+ "episode_id": "X1-hyperion-r0",
+ "scenario_id": "X1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "cpu",
+  "summary": "I found no fix and committed nothing. t1's p99 is about 1.7 ms with about 10% steal (E1). The CPU layout looks like the cause, but I could not confirm it. t1 is pinned to CPUs 1 and 3, and its vCPU threads ran on CPU 1 (E2, E3). That CPU had 266 ms of runqueue wait (E5). t2 is a CPU-bound batch VM pinned to CPU 3, which is the SMT sibling of CPU 1 (E2, E15). Two measured experiments gave no_change with very wide confidence intervals (about -45% to +112%). These were X1 (t2 moved to CPU 2) and X4 (t1 pinned to CPUs 1-2) (X1, X4). In both, the p99 windows during the treatment looked lower (~1050 \u00b5s vs ~1550 \u00b5s, E12), but the verdicts were not significant, so I could not commit either change. The reviewer rejected my other attempts (moving t1's helper threads, a cpu.weight increase, and a combined re-pin), mostly because the evidence did not show which threads sit on CPU 1. A per-thread placement probe would be the next step, and I did not run one.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E5",
+   "E12",
+   "E15",
+   "X1",
+   "X4"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "t1 steal due to sharing CPU 3 with t2",
+   "cause_class": "cpu",
+   "status": "refuted",
+   "evidence_ids": [
+    "X1",
+    "E5"
+   ]
+  },
+  {
+   "id": "H2",
+   "statement": "t1's two vCPU threads both run on host CPU 1 (runq wait 266ms there, E5) and queue behind each other, causing steal and p99; CPU 3 (t2) has negligible wait.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E3",
+    "E5",
+    "E8"
+   ]
+  },
+  {
+   "id": "H3",
+   "statement": "t1 on CPU 1 shares an SMT core with CPU 3, saturated by batch t2 (low IPC 0.59), inflating t1 latency; moving t2 to CPU 2 should help.",
+   "cause_class": "cpu",
+   "status": "open",
+   "evidence_ids": [
+    "E2",
+    "E11",
+    "E12",
+    "E15"
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "X1",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 32.83,
+    "ci_low_pct": -46.8,
+    "ci_high_pct": 112.11,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": 2.24,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X2",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X3",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "unknown hypothesis id: H3"
+   ]
+  },
+  {
+   "id": "X4",
+   "status": "measured",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": {
+    "outcome": "no_change",
+    "effect_pct": 34.81,
+    "ci_low_pct": -44.83,
+    "ci_high_pct": 114.09,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": -10.35,
+    "settled": true,
+    "statistic": "request_percentile",
+    "calibration": "testbed"
+   },
+   "gate_reasons": []
+  },
+  {
+   "id": "X5",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "halt_poll_ns",
+     "target": "host",
+     "value": 100000
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X6",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X7",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X8",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": [
+    "vhost_pin for t1 (1-2) must stay inside its emulator_pin (2); vhost threads live in the emulator cgroup, so CPUs [1] would be refused. Change emulator_pin in the same experiment"
+   ]
+  },
+  {
+   "id": "X9",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "emulator_pin",
+     "target": "t1",
+     "value": "1-2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t1",
+     "value": "1-2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X10",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "cgroup_cpu_weight",
+     "target": "t1",
+     "value": 200
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X11",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "emulator_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vhost_pin",
+     "target": "t2",
+     "value": "2"
+    },
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  },
+  {
+   "id": "X12",
+   "status": "rejected",
+   "changes": [
+    {
+     "knob": "vcpu_pin",
+     "target": "t2",
+     "value": "2"
+    }
+   ],
+   "prediction": {
+    "tenant": "t1",
+    "metric": "p99_us",
+    "expected": "improve"
+   },
+   "verdict": null,
+   "gate_reasons": []
+  }
+ ],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1604.11,
+    "after": 1604.11
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 1.97,
+   "ci_low_pct": 1.97,
+   "ci_high_pct": 1.97,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1753.24,
+    "after": 1604.11,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2500.0,
+    "after": 2500.0,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 99.99,
+    "after": 99.99,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "vcpu_pin@t2",
+  "vcpu_pin@t1"
+ ],
+ "budget": {
+  "llm_calls": 32,
+  "tool_calls": 34,
+  "experiments": 2,
+  "usd": 0.3775,
+  "coins": 0.0,
+  "tokens_in": 393752,
+  "tokens_out": 20258,
+  "elapsed_s": 738.2
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}

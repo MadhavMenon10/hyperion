@@ -1,0 +1,329 @@
+{
+ "episode_id": "D7-reset_to_stock-r0",
+ "scenario_id": "D7",
+ "testbed_id": "madhav-1",
+ "tuner": "reset_to_stock",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": null,
+ "hypotheses": [],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [
+  {
+   "id": "C1",
+   "knob": "emulator_pin",
+   "target": "t1",
+   "old": "1,3",
+   "new": "1-3",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C2",
+   "knob": "emulator_pin",
+   "target": "t2",
+   "old": "2",
+   "new": "1-3",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C3",
+   "knob": "guest_swappiness",
+   "target": "t1",
+   "old": 50,
+   "new": 60,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C4",
+   "knob": "guest_swappiness",
+   "target": "t2",
+   "old": 50,
+   "new": 60,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C5",
+   "knob": "guest_swappiness",
+   "target": "t3",
+   "old": 50,
+   "new": 60,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C6",
+   "knob": "host_swappiness",
+   "target": "host",
+   "old": 50,
+   "new": 60,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C7",
+   "knob": "ksm_pages_to_scan",
+   "target": "host",
+   "old": 150,
+   "new": 100,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C8",
+   "knob": "ksm_sleep_millisecs",
+   "target": "host",
+   "old": 30,
+   "new": 20,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C9",
+   "knob": "net_netdev_max_backlog",
+   "target": "t1",
+   "old": 2000,
+   "new": 1000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C10",
+   "knob": "net_netdev_max_backlog",
+   "target": "t2",
+   "old": 2000,
+   "new": 1000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C11",
+   "knob": "net_netdev_max_backlog",
+   "target": "t3",
+   "old": 2000,
+   "new": 1000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C12",
+   "knob": "sched_migration_cost_ns",
+   "target": "t1",
+   "old": 400000,
+   "new": 500000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C13",
+   "knob": "sched_migration_cost_ns",
+   "target": "t2",
+   "old": 400000,
+   "new": 500000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C14",
+   "knob": "sched_migration_cost_ns",
+   "target": "t3",
+   "old": 400000,
+   "new": 500000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C15",
+   "knob": "vcpu_pin",
+   "target": "t1",
+   "old": "1,3",
+   "new": "1-3",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C16",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "old": "2",
+   "new": "1-3",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C17",
+   "knob": "vcpu_pin",
+   "target": "t3",
+   "old": "2",
+   "new": "1-3",
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C18",
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t1",
+   "old": 2500,
+   "new": 3000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C19",
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t2",
+   "old": 2500,
+   "new": 3000,
+   "committed": true,
+   "reverted": false
+  },
+  {
+   "id": "C20",
+   "knob": "vm_dirty_expire_centisecs",
+   "target": "t3",
+   "old": 2500,
+   "new": 3000,
+   "committed": true,
+   "reverted": false
+  }
+ ],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "worse",
+   "effect_pct": -181.46,
+   "ci_low_pct": -193.65,
+   "ci_high_pct": -169.28,
+   "windows_per_arm": 10,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "interleaved",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1295.94,
+    "after": 3686.66,
+    "loss_pct": 184.48
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2499.97,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 60.68,
+    "after": 120.77,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 65.36,
+    "after": 116.23,
+    "loss_pct": 0.0
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": -178.68,
+   "ci_low_pct": -178.68,
+   "ci_high_pct": -178.68,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1313.1,
+    "after": 3699.21,
+    "loss_pct": 181.72
+   },
+   "t1.rps": {
+    "before": 2500.03,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   },
+   "t2.throughput": {
+    "before": 60.8,
+    "after": 120.78,
+    "loss_pct": 0.0
+   },
+   "t3.throughput": {
+    "before": 64.92,
+    "after": 116.04,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [
+  "emulator_pin@t1",
+  "emulator_pin@t2",
+  "guest_swappiness@t1",
+  "guest_swappiness@t2",
+  "guest_swappiness@t3",
+  "host_swappiness@host",
+  "ksm_pages_to_scan@host",
+  "ksm_sleep_millisecs@host",
+  "net_netdev_max_backlog@t1",
+  "net_netdev_max_backlog@t2",
+  "net_netdev_max_backlog@t3",
+  "sched_migration_cost_ns@t1",
+  "sched_migration_cost_ns@t2",
+  "sched_migration_cost_ns@t3",
+  "vcpu_pin@t1",
+  "vcpu_pin@t2",
+  "vcpu_pin@t3",
+  "vm_dirty_expire_centisecs@t1",
+  "vm_dirty_expire_centisecs@t2",
+  "vm_dirty_expire_centisecs@t3"
+ ],
+ "budget": {
+  "llm_calls": 0,
+  "tool_calls": 0,
+  "experiments": 0,
+  "usd": 0.0,
+  "coins": 0.0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "elapsed_s": 502.8
+ },
+ "profile": "stock",
+ "applied": [
+  "emulator_pin@t1=1-3",
+  "emulator_pin@t2=1-3",
+  "guest_swappiness@t1=60",
+  "guest_swappiness@t2=60",
+  "guest_swappiness@t3=60",
+  "host_swappiness@host=60",
+  "ksm_pages_to_scan@host=100",
+  "ksm_sleep_millisecs@host=20",
+  "net_netdev_max_backlog@t1=1000",
+  "net_netdev_max_backlog@t2=1000",
+  "net_netdev_max_backlog@t3=1000",
+  "sched_migration_cost_ns@t1=500000",
+  "sched_migration_cost_ns@t2=500000",
+  "sched_migration_cost_ns@t3=500000",
+  "vcpu_pin@t1=1-3",
+  "vcpu_pin@t2=1-3",
+  "vcpu_pin@t3=1-3",
+  "vm_dirty_expire_centisecs@t1=3000",
+  "vm_dirty_expire_centisecs@t2=3000",
+  "vm_dirty_expire_centisecs@t3=3000"
+ ],
+ "skipped": []
+}

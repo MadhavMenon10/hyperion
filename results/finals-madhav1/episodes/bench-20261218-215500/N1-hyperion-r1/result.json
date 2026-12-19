@@ -1,0 +1,111 @@
+{
+ "episode_id": "N1-hyperion-r1",
+ "scenario_id": "N1",
+ "testbed_id": "madhav-1",
+ "tuner": "hyperion",
+ "workloads": [],
+ "status": "reported",
+ "error": null,
+ "report": {
+  "decision": "no_action",
+  "cause_class": "none",
+  "summary": "t1's p99 is stable at about 1.08-1.12 ms across recent windows and matches its baseline (E1, E6). Steal is 0.43%, and there is no cgroup throttling (E7). t2 and t3 are nearly idle, and t2 and t3 share CPU 2, away from t1's pinned CPUs 1 and 3 (E2). Host runqueue delay and interrupt counts show no meaningful contention (E4, E5). memcached shows no evictions, no rejected connections and no listen overflows (E3). Nothing points to a fault that tuning could fix, so I changed nothing and used no experiments.",
+  "evidence_ids": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7"
+  ]
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "statement": "No contention or fault: t1 p99 stable at baseline (~1.09ms), no throttling, negligible steal, noisy neighbors nearly idle.",
+   "cause_class": "none",
+   "status": "supported",
+   "evidence_ids": [
+    "E1",
+    "E4",
+    "E6",
+    "E7"
+   ]
+  }
+ ],
+ "experiments": [],
+ "screens": {
+  "count": 0,
+  "windows": 0,
+  "items": []
+ },
+ "committed_changes": [],
+ "score": {
+  "goal_vs_baseline": {
+   "outcome": "no_change",
+   "effect_pct": 0.0,
+   "ci_low_pct": 0.0,
+   "ci_high_pct": 0.0,
+   "windows_per_arm": 0,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "no_changes",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "window_mean",
+   "calibration": "default"
+  },
+  "watched": {
+   "t1.p99_us": {
+    "before": 1084.59,
+    "after": 1084.59
+   },
+   "t1.rps": {
+    "before": 2500.01,
+    "after": 2500.01
+   }
+  },
+  "end_state": {
+   "outcome": "no_change",
+   "effect_pct": 0.99,
+   "ci_low_pct": 0.99,
+   "ci_high_pct": 0.99,
+   "windows_per_arm": 12,
+   "fairness_ok": true,
+   "harmed_tenants": [],
+   "design": "before_after",
+   "residue_pct": null,
+   "settled": null,
+   "statistic": "request_percentile",
+   "calibration": "default"
+  },
+  "end_watched": {
+   "t1.p99_us": {
+    "before": 1093.3,
+    "after": 1084.59,
+    "loss_pct": 0.0
+   },
+   "t1.rps": {
+    "before": 2499.98,
+    "after": 2500.01,
+    "loss_pct": 0.0
+   }
+  }
+ },
+ "restored_on_exit": [],
+ "budget": {
+  "llm_calls": 4,
+  "tool_calls": 9,
+  "experiments": 0,
+  "usd": 0.0372,
+  "coins": 0.0,
+  "tokens_in": 29873,
+  "tokens_out": 1286,
+  "elapsed_s": 397.6
+ },
+ "engineer_model": "claude-sonnet-5-5",
+ "engineer_endpoint": "anthropic",
+ "reviewer_model": "claude-sonnet-5-5",
+ "reviewer_endpoint": "anthropic"
+}
