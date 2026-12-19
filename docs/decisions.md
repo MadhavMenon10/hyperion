@@ -381,3 +381,25 @@ Decision:
 5. Integration rule, fixed before any v2 run: v2 goes in if it helps at all (any gain in improved runs or correct diagnoses, dev or held-out) and nothing gets worse: D2 and TR1 improve in every run, and N2 and N4, where nothing should change, are left alone at least as often as v1 (3/3 and 5/5). A false alarm on N2 or N4 counts as getting worse.
 6. Reporting: the frozen v1 results stay the held-out headline. v2's held-out results were designed after seeing held-out failures, so they are reported next to v1, labelled post-hoc, with this decision as the reason.
 Decided by / date: Najam, 2026-12-18
+
+## 32. V3: fixes from the v2 diagnosis and the blind review (post-freeze)
+
+Question: which changes go into the agent after v2's najam-1 test (results/v2-najam1), and how are they tested and reported?
+Why it matters: v2 found the right cause more often, but several correct investigations failed because of our own tooling, not the agent's reasoning. A blind reviewer (an agent given only the code and the 52 v2 episodes, with scenario names, grades, injectors and grading code removed) reached the same findings independently and added several; each finding below was checked against the code.
+Facts:
+1. D9: applying vhost_pin and emulator_pin together worked, but switching back did not. The revert moved the vhost threads back to CPUs 1 and 3 before widening the emulator cgroup, which the change had narrowed to CPU 2, so `taskset` failed with "Invalid argument" and the rollback reported `restored: false`. A test with a kernel-like fake reproduces the error on v2's code.
+2. D6: raising t1's memory ran `swapoff -a` in an already starved guest; afterwards memcached's cache was empty, so every later experiment tripped the guard on cache misses after one window. The agent could not see misses.
+3. Fairness for tenants without a workload metric used CPU time (`throughput` = `cpu_pct`), so moving t3's network helper threads counted as harm to t3 whatever happened to its traffic (D9, +28.7% on t1, refused).
+4. `thread_placement` claimed to show emulator and vhost threads but returned vCPU threads only. The reviewer asked for probes that don't exist in 12 of 35 non-approvals and enforced a step limit the gate doesn't in 6.
+5. Hyperion saw the configuration only knob by knob; one_shot_llm saw all of it. Hyperion never read D10's dirty-page settings or (in one D5 run) the KSM settings.
+6. D10: hyperion compared baseline means with single-window noise and called a mean outside the healthy 12-window range "noise".
+Decision (Najam, Dec 19):
+1. Changes in the same set are applied in a fixed order everywhere (emulator_pin first, vhost_pin last), in experiments, reverts, commits and restores.
+2. Raising VM memory no longer touches guest swap. Cache misses trip the guard only above the misses already seen in the control arm of the same experiment (zero in a normal episode, so decision #60's protection is unchanged there), and the agent sees misses.
+3. Each VM's network traffic is measured from its host interface (`vnet_mbps`). A neighbour moving at least 50 Mbps is guarded on its traffic; otherwise on CPU as before.
+4. The brief lists every knob's current value (as one_shot_llm's already did) and `outside_healthy_range`: baseline means outside the healthy 12-window range, computed by code, also in every snapshot.
+5. `thread_placement` reports emulator CPUs and each vhost thread's allowed CPUs, last CPU and CPU use; a new `host_top_threads` probe lists the busiest host threads with their owning VM. The reviewer is told what the gate already checked (including the absolute step limit) and gets the list of real probes. The gate refuses changes to a knob's current value, and an unknown hypothesis id lists the recorded ids. A failed rollback is reported as failed.
+6. The prompts define the cause classes by the subsystem at fault. These definitions were written after seeing held-out grades (D9 is graded network, D7 interrupts), so this one change is the most open to teaching to the test; it is stated as such in the report.
+7. Not changed: the measurement design (verdict spread, windows per arm). It is the cause of D2/TR1's lower v2 "improved" counts, but changing it needs recalibration.
+8. Test as decision 31: hyperion and one_shot_llm on najam-1, dev then held-out, same repeats; v3 goes in if it helps without new false alarms on N2 or N4. Reported next to v1 and v2, labelled post-hoc.
+Decided by / date: Najam, 2026-12-19

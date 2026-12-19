@@ -466,3 +466,42 @@ def test_baseline_means_include_the_workload_metrics_the_goals_use():
     assert "net_gbps" not in means["t3"]
     goals = {load_scenario(f).task.goal.metric for f in sorted((ROOT / "scenarios").glob("*.yaml"))}
     assert goals <= set(SUMMARY_METRICS)
+
+
+def test_collector_measures_each_vms_network_traffic_from_its_host_interface(tmp_path):
+    col = _collector(tmp_path, {"t1": FakeTail([{"p99_us": 900, "rps": 2500}])})
+    files = col.be.files
+    real = files.read
+
+    def read(path):
+        if path.startswith("/sys/class/net/vnet2/statistics/"):
+            return "0\n" if files.tick == 0 else str(625_000_000 if path.endswith("rx_bytes") else 0) + "\n"
+        return real(path)
+
+    files.read = read
+
+    class Runner:
+        def run(self, argv, timeout=30.0):
+            dom = argv[-1]
+            name = {"t1": "vnet0", "t2": "vnet1", "t3": "vnet2"}[dom]
+            return f" Interface   Type      Source    Model    MAC\n----------------------------\n {name}       network   default   virtio   52:54:00:00:00:0{dom[-1]}\n"
+
+    col.be.runner = Runner()
+    w = col.step()
+    assert w.tenants["t3"].vnet_mbps == 1000.0
+    assert w.tenants["t1"].vnet_mbps is None
+
+
+def test_a_network_busy_neighbor_is_guarded_on_its_traffic_and_a_quiet_one_on_cpu(task):
+    from hyperion.guard import watches_for
+    from hyperion.models import HostMetrics, WindowMetrics
+
+    def w(i):
+        return WindowMetrics(window=i, host=HostMetrics(runq=1.0, cpu_pct=20.0), tenants={
+            "t1": TenantMetrics(p99_us=1000.0, rps=2500.0, cpu_pct=10.0),
+            "t2": TenantMetrics(cpu_pct=95.0, throughput=95.0, vnet_mbps=0.01),
+            "t3": TenantMetrics(cpu_pct=40.0, throughput=40.0, vnet_mbps=900.0),
+        })
+
+    got = {(x.tenant, x.metric) for x in watches_for(task, [w(i) for i in range(6)])}
+    assert ("t3", "vnet_mbps") in got and ("t2", "throughput") in got

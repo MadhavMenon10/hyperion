@@ -236,6 +236,35 @@ class Collector:
         self.sleep = sleep
         self.clock = clock
         self.window = 0
+        self.ifaces: dict[str, list[str]] = {}
+
+    def _vnets(self, target: str) -> list[str]:
+        if target not in self.ifaces:
+            names = []
+            try:
+                out = self.be.runner.run([self.be.config.virsh, "domiflist", self.be.config.domains[target]])
+            except (BackendError, OSError, AttributeError):
+                out = ""
+            for line in out.splitlines()[2:]:
+                parts = line.split()
+                if parts and parts[0].startswith("vnet"):
+                    names.append(parts[0])
+            self.ifaces[target] = names
+        return self.ifaces[target]
+
+    def _net_bytes(self, target: str) -> int | None:
+        names = self._vnets(target)
+        if not names:
+            return None
+        total = 0
+        try:
+            for name in names:
+                base = f"/sys/class/net/{name}/statistics/"
+                total += int(self.be.files.read(base + "rx_bytes")) + int(self.be.files.read(base + "tx_bytes"))
+        except (OSError, ValueError):
+            self.ifaces.pop(target, None)
+            return None
+        return total
 
     def _vm_counters(self, target: str) -> tuple[int, int]:
         files = self.be.files
@@ -257,8 +286,9 @@ class Collector:
                 vms[t] = self._vm_counters(t)
             except (BackendError, OSError, StopIteration, ValueError, IndexError):
                 vms[t] = None
+        net = {t: self._net_bytes(t) for t in sorted(self.be.config.domains)}
         stat = self.be.files.read("/proc/stat")
-        return {"at": self.clock(), "host": cpu_times(stat), "runq": procs_running(stat), "vms": vms}
+        return {"at": self.clock(), "host": cpu_times(stat), "runq": procs_running(stat), "vms": vms, "net": net}
 
     def build(self, before: dict[str, Any], after: dict[str, Any]) -> WindowMetrics:
         self.window += 1
@@ -271,6 +301,9 @@ class Collector:
                 vcpus = self.be.config.vcpus[t]
                 row["cpu_pct"] = round((b[0] - a[0]) / (elapsed * 1e6 * vcpus) * 100, 2)
                 row["steal_pct"] = round((b[1] - a[1]) / (elapsed * 1e9 * vcpus) * 100, 2)
+            na, nb = before.get("net", {}).get(t), after.get("net", {}).get(t)
+            if na is not None and nb is not None and nb >= na:
+                row["vnet_mbps"] = round((nb - na) * 8 / 1e6 / elapsed, 2)
             tenants[t] = row
         latency_hist = None
         for tenant, readers in self.tails.items():

@@ -12,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from hyperion.backend.probes import run_probe
 from hyperion.backend.system import (
     BackendError,
-    CommandError,
     FileIO,
     GuestAgent,
     LocalFiles,
@@ -56,7 +55,6 @@ MEMCACHED_CONF = "/etc/memcached.conf"
 MEMCACHED_FLAGS = {"memcached_threads": "-t", "memcached_max_conns": "-c"}
 UNSUPPORTED = {"hugepage_backing", "guest_cpu_isolation"}
 KSM_UNMERGE = "2"
-SWAPOFF_POLLS = 600
 HOST_EXECUTABLES = ("/usr/bin/virsh", "/usr/bin/taskset", "/usr/bin/perf", "/usr/bin/lscpu", "/usr/bin/dmesg", "/usr/bin/systemctl")
 LOADGEN_TAIL_BYTES = 65536
 MEMCACHED_DEFAULTS = {"-t": 4, "-c": 1024}
@@ -354,10 +352,7 @@ class KvmBackend:
             self.files.write(self._cgroup_dir(target) + "/cpu.max", f"{quota} {CGROUP_PERIOD_US}")
             return
         if name == "vm_memory_mib":
-            before = self.read_knob(spec, target)
             self._virsh("setmem", self._domain(target), f"{int(value) * 1024}", "--live")
-            if int(value) > before:
-                self._refresh_swap(target)
             return
         if name == "host_irq_affinity":
             self._write_host_irqs(str(value))
@@ -373,13 +368,6 @@ class KvmBackend:
             return
         raise BackendError(f"{name} has no KVM backend mapping")
 
-    def _refresh_swap(self, target: str) -> None:
-        dom = self._domain(target)
-        try:
-            self.agent.exec(dom, ["/usr/sbin/swapoff", "-a"], timeout_polls=SWAPOFF_POLLS)
-        except CommandError:
-            pass
-        self.agent.exec(dom, ["/usr/sbin/swapon", "-a"])
 
     def _write_host_irqs(self, cpuset: str) -> None:
         cpus = [int(c) for part in cpuset.split(",") for c in self._expand(part)]

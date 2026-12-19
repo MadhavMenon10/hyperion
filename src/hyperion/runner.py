@@ -5,13 +5,14 @@ from typing import Literal, TypeVar
 
 from hyperion.audit import AuditLog
 from hyperion.backend import Backend
-from hyperion.catalog import Catalog
+from hyperion.catalog import Catalog, apply_order
 from hyperion.guard import (
     WINDOWS_IN_A_ROW,
     Watch,
     baseline_means,
     check_window,
     harm_pct,
+    miss_floor,
 )
 from hyperion.models import (
     KnobValue,
@@ -104,7 +105,7 @@ class ExperimentRunner:
         return self.state.current[key]
 
     def _apply(self, values: dict[tuple[str, str], KnobValue]) -> None:
-        for (knob, target), value in values.items():
+        for (knob, target), value in apply_order(values):
             self.backend.write_knob(self.catalog.get(knob), target, value)
         if values:
             self.restart_measuring = True
@@ -145,11 +146,12 @@ class ExperimentRunner:
         except Exception as exc:
             restored = restore()
             self.audit.write(event, error=f"{type(exc).__name__}: {exc}", restored=restored, **fields)
-            raise RunnerError(f"{owner} failed and was rolled back: {type(exc).__name__}: {exc}") from exc
+            outcome = "and was rolled back" if restored else "and the rollback also failed, so some settings may not be back to their old values; read_config before relying on them"
+            raise RunnerError(f"{owner} failed {outcome}: {type(exc).__name__}: {exc}") from exc
 
     def _write_back(self, values: dict[tuple[str, str], KnobValue]) -> bool:
         ok = True
-        for (knob, target), value in values.items():
+        for (knob, target), value in apply_order(values):
             try:
                 self.backend.write_knob(self.catalog.get(knob), target, value)
             except Exception:
@@ -191,7 +193,7 @@ class ExperimentRunner:
                 add_window(segments, arm, w)
                 if arm == "old" or means is None:
                     continue
-                harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW)
+                harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW, miss_floor(samples["old"]))
                 if harmed:
                     self._apply(old)
                     if restart:
@@ -269,7 +271,7 @@ class ExperimentRunner:
             for _ in range(SCREEN_RUN_WINDOWS):
                 w = self._measure()
                 measured.append(w)
-                harmed = check_window(w, means, limit, streak, WINDOWS_IN_A_ROW)
+                harmed = check_window(w, means, limit, streak, WINDOWS_IN_A_ROW, miss_floor(baseline))
                 if harmed:
                     censored = True
                     trips += 1

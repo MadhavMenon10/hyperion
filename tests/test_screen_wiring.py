@@ -45,10 +45,10 @@ RECORD_HYPOTHESIS_NOW = "Add a hypothesis by passing an empty hypothesis_id (its
 NEW_METRICS = ("batch_ops_s", "net_gbps", "wr_mbps", "wr_p50_us", "wr_p99_us", "wr_p999_us")
 
 
-from hyperion.prompts import ENGINEER_BASE, WORKING_METHOD_STEPS
+from hyperion.prompts import CAUSE_CLASSES_TEXT, ENGINEER_BASE, WORKING_METHOD_STEPS
 
 SNAPSHOT_V0 = "metrics, with the episode baseline means."
-SNAPSHOT_NOW = "metrics, with the episode baseline means and, when there is one, this testbed's healthy reference."
+SNAPSHOT_NOW = "metrics, with the episode baseline means and, when there is one, this testbed's healthy reference. misses counts memcached requests that found no value, so the cache lost data."
 HEALTHY_EDITS = (
     (
         "Start with snapshot_metrics. Note which metrics look abnormal, for which tenant or the host, and how they compare with the goal.",
@@ -57,6 +57,10 @@ HEALTHY_EDITS = (
     (
         "- The right answer is sometimes to change nothing: the system may be healthy, or the cause may be outside what tuning can fix. Saying so is a correct result.",
         ENGINEER_BASE[ENGINEER_BASE.index("- The episode starts after"):ENGINEER_BASE.index("- Finish by calling")].rstrip("\n"),
+    ),
+    (
+        "Cause classes: cpu, memory, interrupts, network, disk, virtualization, application, none (nothing is wrong), outside_tuning (something is wrong but tuning cannot fix it).",
+        CAUSE_CLASSES_TEXT,
     ),
 )
 
@@ -79,12 +83,23 @@ def _extend_metric_enums(node):
             _extend_metric_enums(value)
 
 
+THREAD_PLACEMENT_V0 = "thread_placement (host): Which host CPUs each VM's vCPU, emulator and vhost threads ran on, with CPU sibling pairs."
+THREAD_PLACEMENT_NOW = (
+    "thread_placement (host): Per VM: the host CPUs its vCPU threads ran on, the CPUs its emulator threads may use, and each vhost "
+    "(network helper) thread's allowed CPUs, last CPU and CPU use; with CPU sibling pairs.; host_top_threads (host): The host threads "
+    "using the most CPU over the probe interval, including kernel threads, with the VM that owns each one."
+)
+
+
 def v0_tool_defs():
     text = (ROOT / "scripts" / "lumen" / "fixtures" / "tool_defs_v0.json").read_text(encoding="utf-8")
-    assert RECORD_HYPOTHESIS_V0 in text
-    assert SNAPSHOT_V0 in text
-    data = json.loads(text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW).replace(SNAPSHOT_V0, SNAPSHOT_NOW))
+    for old in (RECORD_HYPOTHESIS_V0, SNAPSHOT_V0, THREAD_PLACEMENT_V0):
+        assert old in text
+    text = text.replace(RECORD_HYPOTHESIS_V0, RECORD_HYPOTHESIS_NOW).replace(SNAPSHOT_V0, SNAPSHOT_NOW).replace(THREAD_PLACEMENT_V0, THREAD_PLACEMENT_NOW)
+    data = json.loads(text)
     _extend_metric_enums(data)
+    probe = next(t for t in data if t["name"] == "run_probe")["input_schema"]["properties"]["probe"]
+    probe["enum"] = sorted([*probe["enum"], "host_top_threads"])
     return data
 
 
@@ -280,7 +295,7 @@ def test_unknown_hypothesis_and_evidence_are_refused(tmp_path):
     cands = [dict(c, hypothesis_id="H9") for c in CANDS[:3]]
     out, _ = ep.toolbox.dispatch("screen_changes", screen_args(cands, evidence=["E99"]))
     assert out["status"] == "rejected_by_safety_gate"
-    assert "unknown hypothesis id: H9" in out["reasons"] and any(r.startswith("unknown evidence ids: ['E99']. Valid ids: E1") for r in out["reasons"])
+    assert any(r.startswith("unknown hypothesis id: H9. Recorded ids: H1") for r in out["reasons"]) and any(r.startswith("unknown evidence ids: ['E99']. Valid ids: E1") for r in out["reasons"])
     out, _ = ep.toolbox.dispatch("screen_changes", screen_args(CANDS[:3], evidence=[]))
     assert out["reasons"] == ["cite at least one evidence id"]
 
@@ -710,7 +725,7 @@ def test_a_screen_ignores_the_windows_discarded_after_a_change(tmp_path):
     assert len(fresh) == 1 and fresh[0]["data"]["owner"] == "S1" and fresh[0]["data"]["discarded"] >= 2
 
 
-def test_snapshot_metrics_does_not_show_the_engineer_the_miss_count(tmp_path):
+def test_snapshot_metrics_shows_the_engineer_the_miss_count(tmp_path):
     ep, backend, _ = make([], [verdict("approve")], tmp_path=tmp_path)
     real = backend.measure_window
 
@@ -723,4 +738,66 @@ def test_snapshot_metrics_does_not_show_the_engineer_the_miss_count(tmp_path):
     out, is_error = ep.toolbox.dispatch("snapshot_metrics", {})
     assert not is_error
     window = out["result"]["window"]
-    assert "misses" not in json.dumps(window) and "p99_us" in window["tenants"]["t1"]
+    assert window["tenants"]["t1"]["misses"] == 7 and "p99_us" in window["tenants"]["t1"]
+
+
+def _cpus(text):
+    out = set()
+    for part in str(text).split(","):
+        lo, _, hi = part.partition("-")
+        out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def test_pin_changes_apply_and_revert_without_leaving_vhost_outside_its_emulator_set(tmp_path):
+    def mutate(scenario):
+        scenario.system.knobs["vhost_pin"] = {"t1": "1-3", "t2": "1-3", "t3": "1,3"}
+
+    ep, backend, _ = make([], [verdict("approve")], mutate=mutate, tmp_path=tmp_path)
+    real = backend.write_knob
+
+    def kernel_like(spec, target, value):
+        if spec.name == "vhost_pin" and not _cpus(value) <= _cpus(backend.values.get(("emulator_pin", target), "1-3")):
+            raise RuntimeError("taskset: failed to set pid affinity: Invalid argument")
+        real(spec, target, value)
+
+    backend.write_knob = kernel_like
+    out, is_error = ep.toolbox.dispatch("propose_experiment", {
+        "changes": [{"knob": "vhost_pin", "target": "t3", "value": "2"}, {"knob": "emulator_pin", "target": "t3", "value": "2"}],
+        "hypothesis_id": "H1",
+        "evidence_ids": ["E1"],
+        "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "improve"},
+        "rationale": "move t3's helper threads off t1's CPUs",
+    })
+    assert not is_error, out
+    assert not events(tmp_path, "experiment_error")
+    pins = [(k, v) for k, t, v in backend.writes if t == "t3" and k in ("emulator_pin", "vhost_pin")]
+    assert pins[:2] == [("emulator_pin", "2"), ("vhost_pin", "2")]
+    assert ("emulator_pin", "1-3") in pins and pins.index(("emulator_pin", "1-3")) < pins.index(("vhost_pin", "1,3"))
+
+
+def test_a_change_to_the_value_a_knob_already_has_is_refused_before_review(tmp_path):
+    ep, _, _ = make([], [], tmp_path=tmp_path)
+    out, _ = ep.toolbox.dispatch("propose_experiment", {
+        "changes": [{"knob": "halt_poll_ns", "target": "host", "value": "200000"}],
+        "hypothesis_id": "H1",
+        "evidence_ids": ["E1"],
+        "prediction": {"tenant": "t1", "metric": "p99_us", "expected": "improve"},
+        "rationale": "no-op",
+    })
+    assert any("is already 200000, so this change would do nothing" in r for r in out["reasons"])
+    assert not events(tmp_path, "review")
+
+
+def test_the_brief_lists_the_current_configuration_and_flags_deviations_from_healthy(tmp_path, monkeypatch):
+    from hyperion import healthy
+
+    ep, _, _ = make([], [], tmp_path=tmp_path, start=False)
+    ep.governor.start()
+    ep.setup()
+    ep.healthy = {"note": "n", "t1": {"p99_us": {"mean": 500.0, "range_of_12_window_means": [450.0, 550.0], "single_window_range": [400.0, 600.0]}}}
+    brief = json.loads(ep._opening().split("\n", 1)[1])
+    assert brief["current_config"]["halt_poll_ns@host"] == 200000
+    flags = brief["outside_healthy_range"]
+    assert flags and flags[0]["metric"] == "t1.p99_us" and flags[0]["healthy_mean"] == 500.0
+    assert healthy.outside({"t1": {"p99_us": 500.0}}, ep.healthy) == []
