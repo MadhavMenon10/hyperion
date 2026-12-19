@@ -417,3 +417,4 @@ Decision (Najam, Dec 19):
 7. Not changed: the measurement design (verdict spread, windows per arm). It is the cause of D2/TR1's lower v2 "improved" counts, but changing it needs recalibration.
 8. Test as decision 31: hyperion and one_shot_llm on najam-1, dev then held-out, same repeats; v3 goes in if it helps without new false alarms on N2 or N4. Reported next to v1 and v2, labelled post-hoc.
 Decided by / date: Najam, 2026-12-19
+Result (najam-1, Dec 19, commit 88718e5, results/v3-najam1): hyperion improved runs, V3 against v2 and v1: D2 3/3 (2/3, 3/3), TR1 1/3 (1/3, 3/3), D6 0/3 (0/3, 0/3), D5 3/3 (2/3, 1/3), D9 0/3 (0/3, 0/3), D10 1/3 (0/3, 0/3). Held-out faults improved: 4 of 9 (v2 2 of 9, v1 1 of 9). N2 3/3 and N4 5/5 left as found, as in v1 and v2, so no new false alarms. The rule in point 8 is met and V3 is merged. Diagnosis grades come from the grader on the packed results.
