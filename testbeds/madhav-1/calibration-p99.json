@@ -1,11 +1,12 @@
 {
- "created": "2026-12-15T20:47:21Z",
+ "created": "2026-12-18T07:26:11Z",
  "goal": {
   "direction": "minimize",
   "metric": "p99_us",
   "tenant": "t1"
  },
  "scenario_states": {
+  "D1": "rare_spike",
   "D7": "healthy",
   "N1": "healthy",
   "N3": "healthy",
@@ -537,6 +538,7 @@
  },
  "skip_windows": 8,
  "stall_indices": {
+  "D1": 0.0942,
   "D7": 0.0,
   "N1": 0.0,
   "N3": 0.0,
@@ -545,7 +547,7 @@
  "testbed_id": "madhav-1",
  "version": 1,
  "provenance": {
-  "built": "hyperion calibrate --tenant t1 --metric p99_us --direction minimize --block-windows 3 --skip-windows 8 --stride-divisor 3 (main 30bb581 code: washout 0, switch gap 2)",
+  "built": "hyperion calibrate --tenant t1 --metric p99_us --direction minimize --block-windows 3 --skip-windows 8 --stride-divisor 3 (main 5d30d3f code: washout 0, switch gap 2)",
   "states": {
    "healthy": {
     "branch": "results/session6-madhav1",
@@ -559,12 +561,13 @@
    }
   },
   "assignments": {
-   "branch": "results/session6-madhav1 (N1, N3), results/qualify-madhav1-20261207 (X1), results/session7-madhav1 (D7 attempt 3)",
+   "branch": "results/session6-madhav1 (N1, N3), results/qualify-madhav1-20261207 (X1), results/session7-madhav1 (D7 attempt 3), results/session8-madhav1 (D1 attempt 4)",
    "scenarios": [
     "X1",
     "N1",
     "N3",
-    "D7"
+    "D7",
+    "D1"
    ],
    "runs": "each scenario's qualifying attempt's six faulted runs"
   }

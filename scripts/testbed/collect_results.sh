@@ -47,6 +47,25 @@ done
 for f in "$STATE_DIR"/runs/results.jsonl "$STATE_DIR"/runs/summary.json; do
     [[ -f "$f" ]] && cp "$f" "$dest/episodes/"
 done
+# bench --out puts each bench in its own folder: runs/bench-<time>/<episode>/ plus results.jsonl and summary.json.
+for bench in "$STATE_DIR"/runs/*/; do
+    [[ -f "${bench}results.jsonl" ]] || continue
+    bout="$dest/episodes/$(basename "$bench")"
+    mkdir -p "$bout"
+    for f in results.jsonl summary.json; do
+        [[ -f "$bench$f" ]] && cp "$bench$f" "$bout/"
+    done
+    for run in "$bench"*/; do
+        out="$bout/$(basename "$run")"
+        mkdir -p "$out"
+        for f in result.json audit.jsonl backend.jsonl; do
+            [[ -f "$run$f" ]] && cp "$run$f" "$out/"
+        done
+        for f in "$run"*_transcript.jsonl; do
+            [[ -f "$f" ]] && cp "$f" "$out/"
+        done
+    done
+done
 big="$(find "$dest" -type f -size +10M)"
 if [[ -n "$big" ]]; then
     echo "refusing: files over 10 MB: $big" >&2
