@@ -1,0 +1,259 @@
+{
+ "scenario_id": "N1L",
+ "testbed_id": "najam-1",
+ "goal": "t1.p99_us (minimize)",
+ "out": "/var/lib/hyperion/calibration/najam-1-n1-kvlarge-v2.jsonl",
+ "skipped_windows": {
+  "count": 8,
+  "first": 11,
+  "last": 18
+ },
+ "baseline_windows": {
+  "count": 12,
+  "first": 19,
+  "last": 30
+ },
+ "idle_windows": {
+  "count": 680,
+  "first": 67,
+  "last": 746
+ },
+ "aa_pieces": [
+  {
+   "piece": 1,
+   "when": "early",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "value": "2",
+   "windows": {
+    "old": [
+     31,
+     32,
+     33,
+     40,
+     41,
+     42
+    ],
+    "new": [
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.35,
+    "ci_low_pct": -1.22,
+    "ci_high_pct": 0.39,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  },
+  {
+   "piece": 2,
+   "when": "early",
+   "knob": "halt_poll_ns",
+   "target": "host",
+   "value": 200000,
+   "windows": {
+    "old": [
+     43,
+     44,
+     45,
+     52,
+     53,
+     54
+    ],
+    "new": [
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.98,
+    "ci_low_pct": -2.01,
+    "ci_high_pct": -0.07,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  },
+  {
+   "piece": 3,
+   "when": "early",
+   "knob": "net_busy_poll",
+   "target": "t1",
+   "value": 0,
+   "windows": {
+    "old": [
+     55,
+     56,
+     57,
+     64,
+     65,
+     66
+    ],
+    "new": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     63
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": 1.2,
+    "ci_low_pct": -0.56,
+    "ci_high_pct": 2.94,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  },
+  {
+   "piece": 4,
+   "when": "late",
+   "knob": "vcpu_pin",
+   "target": "t2",
+   "value": "2",
+   "windows": {
+    "old": [
+     747,
+     748,
+     749,
+     756,
+     757,
+     758
+    ],
+    "new": [
+     750,
+     751,
+     752,
+     753,
+     754,
+     755
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.0,
+    "ci_low_pct": -0.76,
+    "ci_high_pct": 0.8,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  },
+  {
+   "piece": 5,
+   "when": "late",
+   "knob": "halt_poll_ns",
+   "target": "host",
+   "value": 200000,
+   "windows": {
+    "old": [
+     759,
+     760,
+     761,
+     768,
+     769,
+     770
+    ],
+    "new": [
+     762,
+     763,
+     764,
+     765,
+     766,
+     767
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": -0.9,
+    "ci_low_pct": -1.75,
+    "ci_high_pct": 0.08,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  },
+  {
+   "piece": 6,
+   "when": "late",
+   "knob": "net_busy_poll",
+   "target": "t1",
+   "value": 0,
+   "windows": {
+    "old": [
+     771,
+     772,
+     773,
+     780,
+     781,
+     782
+    ],
+    "new": [
+     774,
+     775,
+     776,
+     777,
+     778,
+     779
+    ]
+   },
+   "current_verdict": {
+    "outcome": "no_change",
+    "effect_pct": 0.81,
+    "ci_low_pct": -0.38,
+    "ci_high_pct": 1.89,
+    "windows_per_arm": 6,
+    "fairness_ok": true,
+    "harmed_tenants": [],
+    "design": "interleaved",
+    "residue_pct": null,
+    "settled": null,
+    "statistic": "window_mean",
+    "calibration": "default"
+   }
+  }
+ ],
+ "aa_improved": 0,
+ "aa_worse": 0
+}

@@ -1,0 +1,25 @@
+warning: no noise floor for scenario N1L on testbed najam-1 (testbeds/najam-1/noise-floors.yaml); using 3.0
+{
+ "scenario_id": "N1L",
+ "testbed_id": "najam-1",
+ "goal": "t1.p99_us (minimize)",
+ "out": "/var/lib/hyperion/calibration/najam-1-n1-kvlarge-v2.jsonl",
+ "skipped_windows": {
+  "count": 8,
+  "first": 11,
+  "last": 18
+ },
+ "baseline_windows": {
+  "count": 12,
+  "first": 19,
+  "last": 30
+ },
+ "idle_windows": {
+  "count": 680,
+  "first": 67,
+  "last": 746
+ },
+ "aa_improved": 0,
+ "aa_worse": 0
+}
+testbeds/najam-1/healthy.json: kvlarge from 680 windows

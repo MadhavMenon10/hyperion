@@ -1,0 +1,15 @@
+2026-12-18T15:43:23Z v2 start commit=2504f5c branch=najam/healthy-reference
+2026-12-18T15:43:27Z credit check: CREDIT_OK
+2026-12-18T15:43:27Z healthy reference loads
+2026-12-18T15:43:27Z N1L recording start
+2026-12-18T16:51:29Z N1L recording done rc=0
+2026-12-18T16:51:29Z kvlarge profile built
+2026-12-18T16:51:29Z v2-dev start: scenarios/d2.yaml scenarios/tr1.yaml scenarios/n2.yaml scenarios/d6.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-18T21:03:02Z v2-dev done rc=0
+2026-12-18T21:03:02Z v2-ho-p99 start: scenarios/d5.yaml scenarios/d9.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-18T23:22:53Z v2-ho-p99 done rc=0
+2026-12-18T23:22:53Z v2-ho-fio start: scenarios/d10.yaml tuners=hyperion one_shot_llm repeats=3
+2026-12-19T00:12:34Z v2-ho-fio done rc=0
+2026-12-19T00:12:34Z v2-ho-n4 start: scenarios/n4.yaml tuners=hyperion one_shot_llm repeats=5
+2026-12-19T01:25:30Z v2-ho-n4 done rc=0
+2026-12-19T01:25:30Z v2 all done
