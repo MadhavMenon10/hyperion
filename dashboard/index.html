@@ -238,8 +238,15 @@ async function showIndex(){
   STATE.mode="index"; STATE.ep=null;
   crumbsEl.classList.add("hidden");
   const F=STATE.filters;
-  let rows=[];
-  for(const b of STATE.benches)for(const r of b.rows)rows.push({b,r});
+  /* Within one set, a later bench's row replaces an earlier bench's row with the
+     same (run_id, testbed_id) — e.g. a failed run re-run in a later bench of
+     the same set. Cross-set `-rerun` replacement is applied separately below. */
+  const orderedBenches=[...STATE.benches].sort((a,b)=>a.benchId<b.benchId?-1:a.benchId>b.benchId?1:0);
+  const rowByKey=new Map();
+  for(const b of orderedBenches)for(const r of b.rows){
+    rowByKey.set(r.run_id+"|"+(r.grade?.testbed_id||r.result?.testbed_id||""),{b,r});
+  }
+  let rows=[...rowByKey.values()];
   const scen=[...new Set(rows.map(x=>scenarioOf(x.r)))].sort();
   const tuns=[...new Set(rows.map(x=>tunerOf(x.r)))].sort();
   const tbd=[...new Set(rows.map(x=>x.r.grade?.testbed_id||x.r.result?.testbed_id).filter(Boolean))];
@@ -297,8 +304,9 @@ async function showIndex(){
   /* tuner summary cards — run-weighted from the loaded rows, not the per-bench
      summary.json averages. runs counts every row (scored shown separately);
      accuracy denominators exclude llm_error / infra_failure rows (decision 30);
-     usd sums across all rows. A rerun set's rows replace same-run_id rows
-     from its base set when both are loaded. */
+     usd sums across all rows. Within a set, a later bench's row has already
+     replaced an earlier same-(run_id, testbed_id) row (see above); a rerun
+     set's rows replace same-run_id rows from its base set when both are loaded. */
   const setName=b=>(b.base.match(/results\/([^/]+)/)||[])[1]||b.base;
   const rowsBySet=new Map();
   for(const x of rows){

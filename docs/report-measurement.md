@@ -90,23 +90,29 @@ LLM episode had run on a testbed when the entry was written.
 
 The finals' own do-nothing episodes are consistent with the onset finding.
 Method: for each do-nothing episode the baseline is the median of its first 12
-recorded windows and the settled level is the median of its remaining recorded
-windows (`backend.jsonl`, per-window goal metric); the per-scenario figure is
-the median of those per-repeat medians across repeats. (Separately, the episode
-scorer discards the first 48 windows and measures its own 12-window baseline
-for scoring, section 4 — the first-12-recorded split is the simpler window onto
+recorded windows and the settled level is the median of its recorded windows
+numbered 49 or higher (`backend.jsonl`, per-window goal metric) — the same
+post-onset cut the scorer applies; the per-scenario figure is the median of
+those per-repeat medians across repeats. (Separately, the episode scorer
+discards the first 48 windows and measures its own 12-window baseline for
+scoring, section 4 — the first-12-recorded split is the simpler window onto
 settling used in this table.)
 
-| scenario | goal | baseline (first 12 recorded), µs | settled (rest), µs | onset behaviour |
+| scenario | goal | baseline (first 12 recorded), µs | settled (windows ≥49), µs | onset behaviour |
 |---|---|---|---|---|
-| D2  | t1.p99_us     | 1605.3 | 1602.2 | steady after the early windows |
-| TR1 | t1.p99_us     | 1663.2 | 1710.0 | steady after the early windows |
-| N2  | t1.p99_us     | 1,766,682 | 1,440,511 | very large fault; the level falls from onset into settled |
-| D6  | t1.p99_us     | 1351.6 | 1537.5 | every repeat has a 1.4 to 1.5 s stall window within its first two recorded windows; medians understate it |
-| D5  | t1.p99_us     | 3103.9 | 2802.4 | steady after the early windows |
-| D9  | t1.p99_us     | 1896.2 | 1927.8 | steady after the early windows |
-| D10 | t1.wr_p999_us | 43.26  | 46.34  | intermittent; per-repeat maxima 281 / 440 / 449 µs |
-| N4  | t1.p99_us     | 1058.5 | 1061.6 | no measurable movement |
+| D2  | t1.p99_us     | 1605.3 | 1580.3 | steady after the early windows |
+| TR1 | t1.p99_us     | 1663.2 | 1704.3 | steady after the early windows |
+| N2  | t1.p99_us     | 1,766,682 | 1,190,369 | very large fault; the level falls from onset into settled |
+| D6  | t1.p99_us     | 1351.6 | 1476.6 | every repeat has a 1.4 to 1.5 s stall window within its first two recorded windows; medians understate it |
+| D5  | t1.p99_us     | 3103.9 | 2830.5 | steady after the early windows |
+| D9  | t1.p99_us     | 1896.2 | 1925.4 | steady after the early windows |
+| D10 | t1.wr_p999_us | 43.26  | 45.82  | intermittent; per-repeat maxima 281 / 440 / 449 µs |
+| N4  | t1.p99_us     | 1058.5 | 1062.7 | no measurable movement |
+| D7  | t1.p99_us     | 1318.5 | 1311.0 | steady after the early windows; madhav-1 finals, 3 repeats |
+| N3  | t1.p99_us     | 2891.9 | 2927.8 | steady after the early windows; madhav-1 finals, 5 repeats |
+
+D7 and N3 ran on madhav-1 (`results/finals-madhav1`); every other row is
+najam-1 (`results/finals-najam1`).
 
 D6's fault is the intermittent-stall case recorded in decision 27, and the
 finals recordings show it directly: each repeat's worst window (1.41 to 1.49 s)
@@ -131,7 +137,9 @@ Verdict: baseline-scaled ratio at block length 3 (12-window experiments). Each
 goal gets its own calibration file (`testbeds/<testbed>/calibration-<metric>.json`,
 block length 3, stride T/3, skip 8, same settings as #65):
 
-- `t1.p99_us`: from each testbed's N1 recording.
+- `t1.p99_us`: from each testbed's N1 recording. On madhav-1 the p99 file
+carries two states: healthy (from the Session 6 N1 recording; covers N1, N3,
+D7) and rare_spike (from the Session 6 X1 recording; covers X1, D1).
 - `t1.wr_p999_us` (D10): from the `n1-fio` no-fault recording on najam-1.
 
 D11 (`t1.p50_us`) and D12 (`t1.rps`) were cut at the freeze and never ran in the
@@ -149,7 +157,10 @@ runs (decision 29, item 5).
 Condition 1 is checked on the calibration files the finals actually used (#73):
 every state in `calibration-p99.json` and `calibration-wr_p999_us.json` carries
 109 ratios (interleaved_b3; 131 before_after_w6) from 680 measured windows, with
-false positives of 0.8 to 0.9% per side — inside decision 29's 3% bound.
+false positives of 0.8 to 0.9% per side — inside decision 29's 3% bound. On
+madhav-1 the p99 file's two states meet the same shape: healthy and rare_spike
+each carry 109 ratios (interleaved_b3; 131 before_after_w6) from 680 measured
+windows — the same 0.8 to 0.9% false-positive bound per side.
 
 The pre-finals history on the D2/TR1 recordings (decision 26, facts, item 4;
 these predate the finals files and the earlier, noisier regime): rotated-fold
@@ -178,12 +189,29 @@ Smaller fixes are harder to detect, so these are optimistic for smaller effects
 
 Decision 26 item 5 requires the report to give each already-qualified scenario's
 loss after window 48, from the do-nothing baseline's final episodes (on the
-faulted box from window 48 on) against the scenario's clean level from
-qualification. The do-nothing faulted levels are in section 5's table; each clean
-level comes from the scenario's qualification on its testbed (held with the
-qualification results in the results branches). Where a qualification's loss is
-quoted, it is computed on the same settled windows (window ≥ 48 after injection)
-as the finals measure.
+faulted box, past the 48-window skip) against the scenario's clean level from
+qualification. Method: the faulted level is the do-nothing episode's settled
+level from section 5 (median of recorded windows ≥49 per repeat, median across
+repeats); the clean level is the pooled clean-segment level from the scenario's
+qualification on its testbed (held with the qualification results in the results
+branches). Loss = faulted ÷ clean − 1.
+
+| scenario | testbed | faulted do-nothing level, settled (µs) | clean level (µs) | loss |
+|---|---|---|---|---|
+| D2  | najam-1  | 1580.3    | 1093.2 | +44.6% |
+| TR1 | najam-1  | 1704.3    | 1073.3 | +58.8% |
+| N2  | najam-1  | 1,190,369 | 1075.1 | ×1107 (+110,623%) |
+| D5  | najam-1  | 2830.5    | 1098.5 | +157.7% |
+| D9  | najam-1  | 1925.4    | 1073.3 | +79.4% |
+| D10 | najam-1  | 45.82     | 34.28  | +33.7% |
+| N4  | najam-1  | 1062.7    | 1087.7 | −2.3% |
+| D7  | madhav-1 | 1311.0    | 1096.7 | +19.5% |
+| N3  | madhav-1 | 2927.8    | 1104.0 | +165.2% |
+
+Clean levels come from the qualification results branches (najam-1:
+`results/session7-najam1`; madhav-1: `results/session7-madhav1`, D7 attempt 3 and
+N3 attempt 1). D6's loss is not tabulated: its intermittent stalls are covered in
+section 5 and decision 27.
 
 ## 11. Finals episodes failed on credit
 
@@ -201,3 +229,13 @@ checked with a one-token request before a re-run starts. All 28 re-runs (D5, D9
 and D10 at 3 repeats and N4 at 5, for hyperion and one_shot_llm) are on
 `results/finals-najam1-rerun`. The report lists every failed attempt with its
 error and time, and grades only the re-runs.
+
+On madhav-1 the credit failure hit only D7's held-out LLM episodes — exactly
+four: hyperion r0/r1 and one_shot_llm r0/r1 (bench-20261218-050346, Dec 18),
+each `llm_error` with the Anthropic credit-balance error. They were graded
+before #78 added the infra-failure classification, so none carries an
+`infra_failure` mark; the loss was the testbed's credit balance, not the
+episode. N3's LLM episodes did not fail — every run in its bench reported.
+`results/finals-madhav1` re-ran the four D7 episodes on 1f49acb
+(bench-20261218-211540, Dec 18); all four reported, and those rows supersede
+the failed ones.
