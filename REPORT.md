@@ -200,7 +200,7 @@ TR1 stayed at 1 of 3 because its effect (about 35 to 43%) sat inside verdict int
 
 Hyperion’s 26 final-round runs on najam-1 cost $4.28 in API calls, about 16 cents each. The final-round code passed the test we set for it before merging (decision 32) and is now in `main`.
 
-**madhav-1.** The final agent also ran madhav-1’s two held-out scenarios on Dec 19 (16 episodes, commit 804e58a, `results/v3-madhav1`). On N3, the stray process inside t1, it reported the cause as outside tuning and changed nothing in all 5 runs, which the grader scores as correct; in round one it had done so in 2 of 5 and made the CPU change described in section 6 in the other 3. The one-shot LLM reported a fix in all 5 N3 runs, none of which held. D7 was not fixed by either LLM tuner, and Hyperion did not name its cause (interrupts) in any run, so held-out cause naming on madhav-1 rose from 2 to 5 of 8 on N3 alone. No run on madhav-1 ended worse than it started. These 8 Hyperion runs cost $1.48.
+**madhav-1.** The final agent also ran madhav-1’s two held-out scenarios on Dec 19 (16 episodes, commit 804e58a, `results/v3-madhav1`). On N3, the stray process inside t1, it reported the cause as outside tuning and changed nothing in all 5 runs, which the grader scores as correct; in round one it had done so in 2 of 5 and made the CPU change described in section 6 in the other 3. The one-shot LLM reported a fix in all 5 N3 runs, none of which held. D7 was not fixed by either LLM tuner, and Hyperion did not name its cause (interrupts) in any run, so held-out cause naming on madhav-1 rose from 2 of 8 to 5 of 8, all of the gain on N3. No run on madhav-1 ended worse than it started. These 8 Hyperion runs cost $1.48.
 
 ### 7.5 Success criteria on both testbeds
 
