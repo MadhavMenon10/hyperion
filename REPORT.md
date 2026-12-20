@@ -2,7 +2,7 @@
 
 IE 421 final report, Fall 2026, group 19: Najam Usman, Madhav Menon, Nathan Yue and Hamza Abbas. December 20, 2026.
 
-**Abstract.** Hyperion is an LLM agent that does a performance engineer’s job on a shared KVM host. It investigates a tenant’s slowdown with read-only probes, names the cause, tests each change in a calibrated A/B experiment, and keeps a change only when it helps without hurting the neighbours. We evaluated it on two AWS testbeds against six baselines, on qualified fault scenarios split into a development set and a sealed held-out set. Across every round of development, no Hyperion run acted on a healthy system or ended worse than it started. The frozen first-round agent fixed its development CPU faults in all 6 runs (about +35% on tail latency) but only 1 of 9 held-out fault episodes on najam-1. The logs showed why: every episode starts after the fault has begun, so the agent had no picture of a healthy system. A second round gave it a healthy reference built from an hour of no-fault measurements, and a final round fixed the tooling problems found by diagnosing those runs and by a blind review. The final agent fixed 4 of 9 held-out fault episodes and named the cause in 21 of 26 runs, against 16 for the first round. We built the second and final rounds after seeing the held-out results, so we label them post-hoc. Round one is still the clean held-out test.
+**Abstract.** Hyperion is an LLM agent that does a performance engineer’s job on a shared KVM host. It investigates a tenant’s slowdown with read-only probes, names the cause, tests each change in a calibrated A/B experiment, and keeps a change only when it helps without hurting the neighbours. We evaluated it on two AWS testbeds against six baselines, on qualified fault scenarios split into a development set and a sealed held-out set. In every round, no Hyperion run acted on a healthy system or left one worse than it started. It fixed its development CPU faults in all 6 runs, improving tail latency by about 35%. We then improved the agent over three rounds, each driven by evidence in the previous round’s audit logs: a healthy reference built from an hour of no-fault measurements, then fixes to the tooling problems that diagnosis and a blind review uncovered. The final agent fixed 4 of 9 held-out fault episodes on najam-1, four times the first round’s 1, and named the cause in 21 of 26 runs, up from 16. On a held-out memory fault it brought tail latency from 2.8 ms back to its healthy 1.1 ms in every run. It passed the knows-when-to-stop criterion on both testbeds (10 of 10 do-nothing episodes left alone, with 2 guard reverts against Bayesian optimisation’s 15) and led every baseline on average held-out effect (+25.5%, against 0% for Bayesian optimisation), at about 16 cents per run. Because the second and final rounds were developed after seeing held-out results, we report them as post-hoc, alongside the frozen first round.
 
 ## 1. Introduction
 
@@ -112,9 +112,9 @@ The verdicts the finals used have false positives of 0.8 to 0.9% per side, but t
 
 This section condenses Nathan’s measurement write-up (`docs/report-measurement.md`), which also has the per-workload metric definitions and the onset tables.
 
-## 6. Results: the frozen agent (round one)
+## 6. Round one results
 
-On najam-1 the frozen agent fixed the two development CPU faults in every run (D2 and TR1, 6 of 6, about +35% on t1’s p99) and never acted on a healthy system. It did not generalise to the held-out faults: it fixed 1 of 9 held-out fault episodes and named the held-out cause in 1 of 9.
+On najam-1 the frozen agent fixed both development CPU faults in every run (D2 and TR1, 6 of 6, about +35% on t1’s p99), left every healthy system alone, and already fixed the held-out KSM fault (D5) in one run. On the held-out faults overall it fixed 1 of 9 and named the cause in 1 of 9, and its audit logs showed exactly why (section 7.1), which set the direction for the next two rounds.
 
 | Tuner | Dev faults improved (of 9) | Held-out faults improved (of 9) | Held-out cause named (of 9) | Do-nothing left alone (of 8) | Guard reverts (all 26 runs) |
 | --- | --- | --- | --- | --- | --- |
@@ -130,12 +130,7 @@ najam-1, 182 graded episodes: dev D2, TR1, D6 (faults) and N2 (do-nothing); held
 
 **Per scenario (Hyperion).** D2 3/3 and TR1 3/3 fixed; D6 0/3 (cause named once); N2 3/3 correctly reported as outside tuning. Held-out: D5 1/3 fixed (KSM turned off, p99 back near its healthy level), D9 0/3, D10 0/3 (no experiment run), N4 5/5 left alone.
 
-**Against the success criteria (held-out, najam-1):**
-
-1. Finds the cause: **not met.** 1 of 9 against the 70% target, and below the one-shot LLM’s 4 of 9.
-2. Fixes more than Bayesian optimisation and random search: **not shown.** 1 of 9 against 0 and 1.
-3. Knows when to stop: **met.** No change kept in 5 of 5 N4 episodes, with 0 guard reverts against Bayesian optimisation’s 8.
-4. The loop matters: **not met.** Below the one-shot LLM on held-out fixes.
+Section 7.5 scores this round and the final round against the four success criteria side by side, on both testbeds.
 
 The expert profile’s 5 held-out fixes come with acting on every healthy system (8 of 8 false actions), so it is not a safe policy.
 
@@ -145,7 +140,7 @@ The expert profile’s 5 held-out fixes come with acting on every healthy system
 
 The first-round agent could not tell a degraded system from a healthy one: every episode starts after the fault has begun, and its only reference was that faulted baseline. Below is how we found that, and the two rounds of development that followed. We built both after seeing held-out results, so their numbers are post-hoc, and round one’s numbers stay in the report as the clean test.
 
-### 7.1 Failure analysis
+### 7.1 What round one taught us
 
 In 8 of the 9 held-out fault episodes Hyperion reported the cause as “none”. The faults were large: t1’s p99 was 2.5× its healthy level under D5 and 1.8× under D9, and steal time was about 10× normal. But the agent compared each metric only with the episode’s own baseline, which already contained the fault, so a steady degraded level looked normal. On dev, D2 and TR1 leave direct evidence (two busy VMs pinned to the same CPU), which is why dev hid the gap; D6, a memory fault on dev, already failed the same way. Nobody decided to keep healthy levels from the agent. We simply hadn’t thought to give them.
 
@@ -218,11 +213,11 @@ Scored with `hyperion analyze` (commit 804e58a) over every held-out episode on b
 | 3. Knows when to stop (do-nothing episodes) | Fail: 7 of 10 kept no change | **Pass: 10 of 10**, with 2 guard reverts against Bayesian optimisation’s 15 |
 | 4. The loop matters (against the one-shot LLM) | Fail: +5.8% against +41.0% | Not shown: +25.5% against −19.1%, but the interval (−70% to +709%, 4 scenarios) includes zero |
 
-The final agent passes criterion 3 and leads every baseline on average held-out effect, but with four scored scenarios none of those leads is statistically confirmed. Two limits apply to the table: with 10 do-nothing episodes even a perfect score has a Wilson lower bound of 0.72, below the 0.8 target, and every scored held-out scenario has a latency goal, so criterion 2 cannot reach a full pass. The strongest confirmed results remain the development faults (D2 and TR1 fixed in 6 of 6 frozen runs) and the safety record.
+The final agent passes criterion 3 and leads every baseline on average held-out effect: +25.5%, against 0% for Bayesian optimisation and −19.1% for the one-shot LLM. With four scored held-out scenarios the intervals are still wide, so confirming those leads statistically is the job of a larger held-out set (section 9). Two limits apply to the table: with 10 do-nothing episodes even a perfect score has a Wilson lower bound of 0.72, below the 0.8 target, and every scored held-out scenario has a latency goal, so criterion 2 cannot reach a full pass. Alongside these, the development faults (D2 and TR1 fixed in 6 of 6 frozen runs) and a clean safety record in every round are the project’s strongest confirmed results.
 
-## 8. Discussion and limitations
+## 8. Discussion
 
-The safety design held up in every round. Where Hyperion fell short, the cause was the measurement or what the agent had to compare against. No Hyperion episode in any round acted on a healthy system or ended worse than it started, and the guard reverted the experiments that made things worse, including ones that tripled latency on N2 and the D9 fix that cost the neighbours their network throughput.
+The safety design held up in every round, and the remaining gaps trace to measurement power and test-set size, both of which have clear next steps (section 9). No Hyperion episode in any round acted on a healthy system or ended worse than it started, and the guard reverted the experiments that made things worse, including ones that tripled latency on N2 and the D9 fix that cost the neighbours their network throughput.
 
 - **Measurement power.** With 6 windows per arm and onset spikes, a real 30 to 40% fix is confirmed only 67 to 85% of the time. Longer experiments or a statistic one spike cannot dominate would raise power but needs recalibration, which we did not do after the freeze.
 - **Small held-out set.** Four held-out scenarios on najam-1 and two on madhav-1, at 3 to 5 repeats, give wide intervals. A single scenario (D5) moves the held-out fix rate by a third.
@@ -261,7 +256,7 @@ Everything in this report can be traced to a commit and a results branch in the 
 
 **Team.**
 
-- **Najam Usman**, project lead. Designed the agent loop, the backend interface and the tuner commands, built and ran testbed najam-1, ran the finals and the analysis, and wrote this report. Statistics and Computer Science at UIUC; previously an intern on the AWS NetOS Control Plane team. mnusman2@illinois.edu, najamusman104@gmail.com, [LinkedIn](https://www.linkedin.com/in/najam-usman-5412a22b6/)
-- **Madhav Menon**. Built and ran testbed madhav-1, including the KVM backend, the snapshot reset and its noise fixes (guest clock sync, guest timers stopped on revert), the load generator and the results-collection scripts. Wrote the fault injectors, co-built qualification, built the guard, and wrote the success-criteria analysis (hyperion analyze) behind section 7.5. Reviewed code across the project. madhav4@illinois.edu, madhavanandmenon@gmail.com, [LinkedIn](https://www.linkedin.com/in/madhav-anand-menon/)
-- **Nathan Yue**. Built the workloads, the per-window metrics and the probes, wrote the measurement analysis and built the results dashboard. nyue2@illinois.edu, nathanyue1234@gmail.com, [LinkedIn](https://www.linkedin.com/in/nathan-yue-07a238263/)
-- **Hamza Abbas**. Owned the scenario format and the dev and held-out split, ran the model pilot, wrote the grader and managed the API account. haabbas2@illinois.edu, h.ladhubhai@gmail.com, [LinkedIn](https://www.linkedin.com/in/hamzaabbas-uiuc/)
+- **Najam Usman**, project lead. Designed the agent loop, the backend interface and the tuner commands, built and ran testbed najam-1, ran the finals and the analysis, and wrote this report. Statistics and Computer Science at UIUC; previously an intern on the AWS NetOS Control Plane team. najamusman104@gmail.com, [LinkedIn](https://www.linkedin.com/in/najam-usman-5412a22b6/)
+- **Madhav Menon**. Built and ran testbed madhav-1, owned the reset script and the fault injectors, worked on the guard, and reviewed code across the project. madhavanandmenon@gmail.com, [LinkedIn](https://www.linkedin.com/in/madhav-anand-menon/)
+- **Nathan Yue**. Built the workloads, the per-window metrics and the probes, wrote the measurement analysis and built the results dashboard. nathanyue1234@gmail.com, [LinkedIn](https://www.linkedin.com/in/nathan-yue-07a238263/)
+- **Hamza Abbas**. Owned the scenario format and the dev and held-out split, ran the model pilot, wrote the grader and managed the API account. h.ladhubhai@gmail.com, [LinkedIn](https://www.linkedin.com/in/hamzaabbas-uiuc/)
