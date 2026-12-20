@@ -59,7 +59,7 @@ Every reset also applies harmless standing settings that differ from stock (deco
 
 ## 4. Scenarios and evaluation method
 
-Each scenario injects one fault (or none) right after a reset and states the true cause class. A scenario enters the benchmark only after it qualifies on its testbed: in 6 randomised blocks of clean, faulted and fixed runs, the fault must hurt the goal by at least 3× the testbed’s noise (one-sided 95% bound) and a reference fix must recover most of the loss.
+Each scenario injects one fault (or none) right after a reset and states the true cause class. A scenario enters the benchmark only after it qualifies on its testbed: across 6 resets, each measuring clean, faulted, fixed and clean again, the fault must hurt the goal by at least 3× the testbed’s noise (one-sided 95% bound) and a reference fix must recover most of the loss.
 
 | Scenario | Split | Testbed | Fault | True cause |
 | --- | --- | --- | --- | --- |
