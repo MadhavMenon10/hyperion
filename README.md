@@ -77,9 +77,9 @@ The LLM never gets a shell. Every tool has a fixed name and a strict schema, and
 | --- | --- |
 | `catalog.py`, `data/knobs.yaml` | The 38 knobs the agent may touch, each with type, range, step limit, restart need and risk |
 | `gate.py` | Refuses any change outside the catalog, out of range, too large a step, on reserved CPUs, on unknown targets, or without existing evidence and hypothesis |
-| `runner.py`, `stats.py` | Interleaved old/new/new/old measurement and a bootstrap confidence interval against the noise floor. Restart knobs are measured before and after and marked lower confidence |
+| `runner.py`, `verdictstats.py` | Interleaved old/new/new/old measurement (in the finals, blocks of 3 windows with the first dropped as washout). The verdict compares the old/new ratio with the spread of the same ratio in the testbed's no-change recordings (`--calibration`), or a development default without one. Restart knobs are measured before and after and marked lower confidence |
 | `guard.py` | Stops an experiment and rolls back when a watched metric is worse than the harm limit (20% by default) in two consecutive windows. It watches the goal, any task constraints, the goal tenant's requests/s for a latency goal (so a tenant that stops answering trips it), and the throughput of other tenants that are busy at baseline (median 5 or more); idle tenants are not watched. A neighbor moving at least 50 Mbps is watched on its network traffic, and cache misses trip the guard only above what the control arm already shows (decision 32). The fairness check uses the same watches (decision 15) |
-| `budget.py` | Hard caps on experiments (6), LLM calls (80), dollars ($3), tool calls (150) and wall time (30 min) per episode |
+| `budget.py` | Hard caps on experiments (6), LLM calls (80), dollars ($3 by default; the finals ran with $1), tool calls (150) and wall time (30 min) per episode |
 | `untrusted.py` | Text read from inside guests is escaped, stripped of control characters, truncated and labeled as data |
 | `audit.py` | JSONL audit log of every call, tool result, review, verdict and revert, with secret redaction |
 
@@ -109,7 +109,7 @@ Every tuner runs through the same harness (`harness.py`): same baseline, same sa
 | `expert_profile` | Applies an approximation of tuned's `virtual-host` and `latency-performance` profiles without testing it |
 | `random_search` | Each trial changes 1 to 3 random knobs within one step of the current value. Commits the best improving, fair trial |
 | `bayes_opt` | Optuna TPE choosing up to 3 knobs per trial and a value for each, one step around the start. Commits the best improving, fair trial |
-| `one_shot_llm` | The same model, one call, no tools: sees the goal, baseline, current config, catalog and the same healthy reference, proposes up to 3 changes and a cause class. Tested once and committed if improving and fair |
+| `one_shot_llm` | The same model, one call, no tools: sees the goal, baseline, current config, catalog and, from round two on, the same healthy reference, proposes up to 3 changes and a cause class. Tested once and committed if improving and fair |
 | `hyperion` | The full agent |
 
 ### Scenario catalog
@@ -301,7 +301,7 @@ Hyperion reads the Anthropic API key from the `ANTHROPIC_API_KEY` environment va
 | Distribution name `hyperion-tuner`, import name `hyperion` | `hyperion` is taken on PyPI. We do not publish, but the distinct name avoids an accidental install of the other package |
 | Exact version pins plus `uv.lock` | Reproducible installs and a lockfile that `pip-audit` can check |
 | Messages API with our own agent loop, not Managed Agents | The safety gate, budget governor and guard must run between every model call; tools must run on the AWS host itself; tests replay scripted LLM responses without network access |
-| Claude Opus 5.5 by default, configurable | The strongest default model for multi-step tool use |
+| Claude Opus 5.5 by default, configurable; the finals ran both roles on Claude Sonnet 5.5 | Opus is the strongest default for multi-step tool use. Under the finals' $1 cap the model pilot found Opus stopping early, while Sonnet cost about a third as much per episode |
 | Server-side refusal fallback on by default | A refused turn falls back instead of ending the episode. Can be turned off by config |
 | Verdicts computed by code, never by the LLM | An agent should not grade its own change |
 | No simulator as evidence | Local development uses a scripted test backend only. Every reported result comes from the real testbed |
