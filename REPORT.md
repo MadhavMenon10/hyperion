@@ -261,7 +261,7 @@ Everything in this report can be traced to a commit and a results branch in the 
 
 **Team.**
 
-- **Najam Usman**, project lead. Designed the agent loop, the backend interface and the tuner commands, built and ran testbed najam-1, ran the finals and the analysis, and wrote this report. Statistics and Computer Science at UIUC; previously an intern on the AWS NetOS Control Plane team. najamusman104@gmail.com, [LinkedIn](https://www.linkedin.com/in/najam-usman-5412a22b6/)
-- **Madhav Menon**. Built and ran testbed madhav-1, owned the reset script and the fault injectors, worked on the guard, and reviewed code across the project. madhavanandmenon@gmail.com, [LinkedIn](https://www.linkedin.com/in/madhav-anand-menon/)
-- **Nathan Yue**. Built the workloads, the per-window metrics and the probes, wrote the measurement analysis and built the results dashboard. nathanyue1234@gmail.com, [LinkedIn](https://www.linkedin.com/in/nathan-yue-07a238263/)
-- **Hamza Abbas**. Owned the scenario format and the dev and held-out split, ran the model pilot, wrote the grader and managed the API account. h.ladhubhai@gmail.com, [LinkedIn](https://www.linkedin.com/in/hamzaabbas-uiuc/)
+- **Najam Usman**, project lead. Designed the agent loop, the backend interface and the tuner commands, built and ran testbed najam-1, ran the finals and the analysis, and wrote this report. Statistics and Computer Science at UIUC; previously an intern on the AWS NetOS Control Plane team. mnusman2@illinois.edu, najamusman104@gmail.com, [LinkedIn](https://www.linkedin.com/in/najam-usman-5412a22b6/)
+- **Madhav Menon**. Built and ran testbed madhav-1, owned the reset script and the fault injectors, worked on the guard, and reviewed code across the project. madhav4@illinois.edu, madhavanandmenon@gmail.com, [LinkedIn](https://www.linkedin.com/in/madhav-anand-menon/)
+- **Nathan Yue**. Built the workloads, the per-window metrics and the probes, wrote the measurement analysis and built the results dashboard. nyue2@illinois.edu, nathanyue1234@gmail.com, [LinkedIn](https://www.linkedin.com/in/nathan-yue-07a238263/)
+- **Hamza Abbas**. Owned the scenario format and the dev and held-out split, ran the model pilot, wrote the grader and managed the API account. haabbas2@illinois.edu, h.ladhubhai@gmail.com, [LinkedIn](https://www.linkedin.com/in/hamzaabbas-uiuc/)
