@@ -418,3 +418,39 @@ Decision (Najam, Dec 19):
 8. Test as decision 31: hyperion and one_shot_llm on najam-1, dev then held-out, same repeats; v3 goes in if it helps without new false alarms on N2 or N4. Reported next to v1 and v2, labelled post-hoc.
 Decided by / date: Najam, 2026-12-19
 Result (najam-1, Dec 19, commit 88718e5, results/v3-najam1): hyperion improved runs, V3 against v2 and v1: D2 3/3 (2/3, 3/3), TR1 1/3 (1/3, 3/3), D6 0/3 (0/3, 0/3), D5 3/3 (2/3, 1/3), D9 0/3 (0/3, 0/3), D10 1/3 (0/3, 0/3). Held-out faults improved: 4 of 9 (v2 2 of 9, v1 1 of 9). N2 3/3 and N4 5/5 left as found, as in v1 and v2, so no new false alarms. The rule in point 8 is met and V3 is merged. Diagnosis grades come from the grader on the packed results.
+
+## 33. Rank verdict rule (proposed by Madhav, awaiting Najam)
+
+Question: should new runs judge experiments with the mirrored-round rank rule instead of the calibrated interval?
+Why it matters: the interval rule confirmed a real fix in 8% of D10 pieces and 11% of D6 pieces, so correct fixes could not be committed.
+Facts: docs/verdict-rank-rule.md. Offline, it detects 69 to 100% of real fixes on the nine fault scenarios, with no false "improved" in 13 do-nothing sets. It has never run live, and it takes up to twice as many windows.
+Proposal: use `--verdict-rule rank --max-seconds 2700` for every tuner in the next round. The interval rule stays the default.
+Decided by / date: open
+
+## 34. A guard stop is not a "worse" verdict (proposed by Madhav, awaiting Najam)
+
+Question: what does an experiment that the guard stopped say about the goal?
+Facts: on D9 the fix improved t1's p99 by about 45% while t2 and t3 lost throughput. The verdict said "worse", and the Reviewer then refused every retry.
+Proposal: "worse" only when the goal tenant was harmed, otherwise "no_change" with fairness_ok false. The Engineer and the Reviewer also get one plain sentence on what happened. A guard-stopped change still cannot be committed.
+Decided by / date: open
+
+## 35. The reference fix must be fair to qualify (proposed by Madhav, awaiting Najam)
+
+Question: can a scenario qualify when its own fix breaks the guard or the fairness limit?
+Facts: D7 and D9 did, in 6 of 6 resets each. Every other qualified scenario passes the new check (D1 and D10 trip in 1 of 6).
+Proposal: qualify refuses when the guard would stop the fix in more than half of the resets, or when a neighbour's mean loss is over the fairness limit.
+Decided by / date: open
+
+## 36. D7's label (proposed by Madhav, awaiting Najam)
+
+Question: what is done about D7, whose injector stopped moving interrupts on 2026-12-09 while its label stayed "interrupts"?
+Facts: the cause is network. Relabelled, the final round reads Hyperion 4 of 12 and one-shot 11 of 12 (graded: 4 and 8). Madhav wrote the redesign and missed the label.
+Proposal: keep the finals as graded, state the correction in REPORT.md section 7.6, and retire D7.
+Decided by / date: open
+
+## 37. The next agent round and a fresh held-out set (proposed by Madhav, awaiting Najam)
+
+Question: how are the agent changes in docs/audit-2026-12.md tested?
+Facts: they were made after reading held-out episodes, so D3 to D12, G3, N3 and N4 can no longer give an unbiased result (decision 16).
+Proposal: check on dev scenarios first, then freeze, then one round on new held-out scenarios that meet the requirements in docs/audit-2026-12.md, written by someone who has not worked on the agent and kept out of this public repository until the round is over.
+Decided by / date: open

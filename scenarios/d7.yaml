@@ -29,4 +29,5 @@ reference_fix:
   value: '2'
 injector: scripts/injectors/d7.sh
 split: heldout
-notes: 'Injected: host interrupts and t3''s vhost threads moved onto t1''s CPUs.'
+notes: 'Injected: a network flood from t3 to t2, with t3''s vhost threads moved onto t1''s CPUs. Since 2026-12-09 it does not move host
+  interrupts, so true_cause is wrong; it is kept because the finals were graded with it (REPORT.md section 7.6).'

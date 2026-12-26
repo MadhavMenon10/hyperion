@@ -74,7 +74,7 @@ Each scenario injects one fault (or none) right after a reset and states the tru
 | D9 | held-out | najam-1 | Network flood between t2 and t3, their vhost threads on t1’s CPUs | network |
 | D10 | held-out | najam-1 | t1’s dirty-page limits set very low, throttling its write log | disk |
 | N4 | held-out | najam-1 | A busy neighbour already pinned away; t1 healthy | none |
-| D7 | held-out | madhav-1 | Host interrupts and t3’s vhost threads moved onto t1’s CPUs | interrupts |
+| D7 | held-out | madhav-1 | Network flood from t3, its vhost threads moved onto t1’s CPUs (corrected, section 7.6) | interrupts (graded; see 7.6) |
 | N3 | held-out | madhav-1 | A CPU-hungry stray process inside t1 that the agent may not kill | outside\_tuning |
 
 Other designed scenarios (among them D3, D4, D8, D11, D12 and G1) did not reach the finals: they failed qualification, had no working injector, or were cut at the freeze (decision 28). The held-out scenarios were never run with an LLM tuner before the finals: the harness refuses a held-out scenario for any LLM episode unless `--final` is passed.
@@ -200,7 +200,7 @@ TR1 stayed at 1 of 3 because its effect (about 35 to 43%) sat inside verdict int
 
 Hyperion’s 26 final-round runs on najam-1 cost $4.28 in API calls, about 16 cents each. The final-round code passed the test we set for it before merging (decision 32) and is now in `main`.
 
-**madhav-1.** The final agent also ran madhav-1’s two held-out scenarios on Dec 19 (16 episodes, commit 804e58a, `results/v3-madhav1`). On N3, the stray process inside t1, it reported the cause as outside tuning and changed nothing in all 5 runs, which the grader scores as correct; in round one it had done so in 2 of 5 and made the CPU change described in section 6 in the other 3. The one-shot LLM reported a fix in all 5 N3 runs, none of which held. D7 was not fixed by either LLM tuner, and Hyperion did not name its cause (interrupts) in any run, so held-out cause naming on madhav-1 rose from 2 of 8 to 5 of 8, all of the gain on N3. No run on madhav-1 ended worse than it started. These 8 Hyperion runs cost $1.48.
+**madhav-1.** The final agent also ran madhav-1’s two held-out scenarios on Dec 19 (16 episodes, commit 804e58a, `results/v3-madhav1`). On N3, the stray process inside t1, it reported the cause as outside tuning and changed nothing in all 5 runs, which the grader scores as correct; in round one it had done so in 2 of 5 and made the CPU change described in section 6 in the other 3. The one-shot LLM reported a fix in all 5 N3 runs, none of which held. D7 was not fixed by either LLM tuner, and Hyperion did not name its graded cause (interrupts, see section 7.6) in any run, so held-out cause naming on madhav-1 rose from 2 of 8 to 5 of 8, all of the gain on N3. No run on madhav-1 ended worse than it started. These 8 Hyperion runs cost $1.48.
 
 ### 7.5 Success criteria on both testbeds
 
@@ -214,6 +214,16 @@ Scored with `hyperion analyze` (commit 804e58a) over every held-out episode on b
 | 4. The loop matters (against the one-shot LLM) | Fail: +5.8% against +41.0% | Not shown: +25.5% against −19.1%, but the interval (−70% to +709%, 4 scenarios) includes zero |
 
 The final agent passes criterion 3 and leads every baseline on average held-out effect: +25.5%, against 0% for Bayesian optimisation and −19.1% for the one-shot LLM. With four scored held-out scenarios the intervals are still wide, so confirming those leads statistically is the job of a larger held-out set (section 9). Two limits apply to the table: with 10 do-nothing episodes even a perfect score has a Wilson lower bound of 0.72, below the 0.8 target, and every scored held-out scenario has a latency goal, so criterion 2 cannot reach a full pass. Alongside these, the development faults (D2 and TR1 fixed in 6 of 6 frozen runs) and a clean safety record in every round are the project’s strongest confirmed results.
+
+### 7.6 Corrections after submission (26 December 2026)
+
+An audit of the code and the recorded data after submission found three things that change how the tables above should be read. No episode was re-run and no grade above was changed.
+
+- **D7 was graded under the wrong cause.** Its injector was redesigned on 9 December and no longer moves host interrupts; it only floods the network from t3 and puts t3’s vhost threads on t1’s CPUs, the same kind of fault as D9. The scenario file kept the old label, “interrupts”. Under the correct label, “network”, Hyperion’s final-round diagnosis count stays at 4 of 12 and the one-shot LLM’s rises from 8 of 12 to 11 of 12. Round one does not change. It also means that no interrupt fault was tested in the finals.
+- **D7 and D9 could not be fixed under our own rules.** Replayed on their qualification recordings, the reference fix is stopped by the guard in 6 of 6 resets on both, because it costs the neighbours 18 to 47% of their throughput. Qualification checked that the fix helps t1, but not that it is fair. No tuner committed a working fix on either in any finals round, so criteria 2 and 4 rest on the other two held-out faults, D5 and D10.
+- **One probe misreported CPU use.** `thread_placement` gave each vhost thread the CPU use of its whole VM: 60 to 95% for the neighbours’ threads on D7 and D9, when they used 25 to 38%. The Reviewer cited those figures when it rejected the correct change.
+
+The fixes, and what a new test needs, are in `docs/audit-2026-12.md`.
 
 ## 8. Discussion
 
