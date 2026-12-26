@@ -14,6 +14,7 @@ from hyperion.catalog import load_catalog
 from hyperion.cli import main
 from hyperion.grader import grade
 from hyperion.models import Goal, HostMetrics, LatencyHist, TenantMetrics, WindowMetrics
+from hyperion.reading import verdict_reading
 from hyperion.scenario import load_scenario
 from hyperion.stats import judge as legacy_judge
 
@@ -420,6 +421,16 @@ def test_a_guard_stop_is_not_an_inference():
     assert v.outcome == "worse" and v.design == "guard_stopped" and v.fairness_ok is False
     assert v.ci_low_pct == v.ci_high_pct == v.effect_pct == -30.0
     assert v.windows_per_arm == 1 and v.harmed_tenants == ["t1.p99_us"]
+
+
+def test_a_guard_stop_for_a_neighbour_does_not_call_the_goal_worse():
+    old = [window(i, 100.0) for i in range(6)]
+    v = vs.guard_verdict(old, [window(6, 55.0), window(7, 55.0)], GOAL, ["t2.vnet_mbps"])
+    assert v.outcome == "no_change" and v.effect_pct == 45.0 and v.fairness_ok is False and v.design == "guard_stopped"
+    text = verdict_reading(v, GOAL)
+    assert "got better by 45%" in text and "t2.vnet_mbps" in text and "not evidence against the hypothesis" in text
+    hurt = verdict_reading(vs.guard_verdict(old, [window(6, 130.0)], GOAL, ["t1.p99_us"]), GOAL)
+    assert "got worse by 30%" in hurt and "not evidence" not in hurt
 
 
 def test_the_end_of_episode_comparison_reports_an_effect_but_is_never_judged():

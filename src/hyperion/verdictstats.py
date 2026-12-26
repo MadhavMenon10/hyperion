@@ -296,23 +296,17 @@ def describe(
 
 
 def guard_verdict(control: Sequence[WindowMetrics], treatment: Sequence[WindowMetrics], goal: Goal, harmed: list[str]) -> Verdict:
-    """A guard stop is the guard's own rule firing, not an inference, so it carries only the observed effect."""
-    values = [metric_value(w, goal.tenant, goal.metric) for w in treatment]
-    base = [metric_value(w, goal.tenant, goal.metric) for w in control]
-    present_new = [v for v in values if v is not None]
-    present_old = [v for v in base if v is not None]
-    effect = relative_effect(fmean(present_old), fmean(present_new), goal.direction) if present_old and present_new else 0.0
-    return Verdict(
-        outcome="worse",
-        effect_pct=round(effect, 2),
-        ci_low_pct=round(effect, 2),
-        ci_high_pct=round(effect, 2),
-        windows_per_arm=len(present_new),
-        fairness_ok=False,
-        harmed_tenants=harmed,
-        design="guard_stopped",
-        statistic="window_mean",
-        calibration="default",
+    """A guard stop is the guard's own rule firing, not an inference, so it carries only the observed effect. The outcome is
+    worse only when the goal tenant itself was harmed; harm to other tenants alone is fairness_ok False with no_change."""
+    seen = describe(control, treatment, goal, "guard_stopped")
+    goal_harmed = any(h.split(".", 1)[0] == goal.tenant for h in harmed)
+    return seen.model_copy(
+        update={
+            "outcome": "worse" if goal_harmed else "no_change",
+            "windows_per_arm": len(treatment),
+            "fairness_ok": False,
+            "harmed_tenants": harmed,
+        }
     )
 
 

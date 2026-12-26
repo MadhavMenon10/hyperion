@@ -33,6 +33,7 @@ from hyperion.models import (
     ScreenDesign,
     metric_value,
 )
+from hyperion.reading import verdict_reading
 from hyperion.runner import RunnerError, screen_cost
 from hyperion.screening import MAX_CANDIDATES, MIN_CANDIDATES, NOTE, design, design_runs
 from hyperion.skip import drop_stale
@@ -533,8 +534,9 @@ class Toolbox:
             "experiment_id": exp.id,
             "status": exp.status,
             "verdict": verdict.model_dump(),
+            "reading": verdict_reading(verdict, st.task.goal),
             "prediction": cs.prediction.model_dump(),
-            "note": "The system has been rolled back. Call commit to keep these changes.",
+            "note": "The system has been rolled back." + (" Call commit to keep these changes." if verdict.outcome == "improved" and verdict.fairness_ok else ""),
             "experiments_left": self.ep.governor.experiments_left(),
         }
 
