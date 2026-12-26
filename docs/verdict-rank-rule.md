@@ -1,6 +1,6 @@
 # The rank verdict rule
 
-Status: proposed by Madhav (decision 33, awaiting Najam). Opt in with `--verdict-rule rank`; the default is still the interval rule, so every reported result reproduces unchanged. It applies to every tuner, Bayesian optimization, random search and the one-shot LLM included.
+Status: proposed (decision 33, awaiting Madhav). Opt in with `--verdict-rule rank`; the default is still the interval rule, so every reported result reproduces unchanged. It applies to every tuner, Bayesian optimization, random search and the one-shot LLM included.
 
 ## The problem
 

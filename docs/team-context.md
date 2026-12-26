@@ -4,6 +4,7 @@
 
 - **Last updated:** 2026-11-30 (night), `main` at `0366bc7`.
 - **Maintained by:** Najam. Anyone can propose a correction in a PR.
+- **Since 2026-12-26, after the course ended, Madhav works on the project alone** and makes every decision. The roles, reviews and hand-offs below describe the course project; the technical rules still apply. Credits in `REPORT.md` are unchanged.
 - **This file replaces** the per-person context files emailed on Nov 28. Those are out of date.
 
 ---
