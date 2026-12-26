@@ -6,7 +6,15 @@ from hyperion import latency_hist, qualstats
 from hyperion.backend import Backend
 from hyperion.catalog import Catalog
 from hyperion.gate import check_value
-from hyperion.guard import harm_pct
+from hyperion.guard import (
+    WINDOWS_IN_A_ROW,
+    Watch,
+    baseline_means,
+    check_window,
+    harm_pct,
+    miss_floor,
+    watches_for,
+)
 from hyperion.models import Change, Goal, KnobSpec, WindowMetrics, metric_value
 from hyperion.scenario import Scenario
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset
@@ -323,6 +331,16 @@ def qualify_within_reset(
     if miss_windows:
         qualified = False
         kind_rule = f"{kind_rule}; not qualified: {miss_windows} measured window(s) had cache misses, so the latency is not a real measurement"
+    fairness = None
+    if has_fix:
+        by_segment = {(x["reset"], x["segment"]): x["windows"] for x in records}
+        fairness = fix_fairness(scenario, [(by_segment[r, "faulted"], by_segment[r, "fixed"]) for r in range(1, resets + 1)])
+        if not fairness["fair"]:
+            qualified = False
+            kind_rule = (
+                f"{kind_rule}; not qualified: the fix itself breaks the fairness rules every tuner is held to (guard stopped it in "
+                f"{fairness['guard_trips']} of {resets} resets, over the limit on average: {', '.join(fairness['over_fairness_limit']) or 'none'}), so no tuner could commit it"
+            )
     perm = stats["permutation_p"]
     interval = stats["recovery_fieller_ci"]
     numbers = [w.window for x in records for w in x["windows"]]
@@ -343,6 +361,7 @@ def qualify_within_reset(
         "qualified": qualified,
         "kind_rule": kind_rule,
         "miss_windows": miss_windows,
+        "fix_fairness": fairness,
         "gain_log_mean": None if gain is None else round(gain["gain_log_mean"], 4),
         "gain_lcb": None if gain is None else round(gain["gain_lcb"], 4),
         "improve_ok": None if gain is None else gain["improve_ok"],
@@ -389,6 +408,27 @@ def qualify_within_reset(
         "recovery_fieller_ci": None if interval is None else [round(x, 3) for x in interval],
         "permutation_p": {"loss": _round(perm["loss"], 4), "recovery": _round(perm["recovery"], 4)},
     }
+
+
+def fix_fairness(scenario: Scenario, pairs: list[tuple[list[WindowMetrics], list[WindowMetrics]]]) -> dict[str, Any]:
+    task = scenario.task
+    goal = f"{task.goal.tenant}.{task.goal.metric}"
+    trips = 0
+    losses: dict[str, list[float]] = {}
+    for faulted, fixed in pairs:
+        watches = watches_for(task, faulted)
+        before, after = baseline_means(faulted, watches), baseline_means(fixed, watches)
+        streak: dict[Watch, tuple[int, int]] = {}
+        floor = miss_floor(faulted)
+        hits = [check_window(w, before, task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW, floor) for w in fixed]
+        trips += any(hits)
+        for w in before:
+            name = f"{w.tenant}.{w.metric}"
+            if name != goal and w in after:
+                losses.setdefault(name, []).append(harm_pct(after[w], before[w], w.direction))
+    mean_loss = {name: round(fmean(v), 2) for name, v in sorted(losses.items())}
+    unfair = [name for name, loss in mean_loss.items() if loss > task.fairness_max_loss_pct]
+    return {"fair": 2 * trips <= len(pairs) and not unfair, "guard_trips": trips, "resets": len(pairs), "mean_loss_pct": mean_loss, "over_fairness_limit": unfair}
 
 
 def _kind_verdict(scenario: Scenario, stats: dict[str, Any], gain: dict[str, Any] | None, has_fix: bool) -> tuple[bool, str]:
