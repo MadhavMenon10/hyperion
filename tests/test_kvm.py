@@ -337,6 +337,7 @@ def test_metrics_tail_reads_only_new_windows(tmp_path):
 def test_vhost_threads_found_by_thread_name(catalog):
     be, host, fs = backend({"/proc/1234/task/1234/comm": "qemu-system-x86\n", "/proc/1234/task/1240/comm": "vhost-1234\n", "/proc/1234/task/1241/comm": "CPU 0/KVM\n"})
     assert be._vhost_pids("t1") == [1240]
+    host.virsh[("-pc", "1240")] = "pid 1240's current affinity list: 1-3\n"
     be.write_knob(catalog.get("vhost_pin"), "t1", "2")
     assert ["/usr/bin/taskset", "-pc", "2", "1240"] in host.calls
 
@@ -438,3 +439,45 @@ def test_thread_placement_reports_emulator_and_vhost_threads():
     assert out["t1"]["emulator_threads_allowed_cpus"] == "1-3"
     assert out["t1"]["vhost_threads"] == [{"tid": 1250, "name": "vhost-1234", "allowed_cpus": "1,3", "last_cpu": 1, "cpu_pct": 25.0}]
     assert out["t2"]["vhost_threads"] == []
+
+
+def vcpu_table(*pins):
+    return "VCPU   CPU Affinity\n----------------------\n" + "".join(f" {i}      {p}\n" for i, p in enumerate(pins))
+
+
+def test_mixed_vcpu_pins_are_read_whole_and_restored_one_by_one(catalog):
+    be, host, _ = backend()
+    host.virsh[("vcpupin", "dom-t1", "--live")] = vcpu_table("1", "3")
+    spec = catalog.get("vcpu_pin")
+    before = be.read_knob(spec, "t1")
+    assert before == "1,3"
+    be.write_knob(spec, "t1", "2")
+    host.calls.clear()
+    be.write_knob(spec, "t1", before)
+    assert [c[3:5] for c in host.calls if len(c) == 6] == [["0", "1"], ["1", "3"]]
+
+
+def test_restoring_host_irqs_puts_every_irq_back_where_it_was(catalog):
+    files = {"/proc/irq/default_smp_affinity": "f\n", "/proc/irq/24/smp_affinity_list": "1\n", "/proc/irq/25/smp_affinity_list": "0-3\n"}
+    be, _, fs = backend(files)
+    spec = catalog.get("host_irq_affinity")
+    before = be.read_knob(spec, "host")
+    be.write_knob(spec, "host", "0")
+    assert fs.data["/proc/irq/24/smp_affinity_list"] == fs.data["/proc/irq/25/smp_affinity_list"] == "0"
+    be.write_knob(spec, "host", before)
+    assert fs.data["/proc/irq/24/smp_affinity_list"] == "1" and fs.data["/proc/irq/25/smp_affinity_list"] == "0-3"
+    assert fs.data["/proc/irq/default_smp_affinity"] == "f"
+
+
+def test_pinning_vhost_threads_that_do_not_exist_is_an_error(catalog):
+    be, _, _ = backend({"/proc/1234/task/1234/comm": "qemu-system-x86\n"})
+    with pytest.raises(KeyError):
+        be.write_knob(catalog.get("vhost_pin"), "t1", "2")
+
+
+def test_a_short_guest_write_is_an_error(catalog, monkeypatch):
+    be, host, _ = backend()
+    agent = host._agent
+    monkeypatch.setattr(host, "_agent", lambda dom, payload: {"count": 1} if payload["execute"] == "guest-file-write" else agent(dom, payload))
+    with pytest.raises(CommandError, match="wrote 1 of"):
+        be.write_knob(catalog.get("net_somaxconn"), "t1", 8192)
