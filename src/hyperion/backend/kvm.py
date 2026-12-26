@@ -2,7 +2,7 @@ import json
 import re
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -194,6 +194,21 @@ def mask_to_cpuset(mask: str) -> str:
     return ",".join(str(c) for c in cpus)
 
 
+def expand_cpuset(cpuset: str) -> list[int]:
+    cpus: set[int] = set()
+    for part in cpuset.split(","):
+        first, _, last = part.partition("-")
+        cpus.update(range(int(first), int(last or first) + 1))
+    return sorted(cpus)
+
+
+def merge_cpusets(cpusets: Iterable[str]) -> str:
+    different = sorted(set(cpusets))
+    if len(different) == 1:
+        return different[0]
+    return ",".join(str(c) for c in sorted({c for text in different for c in expand_cpuset(text)}))
+
+
 def parse_affinity_list(text: str) -> str:
     m = re.search(r"list:\s*([\d,\-]+)", text)
     if not m:
@@ -219,6 +234,7 @@ class KvmBackend:
         self.sleep = sleep
         self.wall: Callable[[], float] = time.time
         self.agent = GuestAgent(self.runner, config.virsh, sleep=sleep)
+        self.original_pins: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
 
     @property
     def testbed_id(self) -> str:
@@ -276,20 +292,17 @@ class KvmBackend:
             path, kind = GUEST_FILES[name]
             return self._decode(self.agent.read_file(self._domain(target), path), kind)
         if name == "vcpu_pin":
-            rows = re.findall(r"^\s*(\d+)\s+([\d,\-]+)\s*$", self._virsh("vcpupin", self._domain(target), "--live"), re.M)
-            if not rows:
-                raise BackendError(f"cannot parse vcpupin for {target}")
-            return rows[0][1]
+            return merge_cpusets(self._pins(name, target).values())
         if name == "emulator_pin":
             m = re.search(r"\*:\s*([\d,\-]+)", self._virsh("emulatorpin", self._domain(target), "--live"))
             if not m:
                 raise BackendError(f"cannot parse emulatorpin for {target}")
             return m.group(1)
         if name == "vhost_pin":
-            pids = self._vhost_pids(target)
-            if not pids:
+            pins = self._pins(name, target)
+            if not pins:
                 raise KeyError(f"no vhost threads for {target}")
-            return parse_affinity_list(self.runner.run(["/usr/bin/taskset", "-pc", str(pids[0])]))
+            return merge_cpusets(pins.values())
         if name == "cgroup_cpu_weight":
             return int(self.files.read(self._cgroup_dir(target) + "/cpu.weight").strip())
         if name == "cgroup_cpu_max_pct":
@@ -316,6 +329,44 @@ class KvmBackend:
             return int(m.group(1))
         raise KeyError(f"{name} has no KVM backend mapping")
 
+    def _pins(self, name: str, target: str) -> dict[str, str]:
+        if name == "vcpu_pin":
+            rows = re.findall(r"^\s*(\d+)\s+([\d,\-]+)\s*$", self._virsh("vcpupin", self._domain(target), "--live"), re.M)
+            if not rows:
+                raise BackendError(f"cannot parse vcpupin for {target}")
+            return dict(rows)
+        if name == "vhost_pin":
+            return {str(pid): parse_affinity_list(self.runner.run(["/usr/bin/taskset", "-pc", str(pid)])) for pid in self._vhost_pids(target)}
+        pins = {}
+        for entry in self.files.listdir("/proc/irq/"):
+            if entry.isdigit():
+                try:
+                    pins[entry] = self.files.read(f"/proc/irq/{entry}/smp_affinity_list").strip()
+                except OSError:
+                    continue
+        return pins
+
+    def _pin_one(self, name: str, target: str, unit: str, cpuset: str) -> None:
+        if name == "vcpu_pin":
+            self._virsh("vcpupin", self._domain(target), unit, cpuset, "--live")
+        elif name == "vhost_pin":
+            self.runner.run(["/usr/bin/taskset", "-pc", cpuset, unit])
+        else:
+            try:
+                self.files.write(f"/proc/irq/{unit}/smp_affinity_list", cpuset)
+            except OSError:
+                return
+
+    def _write_pins(self, spec: KnobSpec, target: str, value: str) -> None:
+        key = (spec.name, target)
+        if key not in self.original_pins:
+            self.original_pins[key] = (str(self.read_knob(spec, target)), self._pins(spec.name, target))
+        first, pins = self.original_pins[key]
+        if spec.name == "host_irq_affinity":
+            self.files.write("/proc/irq/default_smp_affinity", f"{sum(1 << c for c in expand_cpuset(value)):x}")
+        for unit, original in pins.items():
+            self._pin_one(spec.name, target, unit, original if value == first else value)
+
     def write_knob(self, spec: KnobSpec, target: str, value: KnobValue) -> None:
         name = spec.name
         if name in UNSUPPORTED:
@@ -331,17 +382,11 @@ class KvmBackend:
             path, kind = GUEST_FILES[name]
             self.agent.write_file(self._domain(target), path, self._encode(value, kind))
             return
-        if name == "vcpu_pin":
-            dom = self._domain(target)
-            for i in range(self.config.vcpus[target]):
-                self._virsh("vcpupin", dom, str(i), str(value), "--live")
+        if name in ("vcpu_pin", "vhost_pin", "host_irq_affinity"):
+            self._write_pins(spec, target, str(value))
             return
         if name == "emulator_pin":
             self._virsh("emulatorpin", self._domain(target), str(value), "--live")
-            return
-        if name == "vhost_pin":
-            for pid in self._vhost_pids(target):
-                self.runner.run(["/usr/bin/taskset", "-pc", str(value), str(pid)])
             return
         if name == "cgroup_cpu_weight":
             self.files.write(self._cgroup_dir(target) + "/cpu.weight", str(int(value)))
@@ -354,9 +399,6 @@ class KvmBackend:
         if name == "vm_memory_mib":
             self._virsh("setmem", self._domain(target), f"{int(value) * 1024}", "--live")
             return
-        if name == "host_irq_affinity":
-            self._write_host_irqs(str(value))
-            return
         if name == "guest_irq_affinity":
             self.agent.exec(self._domain(target), ["/usr/local/sbin/hyperion-irq-affinity", str(value)])
             return
@@ -367,26 +409,6 @@ class KvmBackend:
             self._write_memcached(target, MEMCACHED_FLAGS[name], int(value))
             return
         raise BackendError(f"{name} has no KVM backend mapping")
-
-
-    def _write_host_irqs(self, cpuset: str) -> None:
-        cpus = [int(c) for part in cpuset.split(",") for c in self._expand(part)]
-        mask = sum(1 << c for c in cpus)
-        self.files.write("/proc/irq/default_smp_affinity", f"{mask:x}")
-        for entry in self.files.listdir("/proc/irq/"):
-            if not entry.isdigit():
-                continue
-            try:
-                self.files.write(f"/proc/irq/{entry}/smp_affinity_list", cpuset)
-            except OSError:
-                continue
-
-    @staticmethod
-    def _expand(part: str) -> list[int]:
-        if "-" in part:
-            a, b = part.split("-", 1)
-            return list(range(int(a), int(b) + 1))
-        return [int(part)]
 
     def _write_memcached(self, target: str, flag: str, value: int) -> None:
         dom = self._domain(target)

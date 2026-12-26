@@ -89,6 +89,7 @@ def _common(p: argparse.ArgumentParser) -> None:
         "and for replay the skip the recording or its audit.jsonl records, else 0 with a warning",
     )
     p.add_argument("--block-windows", type=int, default=3)
+    p.add_argument("--verdict-rule", choices=["interval", "rank"], default="interval", help="how an interleaved experiment is judged: the calibrated interval (default), or the mirrored-round rank rule in docs/verdict-rank-rule.md. It applies to every tuner")
     p.add_argument("--stable-windows", type=int, default=20)
     p.add_argument("--out", type=Path, default=Path("runs"))
     _testbeds_dir(p)
@@ -246,6 +247,7 @@ def _config(args) -> EpisodeConfig:
         final=args.final,
         limits=limits,
         calibration=_load_calibration(args),
+        verdict_rule=args.verdict_rule,
     )
 
 

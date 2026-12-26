@@ -204,7 +204,7 @@ def run_probe(be, probe: str, target: str) -> dict[str, Any]:
         return out
     if probe == "thread_placement":
         out = {}
-        helpers: dict[str, list[int]] = {}
+        helpers: dict[str, list[str]] = {}
         for t in sorted(be.config.domains):
             info = be.runner.run([be.config.virsh, "vcpuinfo", be.config.domains[t]])
             on = [int(x) for x in re.findall(r"^CPU:\s+(\d+)", info, re.M)]
@@ -215,20 +215,20 @@ def run_probe(be, probe: str, target: str) -> dict[str, Any]:
             except (BackendError, OSError) as exc:
                 out[t]["emulator_threads_allowed_cpus"] = f"unavailable: {exc}"
             try:
-                helpers[t] = be._vhost_pids(t)
+                helpers[t] = [f"/proc/{be._qemu_pid(t)}/task/{tid}" for tid in be._vhost_pids(t)]
             except (BackendError, OSError, ValueError):
                 helpers[t] = []
-        first = {tid: read(f"/proc/{tid}/stat") for tids in helpers.values() for tid in tids if _exists(read, f"/proc/{tid}/stat")}
+        first = {task: read(f"{task}/stat") for tasks in helpers.values() for task in tasks if _exists(read, f"{task}/stat")}
         be.sleep(interval)
-        for t, tids in helpers.items():
+        for t, tasks in helpers.items():
             vhost_rows: list[dict[str, Any]] = []
-            for tid in tids:
-                if tid not in first or not _exists(read, f"/proc/{tid}/stat"):
+            for task in tasks:
+                if task not in first or not _exists(read, f"{task}/stat"):
                     continue
-                t0, _, comm = _thread_stat(first[tid])
-                t1, last, _ = _thread_stat(read(f"/proc/{tid}/stat"))
-                allowed = next((line.split(":", 1)[1].strip() for line in read(f"/proc/{tid}/status").splitlines() if line.startswith("Cpus_allowed_list:")), "unknown")
-                vhost_rows.append({"tid": tid, "name": comm, "allowed_cpus": allowed, "last_cpu": last, "cpu_pct": _cpu_pct(t0, t1, interval)})
+                t0, _, comm = _thread_stat(first[task])
+                t1, last, _ = _thread_stat(read(f"{task}/stat"))
+                allowed = next((line.split(":", 1)[1].strip() for line in read(f"{task}/status").splitlines() if line.startswith("Cpus_allowed_list:")), "unknown")
+                vhost_rows.append({"tid": int(task.rsplit("/", 1)[1]), "name": comm, "allowed_cpus": allowed, "last_cpu": last, "cpu_pct": _cpu_pct(t0, t1, interval)})
             out[t]["vhost_threads"] = vhost_rows
         out["topology"] = be.topology()
         return out

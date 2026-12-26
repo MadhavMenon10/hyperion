@@ -147,7 +147,9 @@ class GuestAgent:
         check_path(path, GUEST_WRITE_ROOTS)
         handle = self.command(domain, "guest-file-open", {"path": path, "mode": "w"})
         try:
-            self.command(domain, "guest-file-write", {"handle": handle, "buf-b64": base64.b64encode(text.encode()).decode()})
+            wrote = self.command(domain, "guest-file-write", {"handle": handle, "buf-b64": base64.b64encode(text.encode()).decode()})
+            if wrote.get("count") != len(text.encode()):
+                raise CommandError(f"guest {path}: wrote {wrote.get('count')} of {len(text.encode())} bytes")
         finally:
             self.command(domain, "guest-file-close", {"handle": handle})
 

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KWNvtDkM9zQKAfUE47wKTC+IB2Y+hGvoEJHnOzAfcWU='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>hyperion dashboard</title>
@@ -216,7 +217,7 @@ async function loadBench(base){
 /* ================= INDEX VIEW ================= */
 function fmtPct(x,d=1){if(x==null)return "—";return (x>0?"+":"")+Number(x).toFixed(d)+"%"}
 function fmtUsd(x){return x==null?"—":"$"+Number(x).toFixed(4)}
-function pill(txt,cls){return `<span class="pill ${cls}">${txt}</span>`}
+function pill(txt,cls){return `<span class="pill ${esc(cls)}">${esc(txt)}</span>`}
 function runGradePills(g){
   const out=[];
   if(g.status!=="reported")out.push(pill(g.status,"bad"));
@@ -258,14 +259,14 @@ async function showIndex(){
 
   /* chips */
   const chips=[];
-  chips.push(`<span class="chip ${!STATE.benchFilter?"on":""}" data-bench="">${STATE.setNames.join(" + ")||"all benches"}<b>${rows.length}</b></span>`);
-  for(const b of STATE.benches)chips.push(`<span class="chip ${STATE.benchFilter===b.base?"on":""}" data-bench="${b.base}">${b.benchId}<b>${b.rows.length}</b></span>`);
+  chips.push(`<span class="chip ${!STATE.benchFilter?"on":""}" data-bench="">${esc(STATE.setNames.join(" + "))||"all benches"}<b>${rows.length}</b></span>`);
+  for(const b of STATE.benches)chips.push(`<span class="chip ${STATE.benchFilter===b.base?"on":""}" data-bench="${esc(b.base)}">${esc(b.benchId)}<b>${b.rows.length}</b></span>`);
   $("#chips")&&$("#chips").remove();
   const chEl=document.createElement("div");chEl.id="chips";
   chEl.innerHTML=chips.join("")+`<span style="width:10px"></span>`+
-    scen.map(s=>`<span class="chip ${F.scen===s?"on":""}" data-scen="${s}">${s}</span>`).join("")+
+    scen.map(s=>`<span class="chip ${F.scen===s?"on":""}" data-scen="${esc(s)}">${esc(s)}</span>`).join("")+
     `<span style="width:10px"></span>`+
-    tuns.map(t=>`<span class="chip ${F.tun===t?"on":""}" data-tun="${t}">${t}</span>`).join("")+
+    tuns.map(t=>`<span class="chip ${F.tun===t?"on":""}" data-tun="${esc(t)}">${esc(t)}</span>`).join("")+
     (llmErr?`<span style="width:10px"></span><span class="chip err ${F.onlyErr?"on":""}" data-err="1">llm_error<b>${llmErr}</b></span>`:"");
   $("#topbar").after(chEl);
   chEl.onclick=e=>{
@@ -361,10 +362,10 @@ async function showIndex(){
   const tableRows=list.map(({b,r})=>{
     const g=r.grade||{},rp=r.result||{};
     const err=rp.error?`<div class="mono faint" style="font-size:11px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(rp.error)}">${esc(rp.error)}</div>`:"";
-    return `<tr class="runrow" data-base="${b.base}" data-run="${r.run_id}">
-      <td class="mono faint" style="font-size:11px">${b.benchId.replace("bench-","b")}</td>
-      <td><b>${scenarioOf(r)}</b></td>
-      <td class="mono" style="font-size:12px">${tunerOf(r)}</td>
+    return `<tr class="runrow" data-base="${esc(b.base)}" data-run="${esc(r.run_id)}">
+      <td class="mono faint" style="font-size:11px">${esc(b.benchId.replace("bench-","b"))}</td>
+      <td><b>${esc(scenarioOf(r))}</b></td>
+      <td class="mono" style="font-size:12px">${esc(tunerOf(r))}</td>
       <td class="num">${repOf(r)??"—"}</td>
       <td>${runGradePills(g)}${err}</td>
       <td class="num mono">${g.goal_effect_pct!=null?fmtPct(g.goal_effect_pct):"—"}</td>
@@ -399,7 +400,7 @@ function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt
 
 /* ================= EPISODE VIEW ================= */
 async function showEpisode(benchBase,runId){
-  status(`loading ${runId}…`);
+  status(`loading ${esc(runId)}…`);
   const base=join(benchBase,runId);
   const [result,auditTxt,backendTxt]=await Promise.all([
     fetchJSON(join(base,"result.json")),
@@ -410,7 +411,7 @@ async function showEpisode(benchBase,runId){
   const backend=parseBackend(backendTxt);
   STATE.mode="ep";STATE.ep={base,runId,result,audit,backend};
   crumbsEl.classList.remove("hidden");
-  crumbsEl.innerHTML=`<a id="crumbIdx">index</a><span>›</span><span class="mono">${benchBase.match(/bench-[^/]+/)?.[0]||""}</span><span>›</span><span class="mono acc">${runId}</span>
+  crumbsEl.innerHTML=`<a id="crumbIdx">index</a><span>›</span><span class="mono">${benchBase.match(/bench-[^/]+/)?.[0]||""}</span><span>›</span><span class="mono acc">${esc(runId)}</span>
     <span style="flex:1"></span>
     <a href="${encodeURI(join(base,"result.json"))}" target="_blank">result.json</a><span>·</span>
     <a href="${encodeURI(join(base,"audit.jsonl"))}" target="_blank">audit.jsonl</a><span>·</span>
@@ -434,7 +435,7 @@ function parseBackend(txt){
 function renderEpisode(){
   const {runId,result:r,audit,backend}=STATE.ep;
   const g=()=>{};
-  if(!r){view.innerHTML=`<div class="card"><div class="bd">no result.json for <span class="mono">${runId}</span> (run may have died before writing it).</div></div>`;return}
+  if(!r){view.innerHTML=`<div class="card"><div class="bd">no result.json for <span class="mono">${esc(runId)}</span> (run may have died before writing it).</div></div>`;return}
   const sc=r.score||{},goal=sc.goal_vs_baseline||{};
   const decision=(r.report?.decision||"?").toLowerCase();
   const dCls=decision.includes("keep")?"zero":decision.includes("revert")?"neg":"pos";
@@ -445,7 +446,7 @@ function renderEpisode(){
     const vd=v.outcome||v.decision||"?";
     const pc=v.effect_pct!=null?fmtPct(v.effect_pct):"—";
     const pp=p.effect_pct!=null?fmtPct(p.effect_pct):"—";
-    const row=(lbl,o)=>o&&Object.keys(o).length?`<div class="kv"><span class="k">${lbl}</span><span class="v" title="${esc(JSON.stringify(o))}">${fmtPct(o.effect_pct)} ${o.outcome||""}</span></div>`:"";
+    const row=(lbl,o)=>o&&Object.keys(o).length?`<div class="kv"><span class="k">${lbl}</span><span class="v" title="${esc(JSON.stringify(o))}">${fmtPct(o.effect_pct)} ${esc(o.outcome||"")}</span></div>`:"";
     return `<div class="kv"><span class="k">predicted</span><span class="v">${pp}</span></div>
             <div class="kv"><span class="k">verdict</span><span class="v">${vd} ${pc}</span></div>
             ${row("goal",v.goal)}${row("goal_vs_baseline",v.goal_vs_baseline)}${row("watched",v.watched)}${row("residue",v.residue)}
@@ -453,7 +454,7 @@ function renderEpisode(){
   };
   const exps=(r.experiments||[]).map(e=>{
     const ch=(e.changes||[]).map(c=>`<span class="knob">${esc(c.knob)} ${esc(c.target)}: ${esc(String(c.old))}→${esc(String(c.new))}</span>`).join(" ");
-    const gate=(e.gate_reasons||[]).map(x=>pill(esc(x),"warn")).join(" ");
+    const gate=(e.gate_reasons||[]).map(x=>pill(x,"warn")).join(" ");
     return `<div class="expcard"><div class="ehd">
         <span class="mono acc">${esc(e.id)}</span>${expState(e)}<span class="grow"></span>${gate}</div>
       <div class="bd" style="padding:10px 12px">${ch}
@@ -476,12 +477,12 @@ function renderEpisode(){
   const traceRows=(audit||[]).map(a=>{
     const d=new Date((a.ts||0)*1000);const hh=String(d.getHours()).padStart(2,"0"),mm=String(d.getMinutes()).padStart(2,"0"),ss=String(d.getSeconds()).padStart(2,"0");
     let det=a.event;
-    if(a.event==="baseline"){const m=a.data?.means||{};det+=" — "+Object.entries(m).map(([t,v])=>`${t}:${Object.entries(v).slice(0,2).map(([k,x])=>k+"="+(typeof x==="number"?x.toFixed(1):x)).join(",")}`).join(" | ")}
-    if(a.event==="hypothesis")det+=` — ${a.data?.status} ${esc((a.data?.statement||"").slice(0,90))}`;
-    if(a.event==="engineer_call")det+=` — ${(a.data?.tool_uses||[]).map(t=>t.name).join(", ")}`;
+    if(a.event==="baseline"){const m=a.data?.means||{};det+=" — "+Object.entries(m).map(([t,v])=>`${esc(t)}:${Object.entries(v).slice(0,2).map(([k,x])=>esc(k)+"="+(typeof x==="number"?x.toFixed(1):esc(x))).join(",")}`).join(" | ")}
+    if(a.event==="hypothesis")det+=` — ${esc(a.data?.status)} ${esc((a.data?.statement||"").slice(0,90))}`;
+    if(a.event==="engineer_call")det+=` — ${(a.data?.tool_uses||[]).map(t=>esc(t.name)).join(", ")}`;
     if(a.event==="verdict"||a.event==="review")det+=` — ${esc(JSON.stringify(a.data||{})).slice(0,110)}`;
     if(a.event==="episode_end"&&a.data?.error)det+=` — <span class="bad">${esc(a.data.error)}</span>`;
-    return `<div class="trace-row"><span class="tw">${hh}:${mm}:${ss}</span><span class="tk">${a.event}</span><span class="mono faint" style="font-size:11px">${det.slice(a.event.length+13)||""}</span></div>`;
+    return `<div class="trace-row"><span class="tw">${hh}:${mm}:${ss}</span><span class="tk">${esc(a.event)}</span><span class="mono faint" style="font-size:11px">${det.slice(a.event.length+13)||""}</span></div>`;
   }).join("");
 
   /* backend chart */
@@ -503,7 +504,7 @@ function renderEpisode(){
 
   view.innerHTML=`<div id="epGrid">
     <div id="epLeft">
-      <div class="card"><div class="hd"><span class="mono" style="font-weight:700">${runId}</span><span class="grow"></span>${dPill}</div>
+      <div class="card"><div class="hd"><span class="mono" style="font-weight:700">${esc(runId)}</span><span class="grow"></span>${dPill}</div>
         <div class="bd">
           <div class="score-hero">
             <div><div class="faint" style="font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.07em">goal effect (vs baseline)</div>
@@ -537,7 +538,7 @@ function renderEpisode(){
       <div class="card"><div class="hd"><span class="t">experiments</span><span class="grow"></span>${pill((r.experiments||[]).length+" total","mut")}</div>
         <div class="bd">${exps}</div></div>
       <div style="height:14px"></div>
-      <div class="card"><div class="hd"><span class="t">audit timeline</span><span class="grow"></span><span class="mono faint" style="font-size:11px">${Object.entries(evCounts).map(([k,v])=>k+" ×"+v).join(" · ")}</span></div>
+      <div class="card"><div class="hd"><span class="t">audit timeline</span><span class="grow"></span><span class="mono faint" style="font-size:11px">${Object.entries(evCounts).map(([k,v])=>esc(k)+" ×"+v).join(" · ")}</span></div>
         <div class="bd" style="max-height:360px;overflow:auto">${traceRows||`<div class="muted">audit.jsonl empty</div>`}</div></div>
     </div>
   </div>`;

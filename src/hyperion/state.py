@@ -12,6 +12,7 @@ from hyperion.models import (
     Task,
     Verdict,
 )
+from hyperion.reading import verdict_reading
 
 HypothesisStatus = Literal["open", "supported", "refuted"]
 
@@ -115,6 +116,7 @@ class EpisodeState:
                     "changes": [c.model_dump() for c in x.change_set.changes],
                     "prediction": x.change_set.prediction.model_dump(),
                     "verdict": x.verdict.model_dump() if x.verdict else None,
+                    "reading": verdict_reading(x.verdict, self.task.goal) if x.verdict else None,
                 }
             elif i in self.screens and self.screens[i].result is not None:
                 s = self.screens[i]

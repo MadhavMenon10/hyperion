@@ -525,3 +525,20 @@ def test_a_window_with_cache_misses_fails_qualification():
     clean, _ = run(windows=3, settle_windows=1)
     assert clean["qualified"] and clean["miss_windows"] == 0
     assert not out["qualified"] and out["miss_windows"] >= 1 and "cache misses" in out["kind_rule"]
+
+
+def test_a_fix_that_harms_a_neighbour_beyond_the_guard_does_not_qualify():
+    from hyperion.models import WindowMetrics
+    from hyperion.qualify import fix_fairness
+
+    scenario = load_scenario(D2)
+
+    def rows(p99, neighbour):
+        return [WindowMetrics.model_validate({"window": i, "host": {}, "tenants": {"t1": {"p99_us": p99}, "t2": {"throughput": neighbour}}}) for i in range(6)]
+
+    fair = fix_fairness(scenario, [(rows(200, 90), rows(100, 88))] * 6)
+    assert fair["fair"] is True and fair["guard_trips"] == 0
+    unfair = fix_fairness(scenario, [(rows(200, 90), rows(100, 50))] * 6)
+    assert unfair["fair"] is False and unfair["guard_trips"] == 6 and unfair["over_fairness_limit"] == ["t2.throughput"]
+    limited = fix_fairness(scenario, [(rows(200, 90), rows(100, 77))] * 6)
+    assert limited["guard_trips"] == 0 and limited["fair"] is False
