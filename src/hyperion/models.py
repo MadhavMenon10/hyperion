@@ -53,6 +53,7 @@ class Strict(BaseModel):
 
 class KnobSpec(Strict):
     name: str
+    cause_class: CauseClass | None = None
     layer: Layer
     kind: Literal["int", "enum", "cpuset"]
     target: Literal["host", "vm"]
@@ -202,6 +203,7 @@ class Report(Strict):
     cause_class: CauseClass
     summary: str
     evidence_ids: list[str]
+    culprit_knob: str = ""
 
 
 def metric_value(window: WindowMetrics, tenant: str, metric: str) -> float | None:

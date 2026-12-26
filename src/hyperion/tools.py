@@ -189,6 +189,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         "input_schema": _obj({
             "decision": {"type": "string", "enum": ["fixed", "improved", "no_action", "cannot_fix"]},
             "cause_class": {"type": "string", "enum": list(CAUSE_CLASSES)},
+            "culprit_knob": {"type": "string", "description": "The catalog knob whose setting, or the thing it controls, is at fault, even if you could not fix it. Empty if there is none."},
             "summary": {"type": "string", "description": "Three to six sentences: the cause, the evidence, what you changed."},
             "evidence_ids": {"type": "array", "items": _STR, "description": "E ids, or ids of measured experiments (X) and screens (S)."},
         }),
@@ -317,6 +318,7 @@ class ReportIn(_In):
     cause_class: CauseClass
     summary: str = Field(min_length=1, max_length=4000)
     evidence_ids: list[str]
+    culprit_knob: str = Field(default="", max_length=100)
 
 
 INPUTS = {
@@ -347,6 +349,7 @@ def _cap(result: dict[str, Any]) -> dict[str, Any]:
 class Toolbox:
     def __init__(self, episode: "Episode"):
         self.ep = episode
+        self.class_questioned = False
 
     def definitions(self) -> list[dict[str, Any]]:
         if self.ep.config.screening:
@@ -657,6 +660,16 @@ class Toolbox:
             raise ToolError(self.ep.state.unknown_evidence_message(missing))
         if not args.evidence_ids:
             raise ToolError("cite at least one evidence id")
+        if args.culprit_knob:
+            spec = self.ep.catalog.get(args.culprit_knob)
+            if spec is None:
+                raise ToolError(f"unknown knob {args.culprit_knob!r}; use a catalog name or leave culprit_knob empty")
+            if spec.cause_class not in (None, args.cause_class) and not self.class_questioned:
+                self.class_questioned = True
+                raise ToolError(
+                    f"{args.culprit_knob} belongs to cause class {spec.cause_class}, but you reported {args.cause_class}. The class names the subsystem at fault, "
+                    "not the symptom. Correct whichever is wrong and submit again; if you are sure both are right, submit the same report again and it is accepted."
+                )
         self.ep.state.report = Report(**args.model_dump())
         self.ep.audit.write("report", **args.model_dump())
         return {"status": "report accepted; the episode will now end"}

@@ -62,7 +62,19 @@ HEALTHY_EDITS = (
         "Cause classes: cpu, memory, interrupts, network, disk, virtualization, application, none (nothing is wrong), outside_tuning (something is wrong but tuning cannot fix it).",
         CAUSE_CLASSES_TEXT,
     ),
+    (
+        "mark the hypothesis refuted and move on. Never repeat a refuted change.",
+        "mark the hypothesis refuted and move on. Stopped by the guard because a neighbor lost too much: the hypothesis is not refuted; read what the goal did and try a fairer version. If none is possible, report cannot_fix with the cause you found. Never repeat a refuted change.",
+    ),
+    (
+        "Never end without submit_report.",
+        "Set culprit_knob to the knob whose setting, or the thing it controls, is at fault, even if you could not fix it; the cause class is that knob's cause_class. Never end without submit_report.",
+    ),
 )
+CULPRIT_KNOB = {
+    "type": "string",
+    "description": "The catalog knob whose setting, or the thing it controls, is at fault, even if you could not fix it. Empty if there is none.",
+}
 
 
 def v0_prompt_with_healthy_reference(v0: str) -> str:
@@ -100,6 +112,9 @@ def v0_tool_defs():
     _extend_metric_enums(data)
     probe = next(t for t in data if t["name"] == "run_probe")["input_schema"]["properties"]["probe"]
     probe["enum"] = sorted([*probe["enum"], "host_top_threads"])
+    report = next(t for t in data if t["name"] == "submit_report")["input_schema"]
+    report["properties"]["culprit_knob"] = CULPRIT_KNOB
+    report["required"] = ["decision", "cause_class", "culprit_knob", "summary", "evidence_ids"]
     return data
 
 
