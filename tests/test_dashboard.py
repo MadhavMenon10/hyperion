@@ -7,7 +7,7 @@ PAGE = (Path(__file__).resolve().parents[1] / "dashboard" / "index.html").read_t
 
 
 def test_the_dashboard_only_runs_its_own_script():
-    script = re.search(r"<script>(.*?)</script>", PAGE, re.S)
+    script = re.search(r"<script>(.*?)</script>", PAGE, re.DOTALL)
     policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', PAGE)
     assert script and policy and PAGE.index("Content-Security-Policy") < PAGE.index("<script>")
     digest = base64.b64encode(hashlib.sha256(script.group(1).encode()).digest()).decode()

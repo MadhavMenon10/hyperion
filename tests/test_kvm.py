@@ -396,6 +396,7 @@ def _stat(pid, comm, ticks, cpu):
 def test_host_top_threads_ranks_threads_by_cpu_and_names_the_owning_vm():
     files = {
         "/proc/1234/task/1234/stat": _stat(1234, "qemu-system-x86", 100, 1),
+        "/proc/1250/stat": _stat(1250, "vhost-1234", 90000, 3),
         "/proc/1234/task/1250/stat": _stat(1250, "vhost-1234", 100, 3),
         "/proc/77/task/77/stat": _stat(77, "ksmd", 100, 2),
     }
@@ -407,6 +408,7 @@ def test_host_top_threads_ranks_threads_by_cpu_and_names_the_owning_vm():
     def sleep(_):
         calls["n"] += 1
         fs.data["/proc/77/task/77/stat"] = _stat(77, "ksmd", 100 + os.sysconf("SC_CLK_TCK") // 2, 2)
+        fs.data["/proc/1250/stat"] = _stat(1250, "vhost-1234", 90000 + os.sysconf("SC_CLK_TCK"), 1)
         fs.data["/proc/1234/task/1250/stat"] = _stat(1250, "vhost-1234", 100 + os.sysconf("SC_CLK_TCK") // 5, 1)
 
     be.sleep = sleep
@@ -423,14 +425,15 @@ def test_thread_placement_reports_emulator_and_vhost_threads():
     files = {
         "/proc/1234/task/1234/comm": "qemu-system-x86\n",
         "/proc/1234/task/1250/comm": "vhost-1234\n",
-        "/proc/1250/stat": _stat(1250, "vhost-1234", 100, 3),
-        "/proc/1250/status": "Name:\tvhost-1234\nCpus_allowed_list:\t1,3\n",
+        "/proc/1234/task/1250/stat": _stat(1250, "vhost-1234", 100, 3),
+        "/proc/1234/task/1250/status": "Name:\tvhost-1234\nCpus_allowed_list:\t1,3\n",
     }
     be, host, fs = backend(files)
     host.virsh = {("vcpuinfo", "dom-t1"): "VCPU: 0\nCPU: 1\nVCPU: 1\nCPU: 3\n", ("emulatorpin", "dom-t1"): "emulator: CPU Affinity\n----------------------------------\n       *: 1-3\n"}
 
     def sleep(_):
-        fs.data["/proc/1250/stat"] = _stat(1250, "vhost-1234", 100 + os.sysconf("SC_CLK_TCK") // 4, 1)
+        fs.data["/proc/1250/stat"] = _stat(1250, "vhost-1234", 90000 + os.sysconf("SC_CLK_TCK"), 1)
+        fs.data["/proc/1234/task/1250/stat"] = _stat(1250, "vhost-1234", 100 + os.sysconf("SC_CLK_TCK") // 4, 1)
 
     be.sleep = sleep
     be.topology = lambda: {"host_cpus": 4}
