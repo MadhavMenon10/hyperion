@@ -59,6 +59,10 @@ BURSTY_MIN_INDEX = 0.15
 
 DEFAULT_TESTBED_ID = "madhav-1"
 
+VerdictRule = Literal["interval", "rank"]
+RANK_SHIFT_MIN = 0.65
+RANK_SHIFT_CONTINUE = 0.2
+
 
 @dataclass
 class Segment:
@@ -184,6 +188,84 @@ def judge(
         design=design,
         statistic=statistic,
         calibration=kind,
+    )
+
+
+def rank_shift(old: Sequence[float], new: Sequence[float], direction: str) -> float:
+    """Mean over all (old, new) window pairs of +1 when the new window is better, -1 when it is worse and 0 on a tie.
+    +1 means every new window beats every old one. One stalled window moves it by at most 2 / (windows in its arm)."""
+    if not old or not new:
+        raise ValueError("rank_shift needs at least one window in each arm")
+    sign = 1 if direction == "maximize" else -1
+    total = sum((n > o) - (n < o) for o in old for n in new)
+    return sign * total / (len(old) * len(new))
+
+
+def _goal_values(windows: Sequence[WindowMetrics], goal: Goal) -> list[float]:
+    return [v for w in windows if (v := metric_value(w, goal.tenant, goal.metric)) is not None]
+
+
+def _effect_and_shift(segments: Sequence[Segment], goal: Goal) -> tuple[float, float, Statistic, dict[str, list[WindowMetrics]]]:
+    arms = kept(segments)
+    values = {arm: _goal_values(windows, goal) for arm, windows in arms.items()}
+    if len(values["old"]) < 2 or len(values["new"]) < 2:
+        raise ValueError(f"need at least two windows with {goal.tenant}.{goal.metric} per arm")
+    statistic = choose_statistic(arms, goal)
+    old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
+    if old is None or new is None:
+        raise ValueError(f"no {goal.tenant}.{goal.metric} values in the kept windows")
+    return relative_effect(old, new, goal.direction), rank_shift(values["old"], values["new"], goal.direction), statistic, arms
+
+
+def worth_mirrored_round(segments: Sequence[Segment], goal: Goal, floor_pct: float) -> bool:
+    """After the first old/new/new/old round of the rank rule: False when the round already shows no change, so the
+    mirrored round is not run. It can only stop early for no_change, never for improved or worse."""
+    effect, shift, _, _ = _effect_and_shift(segments, goal)
+    return abs(effect) > floor_pct and effect * shift > 0 and abs(shift) >= RANK_SHIFT_CONTINUE
+
+
+def leave_one_out_range(segments: Sequence[Segment], goal: Goal, statistic: Statistic) -> tuple[float, float]:
+    """Smallest and largest effect when any one segment is left out: how much a single block carries the result.
+    It is a sensitivity range, not a confidence interval."""
+    effects = []
+    for skip in range(len(segments)):
+        arms = kept([s for i, s in enumerate(segments) if i != skip])
+        if arms["old"] and arms["new"]:
+            old, new = arm_value(arms["old"], goal, statistic), arm_value(arms["new"], goal, statistic)
+            if old is not None and new is not None:
+                effects.append(relative_effect(old, new, goal.direction))
+    return min(effects), max(effects)
+
+
+def judge_rank(
+    segments: Sequence[Segment],
+    goal: Goal,
+    floor_pct: float,
+    mirrored: bool,
+    fairness_ok: bool = True,
+    harmed_tenants: list[str] | None = None,
+) -> Verdict:
+    """The rank rule (docs/verdict-rank-rule.md): improved or worse needs both rounds, an effect beyond the floor, and
+    a rank shift of at least RANK_SHIFT_MIN in the same direction. It uses only the experiment's own windows, so a fault
+    that stalls the baseline does not widen it. For this rule the ci fields hold leave_one_out_range."""
+    effect, shift, statistic, arms = _effect_and_shift(segments, goal)
+    outcome: Literal["improved", "no_change", "worse"] = "no_change"
+    if mirrored and abs(effect) > floor_pct and effect * shift > 0 and abs(shift) >= RANK_SHIFT_MIN:
+        outcome = "improved" if effect > 0 else "worse"
+    low, high = leave_one_out_range(segments, goal, statistic)
+    return Verdict(
+        outcome=outcome,
+        effect_pct=round(effect, 2),
+        ci_low_pct=round(low, 2),
+        ci_high_pct=round(high, 2),
+        windows_per_arm=min(len(arms["old"]), len(arms["new"])),
+        fairness_ok=fairness_ok,
+        harmed_tenants=harmed_tenants or [],
+        design="interleaved",
+        statistic=statistic,
+        calibration="default",
+        rule="rank",
+        rank_shift=round(shift, 3),
     )
 
 

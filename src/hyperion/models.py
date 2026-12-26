@@ -193,6 +193,8 @@ class Verdict(Strict):
     settled: bool | None = None
     statistic: Literal["request_percentile", "window_mean"] = "window_mean"
     calibration: Literal["testbed", "default"] = "default"
+    rule: Literal["interval", "rank"] = "interval"
+    rank_shift: float | None = None
 
 
 class Report(Strict):

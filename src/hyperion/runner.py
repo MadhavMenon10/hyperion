@@ -15,6 +15,7 @@ from hyperion.guard import (
     miss_floor,
 )
 from hyperion.models import (
+    Goal,
     KnobValue,
     ScreenDesign,
     ScreenResult,
@@ -30,13 +31,17 @@ from hyperion.verdictstats import (
     BASELINE_WINDOWS,
     Calibration,
     Segment,
+    VerdictRule,
     add_window,
     guard_verdict,
     judge,
+    judge_rank,
+    worth_mirrored_round,
 )
 
 T = TypeVar("T")
 INTERLEAVED: tuple[Literal["old", "new"], ...] = ("old", "new", "new", "old")
+MIRRORED: tuple[Literal["old", "new"], ...] = ("new", "old", "old", "new")
 SCREEN_RUN_WINDOWS = 3
 SCREEN_BASELINE_WINDOWS = 3
 
@@ -81,6 +86,7 @@ class ExperimentRunner:
         baseline: list[WindowMetrics] | None = None,
         calibration: Calibration | None = None,
         scenario_id: str | None = None,
+        verdict_rule: VerdictRule = "interval",
     ):
         self.backend = backend
         self.catalog = catalog
@@ -93,6 +99,7 @@ class ExperimentRunner:
         self.baseline = baseline
         self.calibration = calibration
         self.scenario_id = scenario_id
+        self.verdict_rule = verdict_rule
         self.restart_measuring = False
         self.dropped = 0
         self.discarded = 0
@@ -173,44 +180,51 @@ class ExperimentRunner:
         for (knob, target), value in new.items():
             exp.change_ids.append(self.state.record_change(knob, target, old[(knob, target)], value))
             self.state.current[(knob, target)] = old[(knob, target)]
-        arms: tuple[Literal["old", "new"], ...] = ("old", "new") if restart else INTERLEAVED
+        rank = self.verdict_rule == "rank" and not restart
+        rounds: list[tuple[Literal["old", "new"], ...]] = [("old", "new")] if restart else [INTERLEAVED, MIRRORED] if rank else [INTERLEAVED]
         windows = self.block_windows * (2 if restart else 1)
         goal = self.state.task.goal
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         segments: list[Segment] = []
         means = None
         applied = "old"
+        done = 0
         streak: dict[Watch, tuple[int, int]] = {}
-        for arm in arms:
-            if arm != applied:
-                self._apply(new if arm == "new" else old)
-                if restart:
-                    self.restart_targets(exp)
-                applied = arm
-            for _ in range(windows):
-                w = self._measure()
-                samples[arm].append(w)
-                add_window(segments, arm, w)
-                if arm == "old" or means is None:
-                    continue
-                harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW, miss_floor(samples["old"]))
-                if harmed:
-                    self._apply(old)
+        for arms in rounds:
+            if done and not worth_mirrored_round(segments, goal, self.state.task.noise_floor_pct):
+                self.audit.write("stopped_after_first_round", experiment=exp.id)
+                break
+            for arm in arms:
+                if arm != applied:
+                    self._apply(new if arm == "new" else old)
                     if restart:
                         self.restart_targets(exp)
-                    self.audit.write("guard_revert", experiment=exp.id, harmed=harmed, window=w.window)
-                    verdict = self._guard_verdict(samples, goal, harmed)
-                    self._settle(exp, verdict, samples["old"], [])
-                    self._fresh_windows(exp.id)
-                    return verdict
-            if arm == "old" and means is None:
-                means = baseline_means(samples["old"], self.watches)
-        tail: list[WindowMetrics] = samples["old"][-windows:] if arms[-1] == "old" else []
+                    applied = arm
+                for _ in range(windows):
+                    w = self._measure()
+                    samples[arm].append(w)
+                    add_window(segments, arm, w)
+                    if arm == "old" or means is None:
+                        continue
+                    harmed = check_window(w, means, self.state.task.guard_max_harm_pct, streak, WINDOWS_IN_A_ROW, miss_floor(samples["old"]))
+                    if harmed:
+                        self._apply(old)
+                        if restart:
+                            self.restart_targets(exp)
+                        self.audit.write("guard_revert", experiment=exp.id, harmed=harmed, window=w.window)
+                        verdict = self._guard_verdict(samples, goal, harmed)
+                        self._settle(exp, verdict, samples["old"], [])
+                        self._fresh_windows(exp.id)
+                        return verdict
+                if arm == "old" and means is None:
+                    means = baseline_means(samples["old"], self.watches)
+            done += 1
+        tail: list[WindowMetrics] = samples["old"][-windows:] if applied == "old" else []
         if applied != "old":
             self._apply(old)
             if restart:
                 self.restart_targets(exp)
-        verdict = self._verdict(segments, samples, goal, restart)
+        verdict = self._rank_verdict(segments, samples, goal, done == len(rounds)) if rank else self._verdict(segments, samples, goal, restart)
         self._settle(exp, verdict, samples["old"][:windows], tail)
         self._fresh_windows(exp.id)
         return verdict
@@ -330,6 +344,10 @@ class ExperimentRunner:
             calibration=self.calibration,
             scenario_id=self.scenario_id,
         )
+
+    def _rank_verdict(self, segments: list[Segment], samples: dict[str, list[WindowMetrics]], goal: Goal, mirrored: bool) -> Verdict:
+        fair, losers = self._fairness(samples)
+        return judge_rank(segments, goal, self.state.task.noise_floor_pct, mirrored, fair, losers)
 
     def _guard_verdict(self, samples, goal, harmed: list[str]) -> Verdict:
         return guard_verdict(samples["old"], samples["new"], goal, harmed)

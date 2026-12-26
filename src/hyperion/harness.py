@@ -12,11 +12,19 @@ from hyperion.catalog import Catalog, apply_order
 from hyperion.guard import baseline_means, harm_pct, watches_for
 from hyperion.llm import LlmError
 from hyperion.models import Task, Verdict, WindowMetrics, metric_value
-from hyperion.runner import ExperimentRunner
+from hyperion.runner import INTERLEAVED, MIRRORED, ExperimentRunner
 from hyperion.skip import DEFAULT_SKIP_WINDOWS, skip_post_reset, start_fresh
 from hyperion.state import EpisodeState, Experiment
 from hyperion.testbeds import resolve_task, testbed_id_of
-from hyperion.verdictstats import Calibration, Segment, add_window, describe, judge
+from hyperion.verdictstats import (
+    Calibration,
+    Segment,
+    VerdictRule,
+    add_window,
+    describe,
+    judge,
+    judge_rank,
+)
 
 SUMMARY_METRICS = (
     "p50_us",
@@ -54,6 +62,7 @@ class EpisodeConfig:
     final: bool = False
     limits: Limits = field(default_factory=Limits)
     calibration: Calibration | None = None
+    verdict_rule: VerdictRule = "interval"
 
 
 class HeldOutRefused(ValueError):
@@ -156,6 +165,7 @@ class Harness:
             baseline=self.baseline,
             calibration=self.config.calibration,
             scenario_id=self.task.scenario_id,
+            verdict_rule=self.config.verdict_rule,
         )
         self.audit.write(
             "baseline",
@@ -164,6 +174,7 @@ class Harness:
             watches=[vars(w) for w in self.watches],
             skip_windows=self.config.skip_windows,
             skip_source=self.config.skip_source,
+            verdict_rule=self.config.verdict_rule,
         )
 
     def commit(self, exp: Experiment) -> None:
@@ -230,7 +241,10 @@ class Harness:
             segments, control, treatment = self._alternate(committed)
             watched = self._watched(control, treatment)
             try:
-                verdict = judge(segments, goal, self.task.noise_floor_pct, self.baseline, design="before_after" if len(segments) == 2 else "interleaved")
+                if self.config.verdict_rule == "rank" and len(segments) > 2:
+                    verdict = judge_rank(segments, goal, self.task.noise_floor_pct, mirrored=True)
+                else:
+                    verdict = judge(segments, goal, self.task.noise_floor_pct, self.baseline, design="before_after" if len(segments) == 2 else "interleaved")
             except ValueError:
                 verdict = None
             if verdict is not None:
@@ -250,6 +264,9 @@ class Harness:
         restarts = {c.target: self.catalog.get(c.knob).restart for c in committed if self.catalog.get(c.knob).restart != "none"}
         arms: tuple[Literal["old", "new"], ...] = ("new", "old") if restarts else ("new", "old", "old", "new")
         per_block = max(2, self.config.stable_windows // len(arms))
+        if self.config.verdict_rule == "rank" and not restarts:
+            arms = (*MIRRORED, *INTERLEAVED)
+            per_block = self.config.block_windows
         samples: dict[str, list[WindowMetrics]] = {"old": [], "new": []}
         segments: list[Segment] = []
         applied = "new"
@@ -341,6 +358,7 @@ class Harness:
             "testbed_id": self.testbed_id,
             "tuner": self.tuner_name,
             "workloads": list(self.task.workloads),
+            "verdict_rule": self.config.verdict_rule,
             "status": self.status,
             "error": self.error,
             "report": self.state.report.model_dump() if self.state.report else None,
